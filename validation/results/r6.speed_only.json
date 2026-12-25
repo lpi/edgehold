@@ -1,0 +1,23 @@
+{
+ "id": "r6.speed_only",
+ "value": 0.03,
+ "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "n=200 scored (0 missing reports); by source: drawn=0.000, edited=0.060; by grade: g2=0.000, g3=0.040, g4=0.060, g5=0.020",
+ "blind_to": "whether coaching advice changes real skier technique on snow",
+ "note": "coach=edgehold.coach.cards",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.05,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.speed_only",
+ "seconds": 43.6
+}

@@ -1,0 +1,20 @@
+{
+ "id": "r1.beam_static",
+ "value": 2.0818906598663034e-09,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "41n=21.33333mm 81n=21.33333mm exact=21.33333mm",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.005,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.beam_static",
+ "seconds": 987.5
+}

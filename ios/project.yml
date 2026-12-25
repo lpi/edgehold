@@ -1,0 +1,31 @@
+# XcodeGen description of the app. Edgehold.xcodeproj is made from it: `xcodegen` in this folder. UNCOMPILED.
+name: Edgehold
+options:
+  deploymentTarget: { iOS: "16.4" }
+  createIntermediateGroups: true
+packages:
+  EdgeholdCore: { path: EdgeholdCore }
+targets:
+  Edgehold:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [Info.plist]
+      - path: Web            # made by prepare.sh
+        type: folder
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - package: EdgeholdCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.edgehold
+        PRODUCT_NAME: Edgehold
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"

@@ -1,0 +1,20 @@
+{
+ "id": "r1.no_suction",
+ "value": 0.0,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "121890 accepted steps of a whole ski, 48 of them not solved to tolerance",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.0,
+ "op": ">=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.no_suction",
+ "seconds": 484.8
+}

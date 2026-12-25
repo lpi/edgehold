@@ -1,0 +1,23 @@
+{
+ "id": "r5e.suit_travel",
+ "value": 2.3078243763390742,
+ "data": "derived/gs A1 A2 A3 B1 B2 C1",
+ "fitted": [],
+ "baselines": {
+  "sensor assumed perfectly mounted": 34.96165967848562,
+  "1 s complementary filter": 4.308104778594597
+ },
+ "spread": "781 turn pairs, 6 runs, 5 seeds; by skier A 1.8, B 3.8, C 1.4",
+ "blind_to": "sideways cuff bend beyond the suit's own shin against foot; absolute edge",
+ "note": "band, ski chatter on, no low pass. 90 % below 5.8, bias +2.5; peak 3.2 (90 % 8.1). With Red: travel 4.5 (90 % 9.0, bias +4.4), peak 6.0 (90 % 12.8)",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "WEAK",
+ "limit": 5.0,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "4a2859560a39",
+ "command": "python -m edgehold validate r5e.suit_travel",
+ "seconds": 79.6
+}

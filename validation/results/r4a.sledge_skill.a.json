@@ -1,0 +1,24 @@
+{
+ "id": "r4a.sledge_skill",
+ "value": 0.40596208349593654,
+ "data": "moessner2006_fig3_WC.csv 571570fcce4a, moessner2006_fig3_XT.csv c250d710bdc3",
+ "fitted": [],
+ "baselines": {
+  "circle, nothing fitted": 0.0,
+  "straight line": -43.59267959868213,
+  "no trench memory": -13.201730762797826
+ },
+ "spread": "deviation in m, WC / XT. mass 50: 1.32 / 1.30; mass 150: 1.68 / 2.06; EI x0.5: 2.81 / 1.93; EI x2: 1.37 / 1.25",
+ "blind_to": "depth, time",
+ "note": "WC: model 1.58 m, circle 1.98 m (0.70 if its radius is fitted), run time 9.4 s against 9.6 s; XT: model 1.69 m, circle 2.14 m (0.54 if its radius is fitted), run time 8.0 s against 8.0 s. Worse track counts. Measured H and p*, nothing fitted. Assumed, not in the paper: 100 kg, skis 0.40 m apart, default ski stiffness and length, and roll held, because with a centred mass this sledge tips over",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.1,
+ "op": ">=",
+ "kind": "seen",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r4a.sledge_skill",
+ "seconds": 421.6
+}

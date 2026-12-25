@@ -1,0 +1,20 @@
+{
+ "id": "r1.energy_balance",
+ "value": 2.1788656052963056e-05,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "in 6918.0 J; kinetic and elastic 0.96, height -0.11, ski damping 0.05, cutting strips 3289.8, compaction without cutting 14.5, friction along 3612.6 J. Booked in the snow instead: base compaction at rest strength 2799, wall 6, friction across 612 J",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.energy_balance",
+ "seconds": 484.8
+}

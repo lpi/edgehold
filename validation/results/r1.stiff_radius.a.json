@@ -1,0 +1,20 @@
+{
+ "id": "r1.stiff_radius",
+ "value": 0.016869131551489724,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "20 deg +0.20%, 40 deg -0.33%, 60 deg +1.69%",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.stiff_radius",
+ "seconds": 484.8
+}

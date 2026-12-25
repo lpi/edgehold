@@ -1,0 +1,25 @@
+{
+ "id": "r4b.loss_early",
+ "value": 0.057654926751013996,
+ "data": "derived/gs D1, derived/gs E1, derived/gs E2, derived/gs E3",
+ "fitted": [
+  "friction of the point-mass baseline 0.1556, on skiers A to C"
+ ],
+ "baselines": {
+  "glide friction only": 0.16138641634079084,
+  "point mass, tuned friction": 0.05982209752231865
+ },
+ "spread": "real runs, all turns: total 0.167 to 0.203, early 0.192 to 0.234, late 0.042 to 0.082, contrast 0.111 to 0.192",
+ "blind_to": "H and S0 (snow strength); beginners, soft snow, cross-slope tilt",
+ "note": "D has one usable run (n = 1); the direction of the snow force is supported at most, its strength is untested (4 x H, 2 x S0 moves the total by 0.007); D: 7 turns, total real 0.153 sim 0.146, snow by quarter real [0.221, 0.161, 0.116, 0.023] sim [0.118, 0.148, 0.116, 0.091]; E: 39 turns, total real 0.201 sim 0.188, snow by quarter real [0.168, 0.264, 0.197, 0.056] sim [0.122, 0.211, 0.161, 0.108]",
+ "core": "a",
+ "split": "locked",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.05,
+ "op": "<=",
+ "kind": "held_out",
+ "commit": "78e19cd18b42",
+ "command": "python -m edgehold validate --locked gs # r4b.loss_early",
+ "seconds": 1200.3
+}

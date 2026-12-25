@@ -1,0 +1,23 @@
+{
+ "id": "r1.ab_depth",
+ "value": 1.4298546801826737,
+ "data": "validation/ab_cases.json 3ac186c13bff",
+ "fitted": [],
+ "baselines": {
+  "no-physics model against A": 1.8371591777619676,
+  "no-physics model against B": 1.8431041592812567
+ },
+ "spread": "32 cases, median 0.0011",
+ "blind_to": "a mistake both authors made, or one in SPEC 4 itself; real snow",
+ "note": "worst: carve race 50 deg cop +0.00 600 N",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.03,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.ab_depth",
+ "seconds": 173.4
+}

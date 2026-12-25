@@ -1,0 +1,6 @@
+{
+ "about": "Frozen cases for comparing the two cores (r1.ab_*). Default Ski unless stated. Signs as in SPEC.md section 3: a normal skid has edge and attack of opposite sign. Carve: load in N along the base normal. Skid: load along the snow normal. Verification only.",
+ "nodes": 81,
+ "carve": {"snow": ["recreational", "race"], "edge_deg": [20, 35, 50, 65], "load": [600, 1200], "speed": [10], "cop": [0.0], "also": [{"snow": "recreational", "edge_deg": 50, "load": 1000, "speed": 10, "cop": -0.15}, {"snow": "recreational", "edge_deg": 50, "load": 1000, "speed": 10, "cop": 0.15}]},
+ "skid": {"snow": ["recreational", "race"], "edge_deg": [15, 30, 45], "attack_deg": [-10, -25], "load": [800], "speed": [8], "also": [{"snow": "recreational", "edge_deg": -30, "attack_deg": 10, "load": 800, "speed": 8}, {"snow": "race", "edge_deg": -45, "attack_deg": 25, "load": 800, "speed": 8}]}
+}

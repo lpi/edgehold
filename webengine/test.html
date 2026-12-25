@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Edgehold engine test</title>
+<style>
+  body { font: 18px/1.45 system-ui, sans-serif; margin: 20px; color: #111; background: #fff; max-width: 40rem }
+  button, label.b { display: inline-block; min-height: 56px; padding: 0 20px; font: inherit; font-weight: 600; border: 2px solid #111; border-radius: 10px; background: #fff; margin: 0 8px 12px 0; line-height: 52px }
+  input { position: absolute; opacity: 0; width: 1px }
+  input:focus-visible + label { outline: 3px solid #06c; outline-offset: 2px }
+  table { border-collapse: collapse; width: 100% } td { padding: 6px 0; border-bottom: 1px solid #ccc } td + td { text-align: right; font-variant-numeric: tabular-nums }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background: #f3f3f3; padding: 10px }
+</style>
+<h1>Engine test</h1>
+<p>Runs the Python analysis inside this page, from local files only.</p>
+<p><button id="go">Analyse the test recording</button><input type="file" id="file"><label class="b" for="file">Open a .skr file</label></p>
+<p id="state" role="status">Starting</p>
+<table id="nums"></table>
+<pre id="out"></pre>
+<script type="module" src="test.js"></script>
+</html>

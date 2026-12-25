@@ -1,0 +1,20 @@
+{
+ "id": "r1.converge_radius",
+ "value": 0.0026797951766517336,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "R(41=9.1636,81=9.1392,err=0.0027); imp_dt=0.0018; imp_nodes=0.0002",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.converge_radius",
+ "seconds": 987.5
+}

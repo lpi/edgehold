@@ -1,0 +1,23 @@
+{
+ "id": "r6.strap",
+ "value": 0.065,
+ "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "n=200 scored (0 missing reports); by source: drawn=0.000, edited=0.130; by grade: g2=0.080, g3=0.100, g4=0.060, g5=0.020",
+ "blind_to": "whether coaching advice changes real skier technique on snow",
+ "note": "coach=edgehold.coach.cards",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.05,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.strap",
+ "seconds": 43.6
+}

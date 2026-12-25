@@ -1,0 +1,22 @@
+{
+ "id": "r1.flat_unload",
+ "value": 0.00020760594671997978,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "explicit contact, rigid ski": 0.24804138925150632
+ },
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "56.93 N s against 56.91; at 1664 steps/s 57.10. The guide's speed changed by +0.0759 m/s, which is +0.23 N s",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.flat_unload",
+ "seconds": 484.8
+}

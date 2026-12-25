@@ -1,0 +1,22 @@
+{
+ "id": "r1.flat_unload",
+ "value": 0.0016991660059206826,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "explicit_contact": 0.25454189343526346
+ },
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "impulse=57.0067 N s vs 56.91 N s; explicit_contact=71.40 N s",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.flat_unload",
+ "seconds": 987.5
+}

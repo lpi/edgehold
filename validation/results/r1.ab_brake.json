@@ -1,0 +1,23 @@
+{
+ "id": "r1.ab_brake",
+ "value": 0.0001774191607352677,
+ "data": "validation/ab_cases.json 3ac186c13bff",
+ "fitted": [],
+ "baselines": {
+  "no-physics model against A": 9.82505750875477,
+  "no-physics model against B": 9.823208216768887
+ },
+ "spread": "14 cases, median 0.0001",
+ "blind_to": "a mistake both authors made, or one in SPEC 4 itself; real snow",
+ "note": "worst: skid recreational 45 deg attack -10 800 N",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.1,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.ab_brake",
+ "seconds": 173.4
+}

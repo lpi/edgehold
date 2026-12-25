@@ -1,0 +1,1446 @@
+{
+"about": "SPEC.md 4.2, fresh snow, base only (wall unloaded). v_cross 0: resting, friction off, side = N tan(edge). v_cross > 0: steady horizontal cutting, side = N tan(edge + tilt). centre: distance of the load from the edge along the base. SI units.",
+"waist": 0.068,
+"cases": [
+{
+"snow": "recreational",
+"edge_deg": 0,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 9.191176470588234e-06,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "recreational",
+"edge_deg": 0,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 3.676470588235294e-05,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "recreational",
+"edge_deg": 0,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 9.191176470588234e-05,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.00046947707706083074,
+"wetted": 0.0027036107338904614,
+"centre": 0.000901203577963487,
+"side_per_m": 17.632698070846498
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.0004746432604268302,
+"wetted": 0.0027333615981690864,
+"centre": 0.0009111205327230283,
+"side_per_m": 30.573068145866035
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0004746432604268302,
+"wetted": 0.0027333615981690864,
+"centre": 0.0009111205327230283,
+"side_per_m": 30.573068145866035
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.0010888754916672787,
+"wetted": 0.006270584041232037,
+"centre": 0.0024459841783385306,
+"side_per_m": 70.53079228338599
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.0011070243243483228,
+"wetted": 0.006375099003179146,
+"centre": 0.002496411631513478,
+"side_per_m": 122.29227258346414
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.0009722414970857219,
+"wetted": 0.005598915635904632,
+"centre": 0.0019379225768183749,
+"side_per_m": 122.29227258346414
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.0023190637291681973,
+"wetted": 0.013354955752062818,
+"centre": 0.005937453868916958,
+"side_per_m": 176.326980708465
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.0023644358108708065,
+"wetted": 0.013616243156930585,
+"centre": 0.0060673655602313985,
+"side_per_m": 305.73068145866034
+},
+{
+"snow": "recreational",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.0018589380298265799,
+"wetted": 0.010705197456158489,
+"centre": 0.004349566304905047,
+"side_per_m": 305.73068145866034
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0009400875223135183,
+"wetted": 0.0018801750446270369,
+"centre": 0.0007071995440732522,
+"side_per_m": 57.735026918962575
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.000995313312659255,
+"wetted": 0.0019906266253185106,
+"centre": 0.000759699476313343,
+"side_per_m": 76.73269879789602
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0008837734783917761,
+"wetted": 0.0017675469567835524,
+"centre": 0.0005891823189278507,
+"side_per_m": 76.73269879789602
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.002954100089254073,
+"wetted": 0.005908200178508147,
+"centre": 0.0026943155946940072,
+"side_per_m": 230.9401076758503
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.00317500325063702,
+"wetted": 0.0063500065012740406,
+"centre": 0.002914537291550543,
+"side_per_m": 306.9307951915841
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.002186361957166531,
+"wetted": 0.004372723914333063,
+"centre": 0.0017754286022750765,
+"side_per_m": 306.9307951915841
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.006982125223135181,
+"wetted": 0.013964250446270364,
+"centre": 0.006716961425311155,
+"side_per_m": 577.3502691896257
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.00753438312659255,
+"wetted": 0.015068766253185102,
+"centre": 0.007268946742957959,
+"side_per_m": 767.3269879789601
+},
+{
+"snow": "recreational",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.004791263185416698,
+"wetted": 0.009582526370833398,
+"centre": 0.0043570331604602655,
+"side_per_m": 767.3269879789601
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0014315406976744185,
+"wetted": 0.0020245042697402053,
+"centre": 0.0008368577965022071,
+"side_per_m": 99.99999999999999
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.001568108811938983,
+"wetted": 0.002217640749120871,
+"centre": 0.0009318872461717845,
+"side_per_m": 123.48971565350514
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0012370277538445503,
+"wetted": 0.0017494214265188898,
+"centre": 0.0006223952312491128,
+"side_per_m": 123.48971565350514
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.004919912790697673,
+"wetted": 0.006957807394297513,
+"centre": 0.0032925289019738687,
+"side_per_m": 399.99999999999994
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.005466185247755931,
+"wetted": 0.007730353311820175,
+"centre": 0.003678417163230012,
+"side_per_m": 493.9588626140206
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.0036404841746393458,
+"wetted": 0.005148422093379586,
+"centre": 0.0022799742246002136,
+"side_per_m": 493.9588626140206
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.011896656976744184,
+"wetted": 0.01682441364341213,
+"centre": 0.008223635935169777,
+"side_per_m": 999.9999999999999
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.013262338119389832,
+"wetted": 0.01875577843721879,
+"centre": 0.009189164453071035,
+"side_per_m": 1234.8971565350514
+},
+{
+"snow": "recreational",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.008447397016228937,
+"wetted": 0.01194642342710098,
+"centre": 0.005670590623445061,
+"side_per_m": 1234.8971565350514
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.002282762566940554,
+"wetted": 0.0026359071650382602,
+"centre": 0.001169692346979974,
+"side_per_m": 173.20508075688767
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.002490571151396224,
+"wetted": 0.0028758638493890524,
+"centre": 0.0012890251727636947,
+"side_per_m": 197.03379844113778
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0018965510439669384,
+"wetted": 0.0021899485115323553,
+"centre": 0.000885241815817877,
+"side_per_m": 197.03379844113778
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.008324800267762217,
+"wetted": 0.00961265135108477,
+"centre": 0.004652888203024062,
+"side_per_m": 692.8203230275507
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.009156034605584899,
+"wetted": 0.01057247808848794,
+"centre": 0.005132640192627729,
+"side_per_m": 788.1351937645511
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.006390319173587075,
+"wetted": 0.007378904990156249,
+"centre": 0.003464408253094402,
+"side_per_m": 788.1351937645511
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.020408875669405545,
+"wetted": 0.023566139723177792,
+"centre": 0.011628597141674737,
+"side_per_m": 1732.0508075688767
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.022486961513962244,
+"wetted": 0.025965706566685714,
+"centre": 0.012828316011789534,
+"side_per_m": 1970.3379844113776
+},
+{
+"snow": "recreational",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.015377855432827348,
+"wetted": 0.01775681794740404,
+"centre": 0.00865030237131121,
+"side_per_m": 1970.3379844113776
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0034634911854123504,
+"wetted": 0.0036857703346820717,
+"centre": 0.0017038960928935669,
+"side_per_m": 274.74774194546217
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.004020047928419197,
+"wetted": 0.004278045649711547,
+"centre": 0.0019994388392837684,
+"side_per_m": 328.9523573333481
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.003181306972566044,
+"wetted": 0.0033854761676274203,
+"centre": 0.0015108088176769767,
+"side_per_m": 328.9523573333481
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.013047714741649404,
+"wetted": 0.013885088009669585,
+"centre": 0.0068005475700905855,
+"side_per_m": 1098.9909677818487
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.01527394171367679,
+"wetted": 0.016254189269787483,
+"centre": 0.007984949472368403,
+"side_per_m": 1315.8094293333925
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.011654369261472619,
+"wetted": 0.012402320720285675,
+"centre": 0.006013230049830652,
+"side_per_m": 1315.8094293333925
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.0322161618541235,
+"wetted": 0.0342837233596446,
+"centre": 0.016999263773018747,
+"side_per_m": 2747.4774194546217
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.037781729284191976,
+"wetted": 0.04020647650993936,
+"centre": 0.019960580857053673,
+"side_per_m": 3289.523573333481
+},
+{
+"snow": "recreational",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.02860049383928577,
+"wetted": 0.03043600982560218,
+"centre": 0.015028874393653814,
+"side_per_m": 3289.523573333481
+},
+{
+"snow": "race",
+"edge_deg": 0,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 7.002801120448179e-06,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "race",
+"edge_deg": 0,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 2.8011204481792714e-05,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "race",
+"edge_deg": 0,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 7.002801120448179e-05,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0004097931890814996,
+"wetted": 0.002359904921475838,
+"centre": 0.000786634973825279,
+"side_per_m": 17.632698070846498
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.0004143026036203023,
+"wetted": 0.002385873604818154,
+"centre": 0.0007952912016060516,
+"side_per_m": 30.573068145866035
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0004143026036203023,
+"wetted": 0.002385873604818154,
+"centre": 0.0007952912016060516,
+"side_per_m": 30.573068145866035
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.0008195863781629991,
+"wetted": 0.004719809842951676,
+"centre": 0.001573269947650558,
+"side_per_m": 70.53079228338599
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.0008286052072406046,
+"wetted": 0.004771747209636308,
+"centre": 0.0015905824032121031,
+"side_per_m": 122.29227258346414
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.0008286052072406046,
+"wetted": 0.004771747209636308,
+"centre": 0.0015905824032121031,
+"side_per_m": 122.29227258346414
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.001295879847121583,
+"wetted": 0.007462674613304457,
+"centre": 0.002487558204434819,
+"side_per_m": 176.326980708465
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.001310139867978077,
+"wetted": 0.0075447948005018485,
+"centre": 0.0025149316001672815,
+"side_per_m": 305.73068145866034
+},
+{
+"snow": "race",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.001310139867978077,
+"wetted": 0.0075447948005018485,
+"centre": 0.0025149316001672815,
+"side_per_m": 305.73068145866034
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0007415237010562879,
+"wetted": 0.001483047402112576,
+"centre": 0.0004943491340375254,
+"side_per_m": 57.735026918962575
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.0007714207356047111,
+"wetted": 0.0015428414712094225,
+"centre": 0.0005142804904031407,
+"side_per_m": 76.73269879789602
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0007714207356047111,
+"wetted": 0.0015428414712094225,
+"centre": 0.0005142804904031407,
+"side_per_m": 76.73269879789602
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.0014830474021125758,
+"wetted": 0.002966094804225152,
+"centre": 0.0009886982680750508,
+"side_per_m": 230.9401076758503
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.0015428414712094223,
+"wetted": 0.003085682942418845,
+"centre": 0.0010285609808062814,
+"side_per_m": 306.9307951915841
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.0015428414712094223,
+"wetted": 0.003085682942418845,
+"centre": 0.0010285609808062814,
+"side_per_m": 306.9307951915841
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.0023957566253550162,
+"wetted": 0.004791513250710033,
+"centre": 0.0016528451583943365,
+"side_per_m": 577.3502691896257
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.0025144920745983506,
+"wetted": 0.005028984149196702,
+"centre": 0.0017556589148077508,
+"side_per_m": 767.3269879789601
+},
+{
+"snow": "race",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.0025144920745983506,
+"wetted": 0.005028984149196702,
+"centre": 0.0017556589148077508,
+"side_per_m": 767.3269879789601
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0009759000729485332,
+"wetted": 0.0013801311186847087,
+"centre": 0.00046004370622823603,
+"side_per_m": 99.99999999999999
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.001031618505653697,
+"wetted": 0.001458928881890524,
+"centre": 0.0004863096272968413,
+"side_per_m": 123.48971565350514
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.001031618505653697,
+"wetted": 0.001458928881890524,
+"centre": 0.0004863096272968413,
+"side_per_m": 123.48971565350514
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.0019523809523809522,
+"wetted": 0.0027610836217760427,
+"centre": 0.0009208956795044753,
+"side_per_m": 399.99999999999994
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.002069829530648478,
+"wetted": 0.0029271809940434154,
+"centre": 0.0009814742469721647,
+"side_per_m": 493.9588626140206
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.002069829530648478,
+"wetted": 0.0029271809940434154,
+"centre": 0.0009814742469721647,
+"side_per_m": 493.9588626140206
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.003452380952380952,
+"wetted": 0.004882403965335685,
+"centre": 0.0018532825122935402,
+"side_per_m": 999.9999999999999
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.003746002398049766,
+"wetted": 0.005297647396004117,
+"centre": 0.0020519161801613576,
+"side_per_m": 1234.8971565350514
+},
+{
+"snow": "race",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.003746002398049766,
+"wetted": 0.005297647396004117,
+"centre": 0.0020519161801613576,
+"side_per_m": 1234.8971565350514
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.001284356725246006,
+"wetted": 0.0014830474021125756,
+"centre": 0.0004943491340375252,
+"side_per_m": 173.20508075688767
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.001348991224582546,
+"wetted": 0.0015576808932943518,
+"centre": 0.0005192269644314505,
+"side_per_m": 197.03379844113778
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.001348991224582546,
+"wetted": 0.0015576808932943518,
+"centre": 0.0005192269644314505,
+"side_per_m": 197.03379844113778
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.0026844317599498293,
+"wetted": 0.00309971479845643,
+"centre": 0.0011007810531620057,
+"side_per_m": 692.8203230275507
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.0028631471425817055,
+"wetted": 0.003306077546998111,
+"centre": 0.0011945363005889343,
+"side_per_m": 788.1351937645511
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.0028631471425817055,
+"wetted": 0.003306077546998111,
+"centre": 0.0011945363005889343,
+"side_per_m": 788.1351937645511
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.005282507971303144,
+"wetted": 0.006099714798456429,
+"centre": 0.0025403124212648016,
+"side_per_m": 1732.0508075688767
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.005729296427882834,
+"wetted": 0.006615621669810632,
+"centre": 0.002794495406204338,
+"side_per_m": 1970.3379844113776
+},
+{
+"snow": "race",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.005729296427882834,
+"wetted": 0.006615621669810632,
+"centre": 0.002794495406204338,
+"side_per_m": 1970.3379844113776
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.0016176047605596844,
+"wetted": 0.0017214190308388363,
+"centre": 0.0005738063436129458,
+"side_per_m": 274.74774194546217
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.0017528524286459513,
+"wetted": 0.0018653465929954413,
+"centre": 0.0006217821976651472,
+"side_per_m": 328.9523573333481
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.0017528524286459513,
+"wetted": 0.0018653465929954413,
+"centre": 0.0006217821976651472,
+"side_per_m": 328.9523573333481
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.003699858371835574,
+"wetted": 0.003937307040616337,
+"centre": 0.0015204553419030018,
+"side_per_m": 1098.9909677818487
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.004178497170821463,
+"wetted": 0.004446663811541685,
+"centre": 0.0017664465618760763,
+"side_per_m": 1315.8094293333925
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.004178497170821463,
+"wetted": 0.004446663811541685,
+"centre": 0.0017664465618760763,
+"side_per_m": 1315.8094293333925
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.007821074501017506,
+"wetted": 0.008323013640860966,
+"centre": 0.0036781767569324412,
+"side_per_m": 2747.4774194546217
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.009017671498482227,
+"wetted": 0.009596405568174338,
+"centre": 0.004311397854393288,
+"side_per_m": 3289.523573333481
+},
+{
+"snow": "race",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.009017671498482227,
+"wetted": 0.009596405568174338,
+"centre": 0.004311397854393288,
+"side_per_m": 3289.523573333481
+},
+{
+"snow": "spring",
+"edge_deg": 0,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 6.684491978609626e-05,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "spring",
+"edge_deg": 0,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.00026737967914438503,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "spring",
+"edge_deg": 0,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.0006684491978609625,
+"wetted": 0.068,
+"centre": 0.034,
+"side_per_m": 0.0
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.001266085523136228,
+"wetted": 0.007291095939772376,
+"centre": 0.0024303653132574598,
+"side_per_m": 17.632698070846498
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.001280017683595495,
+"wetted": 0.007371328054191623,
+"centre": 0.0024571093513972076,
+"side_per_m": 30.573068145866035
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.001280017683595495,
+"wetted": 0.007371328054191623,
+"centre": 0.0024571093513972076,
+"side_per_m": 30.573068145866035
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.002532171046272456,
+"wetted": 0.014582191879544753,
+"centre": 0.0048607306265149195,
+"side_per_m": 70.53079228338599
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.00256003536719099,
+"wetted": 0.014742656108383247,
+"centre": 0.004914218702794415,
+"side_per_m": 122.29227258346414
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.00256003536719099,
+"wetted": 0.014742656108383247,
+"centre": 0.004914218702794415,
+"side_per_m": 122.29227258346414
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.00400371396567629,
+"wetted": 0.023056469808486562,
+"centre": 0.007685489936162187,
+"side_per_m": 176.326980708465
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.00404777132545451,
+"wetted": 0.023310186031542616,
+"centre": 0.007770062010514204,
+"side_per_m": 305.73068145866034
+},
+{
+"snow": "spring",
+"edge_deg": 10,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.00404777132545451,
+"wetted": 0.023310186031542616,
+"centre": 0.007770062010514204,
+"side_per_m": 305.73068145866034
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.002290990792389786,
+"wetted": 0.004581981584779573,
+"centre": 0.0015273271949265241,
+"side_per_m": 57.735026918962575
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.002383359830321586,
+"wetted": 0.004766719660643173,
+"centre": 0.0015889065535477243,
+"side_per_m": 76.73269879789602
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.002383359830321586,
+"wetted": 0.004766719660643173,
+"centre": 0.0015889065535477243,
+"side_per_m": 76.73269879789602
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.004593173292489703,
+"wetted": 0.009186346584979408,
+"centre": 0.0030760476416433666,
+"side_per_m": 230.9401076758503
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.004795276184818782,
+"wetted": 0.009590552369637566,
+"centre": 0.003231082499340846,
+"side_per_m": 306.9307951915841
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.004766719660643172,
+"wetted": 0.009533439321286346,
+"centre": 0.0031778131070954486,
+"side_per_m": 306.9307951915841
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.008278387776678803,
+"wetted": 0.01655677555335761,
+"centre": 0.006389719334522084,
+"side_per_m": 577.3502691896257
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.0087836450075015,
+"wetted": 0.017567290015003005,
+"centre": 0.006876149351492147,
+"side_per_m": 767.3269879789601
+},
+{
+"snow": "spring",
+"edge_deg": 30,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.007612492144051509,
+"wetted": 0.01522498428810302,
+"centre": 0.00516298242403052,
+"side_per_m": 767.3269879789601
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.003015113445777636,
+"wetted": 0.004264014327112209,
+"centre": 0.0014213381090374029,
+"side_per_m": 99.99999999999999
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.003187259549957563,
+"wetted": 0.004507465682353154,
+"centre": 0.0015024885607843848,
+"side_per_m": 123.48971565350514
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.003187259549957563,
+"wetted": 0.004507465682353154,
+"centre": 0.0015024885607843848,
+"side_per_m": 123.48971565350514
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.006391682785299806,
+"wetted": 0.009039204481357626,
+"centre": 0.003261767875303458,
+"side_per_m": 399.99999999999994
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.006891463969416936,
+"wetted": 0.009746001810154956,
+"centre": 0.003588595889587335,
+"side_per_m": 493.9588626140206
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.006374613023456953,
+"wetted": 0.009015064192652984,
+"centre": 0.0030051094707643894,
+"side_per_m": 493.9588626140206
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.012774661508704058,
+"wetted": 0.018066099560334822,
+"centre": 0.007623533705405423,
+"side_per_m": 999.9999999999999
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.014024114468996887,
+"wetted": 0.019833092882328155,
+"centre": 0.008496402106356176,
+"side_per_m": 1234.8971565350514
+},
+{
+"snow": "spring",
+"edge_deg": 45,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.011181525865046544,
+"wetted": 0.01581306552637438,
+"centre": 0.005960644721910733,
+"side_per_m": 1234.8971565350514
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.00396811245209159,
+"wetted": 0.004581981584779571,
+"centre": 0.0015273271949265243,
+"side_per_m": 173.20508075688767
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.00416780538522347,
+"wetted": 0.004812567122177485,
+"centre": 0.0016041890407258283,
+"side_per_m": 197.03379844113778
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.00416780538522347,
+"wetted": 0.004812567122177485,
+"centre": 0.0016041890407258283,
+"side_per_m": 197.03379844113778
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.009506792604741835,
+"wetted": 0.010977498538955284,
+"centre": 0.00437449155481312,
+"side_per_m": 692.8203230275507
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.010267283594664714,
+"wetted": 0.011855637894451803,
+"centre": 0.004802414948822069,
+"side_per_m": 788.1351937645511
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.008890805996537585,
+"wetted": 0.010266218470827428,
+"centre": 0.0037292644651616405,
+"side_per_m": 788.1351937645511
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.020562436057309133,
+"wetted": 0.02374345598576379,
+"centre": 0.010685966834691203,
+"side_per_m": 1732.0508075688767
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.022463663532116325,
+"wetted": 0.025938804374505083,
+"centre": 0.011779182515566125,
+"side_per_m": 1970.3379844113776
+},
+{
+"snow": "spring",
+"edge_deg": 60,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.017878342255777856,
+"wetted": 0.020644131428075214,
+"centre": 0.008756244856138103,
+"side_per_m": 1970.3379844113776
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 0.0,
+"depth": 0.005059211954932383,
+"wetted": 0.005383900908683448,
+"centre": 0.0018321687029478452,
+"side_per_m": 274.74774194546217
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 1.0,
+"depth": 0.005568402166619498,
+"wetted": 0.005925769813923181,
+"centre": 0.0020620132729294504,
+"side_per_m": 328.9523573333481
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 100,
+"v_cross": 4.0,
+"depth": 0.005420375014584751,
+"wetted": 0.005768242609004891,
+"centre": 0.0019260215601304665,
+"side_per_m": 328.9523573333481
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 0.0,
+"depth": 0.01382775691063862,
+"wetted": 0.014715191547501809,
+"centre": 0.0062900988249984385,
+"side_per_m": 1098.9909677818487
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 1.0,
+"depth": 0.015864517757387085,
+"wetted": 0.016882667168460742,
+"centre": 0.007363564164818338,
+"side_per_m": 1315.8094293333925
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 400,
+"v_cross": 4.0,
+"depth": 0.013893437303491327,
+"wetted": 0.014785087161663145,
+"centre": 0.006117033235444029,
+"side_per_m": 1315.8094293333925
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 0.0,
+"depth": 0.031364846822051096,
+"wetted": 0.03337777282513853,
+"centre": 0.01557984642434508,
+"side_per_m": 2747.4774194546217
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 1.0,
+"depth": 0.03645674893892225,
+"wetted": 0.038796461877535854,
+"centre": 0.01828508196227992,
+"side_per_m": 3289.523573333481
+},
+{
+"snow": "spring",
+"edge_deg": 70,
+"load_per_m": 1000,
+"v_cross": 4.0,
+"depth": 0.030839561881304475,
+"wetted": 0.03281877626697965,
+"centre": 0.015070395667899167,
+"side_per_m": 3289.523573333481
+}
+]
+}

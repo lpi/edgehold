@@ -1,0 +1,20 @@
+{
+ "id": "r1.trench_vectors",
+ "value": 0.0005819887209031177,
+ "data": "validation/vectors/trench.json sha256:1213df617973",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "16 paths: max_force_rel=5.82e-04, max_moment_rel=2.34e-05",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.trench_vectors",
+ "seconds": 987.5
+}

@@ -1,0 +1,20 @@
+{
+ "id": "r1.tangent",
+ "value": 0.001777335673208594,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "pressed deeper: J_pose=8.38e-04, J_vel=3.37e-05, J_acc=3.68e-08; settled glide: J_pose=1.78e-03, J_vel=1.50e-04, J_acc=2.80e-08",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.001,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.tangent",
+ "seconds": 987.5
+}

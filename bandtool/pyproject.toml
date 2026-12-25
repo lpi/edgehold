@@ -1,0 +1,14 @@
+[project]
+name = "bandtool"
+version = "0.1"
+description = "Desk test for the Xiaomi Smart Band 10 as a motion sensor. Untested on hardware."
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["bleak>=3.1", "cryptography>=45", "numpy>=2"]
+[dependency-groups]
+dev = ["pytest>=8"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "mac", "../src"]
+[tool.uv]
+package = false

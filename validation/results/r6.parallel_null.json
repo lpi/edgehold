@@ -1,0 +1,23 @@
+{
+ "id": "r6.parallel_null",
+ "value": 0.012345679012345678,
+ "data": "hrasko dev (9 runs), leg run1, boots (2 runs), gs A-C (6 runs x g2-g5 x 3 seeds)",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "81 non-warmup runs across 3 real sets: gs 1/72, hrasko 0/8, real 0/1",
+ "blind_to": "whether advice actually helps a skier improve; beginners on boots",
+ "note": "coach=edgehold.coach.cards; wedge/stem false triggers: gs 1/72, hrasko 0/8, real 0/1",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "WEAK",
+ "limit": 0.05,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.parallel_null",
+ "seconds": 43.6
+}

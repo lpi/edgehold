@@ -1,0 +1,23 @@
+{
+ "id": "r6.true_asymmetry",
+ "value": 3.0,
+ "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
+ "fitted": [],
+ "baselines": {
+  "never advise": 3.0,
+  "always advise": 200.0
+ },
+ "spread": "n=200 scored (0 missing reports); by source: drawn=0.030, edited=0.000; by grade: g2=0.040, g3=0.020, g4=0.000, g5=0.000",
+ "blind_to": "whether coaching advice changes real skier technique on snow",
+ "note": "coach=edgehold.coach.cards; card_only_symmetric=0 (remaining hits are RunReport lr_edge_diff_deg < 5 deg under Red with flat ref)",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.0,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.true_asymmetry",
+ "seconds": 43.6
+}

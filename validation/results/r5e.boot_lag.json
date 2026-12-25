@@ -1,0 +1,22 @@
+{
+ "id": "r5e.boot_lag",
+ "value": 0.025264066135606528,
+ "data": "drawn turns; giant slalom A to C (Zenodo 18468439, 22125670)",
+ "fitted": [],
+ "baselines": {
+  "first arrival": 0.3638371823351127
+ },
+ "spread": "104 runs, lags (-0.08, 0.03, 0.12), two seeds each",
+ "blind_to": "a delay that is the same for a whole recording on one boot; anything the sensor model leaves out",
+ "note": "single switches, p95 ms: g2 18, g3 24, g4 38, g5 19; lag given for g2 67 %, g3 62 %, g4 24 %, g5 0 % of switches, else withheld because of a gap or unsure clocks; run medians, p95 ms: 21 (g2 16, g3 16, g4 36, g5 nan); with the whole Red perturbation: single 22, run medians 17. Sources: drawn, drawn short, A1, A2, A3, B1, B2, C1",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "4a2859560a39",
+ "command": "python -m edgehold validate r5e.boot_lag",
+ "seconds": 144.8
+}

@@ -1,0 +1,20 @@
+{
+ "id": "r4c.carve_slip",
+ "value": null,
+ "data": "",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "",
+ "note": "core b is too slow for 14 s runs of the skier; only its wiring is tested",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "NOT SCORED",
+ "limit": 2.0,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r4c.carve_slip",
+ "seconds": 192.5
+}

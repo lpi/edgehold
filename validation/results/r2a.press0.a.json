@@ -1,0 +1,25 @@
+{
+ "id": "r2a.press0",
+ "value": 8.442475232024456,
+ "data": "moessner2013_fig5.csv 00473840b85f",
+ "fitted": [
+  "H (side free) = 1.26e+08 Pa/m on the first 4 loads of the 0 deg series"
+ ],
+ "baselines": {
+  "constant pressure": 197.6096741896341,
+  "cubic": 794.420134303469
+ },
+ "spread": "one series; none published",
+ "blind_to": "edge-angle dependence, unloading, any depth beyond 1.73 mm",
+ "note": "side free: H 0.13 N/mm3, RMSE 8 N",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 75.0,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r2a.press0",
+ "seconds": 4.0
+}

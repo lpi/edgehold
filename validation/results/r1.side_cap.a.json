@@ -1,0 +1,20 @@
+{
+ "id": "r1.side_cap",
+ "value": 1.0000000000000007,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "121890 accepted steps of a whole ski, 48 of them not solved to tolerance",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 1.001,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.side_cap",
+ "seconds": 484.8
+}

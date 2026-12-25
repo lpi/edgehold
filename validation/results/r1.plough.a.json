@@ -1,0 +1,20 @@
+{
+ "id": "r1.plough",
+ "value": 0.7592766017205176,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "recreational flat glide: 0.27 J/m in, 0.28 left (-4.7%); recreational glide on a 10 deg edge: 3.84 J/m in, 9.23 left (-58.4%); recreational 45 deg carve: 7.17 J/m in, 7.59 left (-5.6%); race flat glide: 0.22 J/m in, 0.22 left (+1.8%); race glide on a 10 deg edge: 3.37 J/m in, 14.02 left (-75.9%); race 45 deg carve: 5.31 J/m in, 5.56 left (-4.4%); memory OFF, recreational flat glide: 0.01 J/m in, 0.15 left (-90.0%); memory OFF, recreational glide on a 10 deg edge: 1.39 J/m in, 2.68 left (-48.1%); memory OFF, recreational 45 deg carve: -0.28 J/m in, 12.94 left (-102.2%); memory OFF, race flat glide: 0.01 J/m in, 0.12 left (-87.9%); memory OFF, race glide on a 10 deg edge: 1.25 J/m in, 2.16 left (-42.2%); memory OFF, race 45 deg carve: 0.54 J/m in, 2.54 left (-78.8%); the straight glide on edge misses because of the law: SPEC 4.3 keeps one wall point per place, so the inward-swinging tail cuts snow for nothing (board #497, #499)",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.05,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.plough",
+ "seconds": 484.8
+}

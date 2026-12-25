@@ -1,0 +1,23 @@
+{
+ "id": "r1.landing",
+ "value": 0.11720414828556436,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "backward Euler (45 deg at 416 steps/s, flat at 1664)": 0.5091051664928881,
+  "explicit contact, rigid ski, 45 deg at 416": 0.16022250551831196
+ },
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "mean track depth, mm: 45 deg 4.1519 at 832 steps/s, 4.7031 at 33280 (-11.72%); flat 0.09115 at 1664, 0.09820 at 66560 (-7.19%). Beside it, no limit: 45 deg at 416 steps/s -26.89%; backward Euler there -50.91%",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.landing",
+ "seconds": 484.8
+}

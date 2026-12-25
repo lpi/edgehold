@@ -1,0 +1,20 @@
+{
+ "id": "r1.mirror",
+ "value": 0.0,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "guided_F=0.00e+00, guided_M=0.00e+00, steady_carve=0.00e+00",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 1e-06,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.mirror",
+ "seconds": 987.5
+}

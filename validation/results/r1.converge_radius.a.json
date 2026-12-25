@@ -1,0 +1,20 @@
+{
+ "id": "r1.converge_radius",
+ "value": 0.0038993065113984704,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "radius 9.074 m; half step 9.072; 81 nodes 9.064; impulse 189.50 N s, half step 190.24, 81 nodes 189.57. Beside it: half the station spacing 9.070 m; depth 9.05 mm, half step 9.06, 81 nodes 9.07, half spacing 9.05",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.converge_radius",
+ "seconds": 484.8
+}

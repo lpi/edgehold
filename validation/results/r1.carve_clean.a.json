@@ -1,0 +1,20 @@
+{
+ "id": "r1.carve_clean",
+ "value": 0.0031568641498487576,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "20 deg +0.066%, 40 deg +0.128%, 60 deg +0.316%",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.carve_clean",
+ "seconds": 484.8
+}

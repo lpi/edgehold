@@ -1,0 +1,587 @@
+{
+ "grade": "band",
+ "red": false,
+ "seed": 7,
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold endtoend --out out/e2e_final --jobs 4",
+ "summary": {
+  "turn_duration_s": {
+   "eligible": 12,
+   "given": 12,
+   "median": 0.028148173186017256,
+   "worst": 0.0894765114215037,
+   "limit": 0.3,
+   "within": 12
+  },
+  "rhythm_cv": {
+   "eligible": 10,
+   "given": 9,
+   "median": 0.0029246855059635313,
+   "worst": 0.05902647922681156,
+   "limit": 0.1,
+   "within": 9
+  },
+  "edge_travel_deg": {
+   "eligible": 12,
+   "given": 11,
+   "median": 0.9572307091894174,
+   "worst": 1.6430720661532519,
+   "limit": 4.0,
+   "within": 11
+  },
+  "speed_mps": {
+   "eligible": 12,
+   "given": 12,
+   "median": 0.562532928571474,
+   "worst": 1.8785141179911928,
+   "limit": 1.0,
+   "within": 9
+  },
+  "boot_lag_s": {
+   "eligible": 10,
+   "given": 10,
+   "median": 0.020517824389323976,
+   "worst": 0.047368195999124674,
+   "limit": 0.06,
+   "within": 10
+  },
+  "inside_ski_slope": {
+   "eligible": 10,
+   "given": 10,
+   "median": 0.07207635218517039,
+   "worst": 0.11251531982454832,
+   "limit": 0.3,
+   "within": 10
+  },
+  "wedge_deg": {
+   "eligible": 1,
+   "given": 1,
+   "median": 0.975147582717198,
+   "worst": 0.975147582717198,
+   "limit": 5.0,
+   "within": 1
+  },
+  "lr_edge_diff_deg": {
+   "eligible": 2,
+   "given": 0,
+   "median": null,
+   "worst": null,
+   "limit": 8.0,
+   "within": 0
+  }
+ },
+ "runs": [
+  {
+   "day": "drawn",
+   "run": "drawn1",
+   "put_in": "healthy",
+   "style": "mixed",
+   "seconds": 74.73076923076923,
+   "fall": null,
+   "turns": 16,
+   "found": 15,
+   "false": 5,
+   "switch_ms": 51.4,
+   "true": {
+    "turn_duration_s": 1.9613913355646022,
+    "rhythm_cv": 0.06410531449403647,
+    "edge_travel_deg": 43.69284556742874,
+    "speed_mps": 13.141595855476734,
+    "boot_lag_s": 0.0037145060325104434,
+    "inside_ski_slope": 0.9595728854961676,
+    "wedge_deg": -0.35945758271719813,
+    "lr_edge_diff_deg": -0.30518638718015567,
+    "edge_build_frac": 0.16254078399780603
+   },
+   "est": {
+    "turn_duration_s": 1.9667,
+    "rhythm_cv": 0.06703,
+    "edge_travel_deg": 44.3812,
+    "speed_mps": 12.56365,
+    "boot_lag_s": -0.01073,
+    "inside_ski_slope": 0.97942,
+    "wedge_deg": 0.61569,
+    "edge_build_frac": 0.16489
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "lr_edge_diff_deg": "Today's flat reference is not exact enough for this"
+   },
+   "card": {
+    "state": "warmup",
+    "rule": "warmup",
+    "headline": "Learning your boots on this first run.",
+    "win": ""
+   },
+   "start": 4.417
+  },
+  {
+   "day": "drawn",
+   "run": "drawn2",
+   "put_in": "healthy",
+   "style": "mixed",
+   "seconds": 63.60576923076923,
+   "fall": null,
+   "turns": 16,
+   "found": 15,
+   "false": 4,
+   "switch_ms": 63.4,
+   "true": {
+    "turn_duration_s": 2.3139541944424886,
+    "rhythm_cv": 0.058669314172431375,
+    "edge_travel_deg": 41.711271580168145,
+    "speed_mps": 13.610020206341936,
+    "boot_lag_s": 0.012941142746137512,
+    "inside_ski_slope": 0.994331363601822,
+    "edge_build_frac": 0.1641290824550786
+   },
+   "est": {
+    "turn_duration_s": 2.31762,
+    "rhythm_cv": 0.06004,
+    "edge_travel_deg": 43.22501,
+    "speed_mps": 13.1852,
+    "boot_lag_s": -0.01365,
+    "inside_ski_slope": 1.02251,
+    "wedge_deg": 1.06561,
+    "edge_build_frac": 0.1657
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "lr_edge_diff_deg": "Today's flat reference is not exact enough for this"
+   },
+   "card": {
+    "state": "steady",
+    "rule": "steady",
+    "headline": "Calm run. Enjoy skiing the next lap freely.",
+    "win": ""
+   },
+   "start": 13.18
+  },
+  {
+   "day": "drawn",
+   "run": "drawn3",
+   "put_in": "uneven_rhythm, strength 1",
+   "style": "mixed",
+   "seconds": 61.38461538461539,
+   "fall": null,
+   "turns": 16,
+   "found": 16,
+   "false": 2,
+   "switch_ms": 54.150000000000006,
+   "true": {
+    "turn_duration_s": 2.2503894740472297,
+    "rhythm_cv": 0.2518111988259292,
+    "edge_travel_deg": 41.463709290810584,
+    "speed_mps": 13.66692256811227,
+    "boot_lag_s": 0.021819678004605943,
+    "inside_ski_slope": 0.9666586366813005,
+    "edge_build_frac": 0.1689381280028111
+   },
+   "est": {
+    "turn_duration_s": 2.25147,
+    "rhythm_cv": 0.25158,
+    "edge_travel_deg": 42.42094,
+    "speed_mps": 12.50179,
+    "boot_lag_s": 0.01509,
+    "inside_ski_slope": 0.98014,
+    "wedge_deg": 0.34613,
+    "edge_build_frac": 0.17552
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "lr_edge_diff_deg": "Today's flat reference is not exact enough for this"
+   },
+   "card": {
+    "state": "focus",
+    "rule": "rhythm",
+    "headline": "Try linking six easy turns on one calm steady beat.",
+    "win": ""
+   },
+   "start": 12.006
+  },
+  {
+   "day": "drawn",
+   "run": "drawn4",
+   "put_in": "stem, strength 1",
+   "style": "mixed",
+   "seconds": 80.96153846153847,
+   "fall": null,
+   "turns": 16,
+   "found": 15,
+   "false": 5,
+   "switch_ms": 59.6,
+   "true": {
+    "turn_duration_s": 2.2953600280874316,
+    "rhythm_cv": 0.05616553721386539,
+    "edge_travel_deg": 42.40921667912236,
+    "speed_mps": 13.043980001666215,
+    "boot_lag_s": 0.320277249480871,
+    "inside_ski_slope": 1.1062300557130347,
+    "lr_edge_diff_deg": 0.6015436277917467,
+    "edge_build_frac": 0.17697681537441462
+   },
+   "est": {
+    "turn_duration_s": 2.23047,
+    "rhythm_cv": 0.11493,
+    "edge_travel_deg": 43.57235,
+    "speed_mps": 12.49686,
+    "boot_lag_s": 0.33329,
+    "inside_ski_slope": 1.0096,
+    "edge_build_frac": 0.17533
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "wedge_deg": "Your boots tip at different times, which hides this number",
+    "lr_edge_diff_deg": "Today's flat reference is not exact enough for this"
+   },
+   "card": {
+    "state": "steady",
+    "rule": "steady",
+    "headline": "One number moved. Two more similar runs will tell.",
+    "win": ""
+   },
+   "start": 4.5
+  },
+  {
+   "day": "drawn",
+   "run": "drawn5",
+   "put_in": "stem, strength 1",
+   "style": "mixed",
+   "seconds": 57.99038461538461,
+   "fall": null,
+   "turns": 16,
+   "found": 16,
+   "false": 1,
+   "switch_ms": 47.85,
+   "true": {
+    "turn_duration_s": 2.0193934242976215,
+    "rhythm_cv": 0.05603459852856561,
+    "edge_travel_deg": 45.13696793384675,
+    "speed_mps": 13.025823767588731,
+    "boot_lag_s": 0.4987418040008753,
+    "inside_ski_slope": 0.8299053198245483,
+    "edge_build_frac": 0.17651095055586613
+   },
+   "est": {
+    "turn_duration_s": 2.01772,
+    "rhythm_cv": 0.054,
+    "edge_travel_deg": 46.78004,
+    "speed_mps": 12.77481,
+    "boot_lag_s": 0.54611,
+    "inside_ski_slope": 0.71739,
+    "edge_build_frac": 0.18154
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "wedge_deg": "Your boots tip at different times, which hides this number",
+    "lr_edge_diff_deg": "Today's flat reference is not exact enough for this"
+   },
+   "card": {
+    "state": "focus",
+    "rule": "boot_lag",
+    "headline": "Try switching both skis onto their new edges together.",
+    "win": ""
+   },
+   "start": 13.15
+  },
+  {
+   "day": "drawn",
+   "run": "drawn6",
+   "put_in": "stem, strength 1",
+   "style": "mixed",
+   "seconds": 56.35576923076923,
+   "fall": null,
+   "turns": 16,
+   "found": 16,
+   "false": 2,
+   "switch_ms": 49.0,
+   "true": {
+    "turn_duration_s": 2.0036167744805065,
+    "rhythm_cv": 0.06382584164477956,
+    "edge_travel_deg": 42.74947347832722,
+    "speed_mps": 12.081905931100229,
+    "boot_lag_s": 0.41635625190861747,
+    "inside_ski_slope": 0.9500300760052732,
+    "edge_build_frac": 0.1773613221357666
+   },
+   "est": {
+    "turn_duration_s": 1.97502,
+    "rhythm_cv": 0.08211,
+    "edge_travel_deg": 44.11253,
+    "speed_mps": 12.24209,
+    "boot_lag_s": 0.44843,
+    "inside_ski_slope": 0.84279,
+    "edge_build_frac": 0.17998
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "wedge_deg": "Your boots tip at different times, which hides this number",
+    "lr_edge_diff_deg": "Today's flat reference is not exact enough for this"
+   },
+   "card": {
+    "state": "focus",
+    "rule": "boot_lag",
+    "headline": "Try tipping both skis onto the new edge together.",
+    "win": ""
+   },
+   "start": 12.159
+  },
+  {
+   "day": "physics",
+   "run": "physics1",
+   "put_in": "carve",
+   "style": "carve",
+   "seconds": 39.990384615391534,
+   "fall": null,
+   "turns": 8,
+   "found": 8,
+   "false": 0,
+   "switch_ms": 143.9,
+   "true": {
+    "turn_duration_s": 4.504440428108472,
+    "rhythm_cv": 0.03929157691403926,
+    "edge_travel_deg": 59.57213981711394,
+    "speed_mps": 8.607703278652602,
+    "boot_lag_s": 0.022517869813340412,
+    "inside_ski_slope": 1.0484313418492988,
+    "edge_build_frac": 0.7220865783467452
+   },
+   "est": {
+    "turn_duration_s": 4.53214,
+    "edge_travel_deg": 59.43147,
+    "speed_mps": 9.32053,
+    "boot_lag_s": 0.02255,
+    "inside_ski_slope": 0.99526,
+    "edge_build_frac": 0.66981
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "rhythm_cv": "Only 7 clean turns in this run; this needs 8",
+    "wedge_deg": "Needs a flat reference today",
+    "lr_edge_diff_deg": "Needs a flat reference today"
+   },
+   "card": {
+    "state": "warmup",
+    "rule": "warmup",
+    "headline": "Learning your boots on this first run.",
+    "win": ""
+   },
+   "start": 1.301
+  },
+  {
+   "day": "physics",
+   "run": "physics2",
+   "put_in": "skid",
+   "style": "skid",
+   "seconds": 39.990384615391534,
+   "fall": null,
+   "turns": 6,
+   "found": 6,
+   "false": 1,
+   "switch_ms": 1056.5,
+   "true": {
+    "turn_duration_s": 5.109210087479924,
+    "edge_travel_deg": 17.348840073134827,
+    "speed_mps": 6.685649682655485,
+    "edge_build_frac": 0.4293927837443518
+   },
+   "est": {
+    "turn_duration_s": 5.19646,
+    "edge_travel_deg": 17.87066,
+    "speed_mps": 6.94351,
+    "edge_build_frac": 0.34389
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "rhythm_cv": "Only 6 clean turns in this run; this needs 8",
+    "boot_lag_s": "Only 5 clean turns in this run; this needs 6",
+    "inside_ski_slope": "Only 4 clean turns in this run; this needs 5",
+    "wedge_deg": "Needs a flat reference today",
+    "lr_edge_diff_deg": "Needs a flat reference today"
+   },
+   "card": {
+    "state": "steady",
+    "rule": "steady",
+    "headline": "Calm run. Enjoy skiing the next lap freely.",
+    "win": ""
+   },
+   "start": 1.008
+  },
+  {
+   "day": "physics",
+   "run": "physics3",
+   "put_in": "brake",
+   "style": "skid",
+   "seconds": 39.990384615391534,
+   "fall": null,
+   "turns": 5,
+   "found": 5,
+   "false": 0,
+   "switch_ms": 57.6,
+   "true": {
+    "turn_duration_s": 6.50934002660144,
+    "edge_travel_deg": 11.186526090168774,
+    "speed_mps": 5.597167559008103,
+    "edge_build_frac": 0.35480813758316165
+   },
+   "est": {
+    "turn_duration_s": 6.57092,
+    "speed_mps": 4.34008
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "rhythm_cv": "Only 4 clean turns in this run; this needs 8",
+    "edge_travel_deg": "How far your skis tip could not be worked out for this run",
+    "boot_lag_s": "How far your skis tip could not be worked out for this run",
+    "inside_ski_slope": "How far your skis tip could not be worked out for this run",
+    "wedge_deg": "Needs a flat reference today",
+    "lr_edge_diff_deg": "Needs a flat reference today"
+   },
+   "card": {
+    "state": "steady",
+    "rule": "steady",
+    "headline": "No clear difference to call on this run.",
+    "win": ""
+   },
+   "start": 1.077
+  },
+  {
+   "day": "real",
+   "run": "real1",
+   "put_in": "giant slalom A1",
+   "style": "mixed",
+   "seconds": 35.4125,
+   "fall": null,
+   "turns": 13,
+   "found": 13,
+   "false": 0,
+   "switch_ms": 20.8,
+   "true": {
+    "turn_duration_s": 1.7258534885784964,
+    "rhythm_cv": 0.13391352077318844,
+    "edge_travel_deg": 53.09622558158814,
+    "speed_mps": 13.271610257066795,
+    "boot_lag_s": 0.07932456648066402,
+    "inside_ski_slope": 0.8367538156487471,
+    "edge_build_frac": 0.11585991792710369
+   },
+   "est": {
+    "turn_duration_s": 1.81533,
+    "rhythm_cv": 0.19294,
+    "edge_travel_deg": 53.58613,
+    "speed_mps": 13.61077,
+    "boot_lag_s": 0.09188,
+    "inside_ski_slope": 0.79708,
+    "edge_build_frac": 0.12611
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "wedge_deg": "Needs a flat reference today",
+    "lr_edge_diff_deg": "Needs a flat reference today"
+   },
+   "card": {
+    "state": "warmup",
+    "rule": "warmup",
+    "headline": "Warm-up run: learning your boots.",
+    "win": ""
+   },
+   "start": 3.478
+  },
+  {
+   "day": "real",
+   "run": "real2",
+   "put_in": "giant slalom A2",
+   "style": "mixed",
+   "seconds": 45.920833333333334,
+   "fall": null,
+   "turns": 13,
+   "found": 13,
+   "false": 0,
+   "switch_ms": 16.5,
+   "true": {
+    "turn_duration_s": 1.719233332246831,
+    "rhythm_cv": 0.1470514434114239,
+    "edge_travel_deg": 51.6821148782907,
+    "speed_mps": 13.205889682809227,
+    "boot_lag_s": 0.061787987755820235,
+    "inside_ski_slope": 0.8642645113070727,
+    "edge_build_frac": 0.12149912909257554
+   },
+   "est": {
+    "turn_duration_s": 1.80552,
+    "rhythm_cv": 0.20519,
+    "edge_travel_deg": 52.78901,
+    "speed_mps": 12.4584,
+    "boot_lag_s": 0.09046,
+    "inside_ski_slope": 0.76433,
+    "edge_build_frac": 0.11316
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "wedge_deg": "Needs a flat reference today",
+    "lr_edge_diff_deg": "Needs a flat reference today"
+   },
+   "card": {
+    "state": "steady",
+    "rule": "steady",
+    "headline": "Steady run with no clear difference from earlier.",
+    "win": ""
+   },
+   "start": 2.047
+  },
+  {
+   "day": "real",
+   "run": "real3",
+   "put_in": "giant slalom A3",
+   "style": "mixed",
+   "seconds": 44.03333333333333,
+   "fall": null,
+   "turns": 13,
+   "found": 13,
+   "false": 0,
+   "switch_ms": 9.2,
+   "true": {
+    "turn_duration_s": 1.733368372965779,
+    "rhythm_cv": 0.0888333625960264,
+    "edge_travel_deg": 56.006938849411135,
+    "speed_mps": 12.315764117991193,
+    "boot_lag_s": 0.03549254578871585,
+    "inside_ski_slope": 0.999688637478958,
+    "edge_build_frac": 0.12281890901178896
+   },
+   "est": {
+    "turn_duration_s": 1.75141,
+    "rhythm_cv": 0.08988,
+    "edge_travel_deg": 56.95363,
+    "speed_mps": 10.43725,
+    "boot_lag_s": -0.0061,
+    "inside_ski_slope": 1.09067,
+    "edge_build_frac": 0.11794
+   },
+   "crash": "",
+   "reports": 1,
+   "withheld": {
+    "wedge_deg": "Needs a flat reference today",
+    "lr_edge_diff_deg": "Needs a flat reference today"
+   },
+   "card": {
+    "state": "steady",
+    "rule": "steady",
+    "headline": "Calm run. Enjoy skiing the next lap freely.",
+    "win": ""
+   },
+   "start": 0.054
+  }
+ ]
+}

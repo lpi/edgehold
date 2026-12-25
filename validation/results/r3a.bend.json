@@ -1,0 +1,20 @@
+{
+ "id": "r3a.bend",
+ "value": null,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "",
+ "note": "no bend test of a real ski",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "NO DATA",
+ "limit": 0.1,
+ "op": "<=",
+ "kind": "no_data",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r3a.bend",
+ "seconds": 473.8
+}

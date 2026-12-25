@@ -1,0 +1,20 @@
+{
+ "id": "r1.beam_mode",
+ "value": 1.3550482469426584e-07,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "41n=174.7913 81n=174.7913 exact=174.7913 rad/s",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.beam_mode",
+ "seconds": 987.5
+}

@@ -1,0 +1,26 @@
+{
+ "id": "r2b.cut_strength",
+ "value": 0.09403317233107844,
+ "data": "tada2005.csv cdcbbc5ebcea",
+ "fitted": [
+  "S90 = 42.6 kPa, exponent = 0.53, S0 = 37.2 kPa, tilt at 45 deg = 5.8 deg: the 45 and 90 deg rows"
+ ],
+ "baselines": {
+  "constant strength": 0.5257787740954996,
+  "speed only, no edge angle": 0.4438468850707161,
+  "force along the base normal": 0.09411649709970071
+ },
+ "spread": "read by eye, about 4 kPa (15 kPa for vertical stress above 200)",
+ "blind_to": "other snows, crossing speeds above 5 m/s",
+ "note": "7 points at 15 deg. With S0 = 86 kPa: strength error 8 %, direction 5.2 deg, and 37 % off at 90 deg on the data it was fitted to. With H = 0.16 instead of 5 N/mm3 (the cut not fully at its strength): 15 %",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "WEAK",
+ "limit": 0.2,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r2b.cut_strength",
+ "seconds": 4.0
+}

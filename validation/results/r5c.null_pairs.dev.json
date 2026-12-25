@@ -1,0 +1,24 @@
+{
+ "id": "r5c.null_pairs",
+ "value": 0.9722222222222222,
+ "data": "hrasko bez-izolacie",
+ "fitted": [],
+ "baselines": {
+  "always 45 deg": 1.0,
+  "1 s complementary filter": 0.5555555555555556,
+  "slope": 0.5277777777777778
+ },
+ "spread": "left: 45.0 42.6 43.1 41.2 41.4 42.0 41.1 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.8 32.7 33.5 33.3 35.6",
+ "blind_to": "accuracy; pairs are not independent",
+ "note": "36 pairs per ski from 9 runs. Travel deg, left: 45.0 42.6 43.1 41.2 41.4 42.0 41.1 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.8 32.7 33.5 33.3 35.6",
+ "core": "",
+ "split": "dev",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.95,
+ "op": ">=",
+ "kind": "seen",
+ "commit": "c514bec8aa59",
+ "command": "python -m edgehold validate r5c.null_pairs",
+ "seconds": 53.8
+}

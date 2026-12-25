@@ -1,0 +1,20 @@
+{
+ "id": "r1.mirror",
+ "value": 7.410821133922304e-13,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "glide 2 deg force 2.1e-13; moment 2.4e-13; glide 17 deg force 3.2e-13; moment 8.3e-14; glide 52 deg force 4.5e-13; moment 7.4e-13; skid 7.9e-16; carve radius 3.7e-13; beside it, a flat ski under 912 N, its own mirror image, is left with -3e-03 N sideways and -9e-05 N m of roll",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 1e-06,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.mirror",
+ "seconds": 484.8
+}

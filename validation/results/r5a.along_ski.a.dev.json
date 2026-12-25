@@ -1,0 +1,24 @@
+{
+ "id": "r5a.along_ski",
+ "value": 2.3775209863522626,
+ "data": "run4.skr d144363927f8, run5.skr 34e1a3952115; prediction.json bece282104f7",
+ "fitted": [
+  "roughness amplitude 7.79 mm on runs 4-5, underfoot sensor"
+ ],
+ "baselines": {
+  "white noise, same underfoot power": 6.085490888141123
+ },
+ "spread": "9 sensor-run pairs; model seeds SD up to 0.16 dB",
+ "blind_to": "timing, anything above 30 Hz, the boot cuff. band_low mostly tests that these runs were skied like runs 4 and 5, whose turns lead the simulated ski",
+ "note": "vertical axis; mean error by sensor: -0.69 m +4.4 (clipped, not counted), -0.57 m +3.8, -0.45 m +3.1, -0.32 m +2.7, +0.39 m +1.4, +0.51 m +1.3, +0.63 m +0.9 (clipped, not counted), +0.76 m +1.0 (clipped, not counted), +0.88 m +1.2 (clipped, not counted). Worst counted 4.0 dB. Same with |a|: 0.3 dB. Accel clipping only (all sensors): 2.0 dB",
+ "core": "a",
+ "split": "dev",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 3.0,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r5a.along_ski",
+ "seconds": 25.3
+}

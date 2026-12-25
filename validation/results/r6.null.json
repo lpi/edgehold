@@ -1,0 +1,23 @@
+{
+ "id": "r6.null",
+ "value": 0.945,
+ "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
+ "fitted": [],
+ "baselines": {
+  "never advise": 1.0,
+  "always advise": 0.0
+ },
+ "spread": "n=200 scored (0 missing reports); by source: drawn=1.000, edited=0.890; by grade: g2=0.960, g3=0.920, g4=0.960, g5=0.940",
+ "blind_to": "whether coaching advice changes real skier technique on snow",
+ "note": "coach=edgehold.coach.cards",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.95,
+ "op": ">=",
+ "kind": "verification",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.null",
+ "seconds": 43.6
+}

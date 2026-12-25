@@ -1,0 +1,408 @@
+{
+ "note": "Machine copy of data/SOURCES.md. Hashes are SHA-256 of the raw files in the data folder (EDGEHOLD_DATA, else ~/ski-coach-data).",
+ "sets": {
+  "leg": {
+   "licence": "CC BY 4.0",
+   "url": "https://zenodo.org/records/22068548",
+   "files": {
+    "zenodo-22068548/dl/Zaznam1BTall.xlsx": "1bc03ab09d09014496809099e16f93cf8b3cdff5e629e29fec7fc6ba04bfcd87",
+    "zenodo-22068548/dl/Zaznam2BTall.xlsx": "c3e169efe4d232b2a4a328c733636477cbb345d0a439f3c96569e03c18875eef",
+    "zenodo-22068548/dl/Zaznam3USBall.xlsx": "0796babe9ca9cfe359b9cb105e60ac6d7a389961b5827373350ce48c11222443"
+   },
+   "can": "turn count, turn timing against video (1 skier, 462 turns), rhythm, alignment with real radio delay",
+   "cannot": "edge angle, anything about boots (sensors are above the ankle), a constant delay, other skiers. Gyro in run 1 only. The clock offset to the video is fitted, so absolute lateness is not tested"
+  },
+  "leg_copy": {
+   "licence": "CC BY 4.0",
+   "url": "https://zenodo.org/records/17186128",
+   "files": {
+    "zenodo-17186128/dl/Zaznam1BTall (1).xlsx": "1bc03ab09d09014496809099e16f93cf8b3cdff5e629e29fec7fc6ba04bfcd87",
+    "zenodo-17186128/dl/Zaznam2BTall.xlsx": "c3e169efe4d232b2a4a328c733636477cbb345d0a439f3c96569e03c18875eef",
+    "zenodo-17186128/dl/Zaznam3USBall.xlsx": "0796babe9ca9cfe359b9cb105e60ac6d7a389961b5827373350ce48c11222443"
+   },
+   "optional": true,
+   "can": "nothing new: byte for byte the same files as leg",
+   "cannot": "be counted as a second data set",
+   "known_duplicates": [
+    [
+     "zenodo-17186128/dl/Zaznam1BTall (1).xlsx",
+     "zenodo-22068548/dl/Zaznam1BTall.xlsx"
+    ],
+    [
+     "zenodo-17186128/dl/Zaznam2BTall.xlsx",
+     "zenodo-22068548/dl/Zaznam2BTall.xlsx"
+    ],
+    [
+     "zenodo-17186128/dl/Zaznam3USBall.xlsx",
+     "zenodo-22068548/dl/Zaznam3USBall.xlsx"
+    ]
+   ]
+  },
+  "boots": {
+   "licence": "none",
+   "local_only": true,
+   "url": "https://github.com/footballer10/ski_coach",
+   "source_names": [
+    "footballer10"
+   ],
+   "files": {
+    "gh-ski-coach/assets/sample_runs/presentation_run_1.json": "010ba283aa58c9dcd5eed3cb9e0ccfa4a585ebba1d948d4f95c0ef0e130a1c81",
+    "gh-ski-coach/assets/sample_runs/presentation_run_2.json": "023983b8606d4e14d253f442a1b1b1bf38e19897440f329398ed8eaaae6d8f69"
+   },
+   "can": "real boot signals at 25 Hz over Bluetooth, both boots: gaps, jitter, alignment, whether the chain runs on real boots, turn count against another app",
+   "cannot": "truth of any kind: no video, no labels, no edge reference. One skier, two runs, 33 turns by the app's own count"
+  },
+  "skipose": {
+   "licence": "MIT",
+   "url": "https://github.com/yingtian22/SkiPose",
+   "files": {
+    "gh-skipose/Basic Stance 2/label.txt": "adfc370847b814fdf6969c4b062ae4ac3c923dbd8ef4d74a5174959ff61bbd96",
+    "gh-skipose/Basic Stance 3/label.txt": "0bc6f09324ec86c07c9df5d9eeac37c8e70ad1d98fe60998a74e71f91fe60f86",
+    "gh-skipose/Left and right stem Christie turns/label.txt": "0ab5ef6031adeb92822e4822aa26740cb7d5f2b06912e76c3b825b3ddcc0b7e2",
+    "gh-skipose/Parallel Timing/label.txt": "5457eebd50d9a374fdb61c24c5fd6b4a10fea832382e5ab0682c8e732e7cb65e",
+    "gh-skipose/Snowplow Straight Descent 1/label.txt": "48e22e2df042d2bb3cebd43f5109d0ed8889629087bddf69473e71e5f5185a0d",
+    "gh-skipose/Snowplow Turn/label.txt": "db52704fe295898fe2b6fcf42d9ce02e21a8dbb6e5fb717fd26b2836244f647f",
+    "gh-skipose/Snowplow Turn 2/label.txt": "7ffb5955bae7f8be409f998d68b3f26b313b32f670498dfe86898ddb3c099d8d"
+   },
+   "can": "real body motion of snowplough, snowplough turns, stem christie and parallel turns, 60 Hz, 18 joints",
+   "cannot": "anything about snow or speed: filmed on an indoor carpet slope. Joint positions are rounded to 1 cm, no ski orientation, not converted"
+  },
+  "ski_sense": {
+   "licence": "MIT",
+   "url": "https://github.com/vanbreugel-lab/2023_ski_sense_manuscript",
+   "files": {
+    "gh-ski-sense/DATA/df_grmr1.hdf": "4715155ca5a7036da3b204a07cb03d1269fc18fa5e07db4a5778950e916e0348",
+    "gh-ski-sense/DATA/df_icy.hdf": "534e889312627780d0259033be0cb67dcca46693ea0c2c84110296811117cb7b"
+   },
+   "can": "strain gauges along a ski, an IMU under the boot and GPS on powder, groomed and icy snow, 60 s pieces: spectra on other snows than beuken",
+   "cannot": "bending in metres: strain is uncalibrated. The gyro stops at 250 deg/s. Only 2 of 14 pieces are downloaded, not converted"
+  },
+  "beuken": {
+   "licence": "Apache 2.0",
+   "url": "https://www.kaggle.com/datasets/leopoldbeuken/distributed-imu-sensors-on-an-alpine-ski",
+   "files": {
+    "kaggle-beuken/dl/ds.zip": "0415d9b62d3647a89c5c5f28e08296e953511cf7ede1d00f352c92e3edb96b51"
+   },
+   "zip_members": true,
+   "used": [
+    "Outdoor Testing/Outdoor Testing/1_23/run4.txt",
+    "Outdoor Testing/Outdoor Testing/1_23/run5.txt",
+    "Outdoor Testing/Outdoor Testing/1_23/run6.txt",
+    "Outdoor Testing/Outdoor Testing/1_23/run7.txt",
+    "Outdoor Testing/Outdoor Testing/1_23/run8.txt",
+    "Outdoor Testing/Outdoor Testing/1_23/run9.txt",
+    "Outdoor Testing/Outdoor Testing/1_23/run10.txt"
+   ],
+   "known_duplicates": [
+    [
+     "Outdoor Testing/Outdoor Testing/1_23/dump/data_4.txt",
+     "Outdoor Testing/Outdoor Testing/1_23/run1.txt"
+    ],
+    [
+     "Outdoor Testing/Outdoor Testing/1_23/dump/data_5.txt",
+     "Outdoor Testing/Outdoor Testing/1_23/run2.txt"
+    ],
+    [
+     "Outdoor Testing/Outdoor Testing/1_23/dump/data_6.txt",
+     "Outdoor Testing/Outdoor Testing/1_23/run3.txt"
+    ],
+    [
+     "Lab Validation/static_data/data_5.txt",
+     "Outdoor Testing/Outdoor Testing/5_17/data_5.txt"
+    ],
+    [
+     "Lab Validation/dynamic_data/data_6.txt",
+     "Outdoor Testing/Outdoor Testing/5_17/data_6.txt"
+    ],
+    [
+     "Lab Validation/dynamic_data/data_8.txt",
+     "Outdoor Testing/Outdoor Testing/5_17/data_8.txt"
+    ]
+   ],
+   "lock": {
+    "names": [
+     "run6",
+     "run7",
+     "run8",
+     "run9",
+     "run10"
+    ],
+    "rule": "1_23 runs 6 to 10"
+   },
+   "can": "vibration spectra on a real ski up to about 250 Hz, levels along the ski, peak g and rate for choosing sensor range",
+   "cannot": "turn labels, edge truth, boot or cuff motion, other snow (one warm day, one slope, one skier). Only the right ski"
+  },
+  "hrasko": {
+   "licence": "none",
+   "local_only": true,
+   "url": "https://github.com/RichardHrasko/ski-imu-analysis",
+   "source_names": [
+    "hrasko"
+   ],
+   "files": {
+    "hrasko/prep/JOR-Acc.csv": "c95ad7125ac546cba8e52aa1f75170b0e8cdd7d3e5f48871b93756f9f74a1d1e",
+    "hrasko/prep/JOR-Gyro.csv": "0f74d9f60fc6085ec94504d5df6eff9e5fb8d175395ef4718f251e825fdef0b3",
+    "hrasko/prep/YQR-Acc.csv": "8b03f5bf54d2434d3cfc721d150dfab773c7bc930868e3a9a266b37ae339a54e",
+    "hrasko/prep/YQR-Gyro.csv": "7f5335ae87e5389dfe58f6455cbc04023662b70e656bc42c08a251143a0cbc10",
+    "hrasko/prep/gps.csv": "885c1387ba9dbe95242a30d6947d4d784ed401febcc1c8d7e4a4e2ca60a3b172",
+    "hrasko/prep/gps.track": "2bbdc6793d022642f5504ae335af68addf97e82666ff8af5a8e0bc9c47b0ef54",
+    "hrasko/prep/run_intervals.csv": "a42d8439ee9cfd47c0f17d442c2dbb2b30671c7022bf2d5ee296828f3627071f",
+    "hrasko/prep/run_turn_bounds.csv": "c4751390cfabe06c3a9f17ccfa0b0c0831492e143be131bb3f2355cac3867c0f",
+    "hrasko/cal/JOR-Acc.csv": "64f8e1f992a0854d575247bb288e150c0cc725d32cb1a59d1674a4dad3eb465f",
+    "hrasko/cal/JOR-Gyro.csv": "9db9ba25fcb851ce82577bfd6fc528f91daeec9964b4ac0941017adccf57793c",
+    "hrasko/cal/YQR-Acc.csv": "f601544349ba5a11658d53f111bc873fd7414ee6a25c6ce6759e402053dac7b4",
+    "hrasko/cal/YQR-Gyro.csv": "8a46e3642d360980ca6840379f2aec797ae7cedb7291f88d2fe314fcd67c28db",
+    "hrasko/raw/Ride-Geeride-JOR.sensors": "d5e39aca65928ca8cb0264466873a70b53d4196d204afbb4c29dbc5ad834e623",
+    "hrasko/raw/Ride-Geeride-YQR.sensors": "36af6d2958812344819ca4ff40e65d7b4a55052d8c2e3ba4f1e3e1b8b96744b9",
+    "hrasko/raw/Ride-gps.track": "8f326bc10731980b2fca8e47afc956014a3ae30ace3f4cf0bf13bf2e9be243b3",
+    "hrasko/locked-s-izolaciou/JOR-Acc.csv": "961e05cd5d9afa6375c2dd7ec253cfb1c302411338a0271853e726300e3dcac4",
+    "hrasko/locked-s-izolaciou/JOR-Gyro.csv": "95fb8c4455949d61dc70e32f8045a5c56e8418e41982e190bcdbedeaf634190d",
+    "hrasko/locked-s-izolaciou/YQR-Acc.csv": "45b68a7bd9a9c334c9f9df4b3abd2ec47fbb3763784017682c69388c1035529a",
+    "hrasko/locked-s-izolaciou/YQR-Gyro.csv": "b44f7a88a409d1046c93b478cc50997a03f2fe40b2178f28092784cffb014166",
+    "hrasko/locked-s-izolaciou/gps.track": "8646e5220f7b59bf5c5abc5aed3b425bc9a5a653f27b34438b1783765bb56b82",
+    "hrasko/locked-s-izolaciou/run_intervals.csv": "ad00b2e51fa69e06c85310c41da5e6a009ee39fefc119bf8cee9b1d7c9a7ba15"
+   },
+   "lock": {
+    "names": [
+     "s-izolaciou"
+    ],
+    "rule": "session S IZOLACIOU"
+   },
+   "can": "repeatability of axis and edge travel from run to run, left against right ski, nine runs",
+   "cannot": "accuracy: no edge truth and no video. Turn bounds in the files come from the author's own algorithm. No cuffs"
+  },
+  "phone": {
+   "licence": "none",
+   "local_only": true,
+   "url": "https://github.com/SkiUserAnonymous/SkiTurnDetection",
+   "source_names": [
+    "skiturndetection"
+   ],
+   "files": {
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-17/1.csv": "bb0247e2f4bbe4eb8cee8baa768fb88c16259365c65ac3cddc9ae09f64c75527",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-17/2.csv": "ba2ac1234bdeb28be0d2862c6e2075b133cc2d03a65c08a4fd1f91b7f2b456e1",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-17/3.csv": "10c0aebd76240d9f2a61b45c72f7b2a47d8ea927e4c597d4ec1bda292fd19ade",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-17/4.csv": "50e2ab8ad0bbb1ca92685b23513f41ec0c8a0a4d9b3de9d24728b88844e47686",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-17/5.csv": "f5d454a3097c4b589564b4c6def41fb82c3fe080e681efcca1f596fdec5941c3",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-17/6.csv": "d84823be4e1a4845544035556e957313a998983af90682053138b0b8f464caf6",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/1_sp.csv": "0272a7de846e9e1b3ead51c0f654a5deb6cc4b6ff1da2b0412d804121fbf981f",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/2_sp.csv": "89dbbd333c996fd1bcec268d374490f650fdfd1515ead045f55977ac59bbcf7e",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/3_sp.csv": "16d42475d2a5c8be9db2762e868d0167595da1bddfb4ec3f1d7425ee45f2685a",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/4_sp.csv": "95656211aef090b9c9eb0dc8659e359590f8ef872be21e5a69ff5f2950b3bc67",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/5_sp.csv": "632d87d953297ad72481f40fb9a2b51664ac2e6207bf80a6776f95d54e124180",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/6_sp.csv": "a61dc94d1b223c5010e5b27e1d7c01fde0aef311ab9467960984d873eba1dc1b",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-02-24/7_sp.csv": "490251eb5b5eb7b6d9120c989f9bf369eb00cad9259210514cb29d27ad9a8478",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/1.csv": "13b4e290964c814fde4508b764aa0c2d1cde3ad31f5eea1ba4cb2f0eb8d0f13c",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/10.csv": "d355027657f945df5895741ad002f8a6af46a8044e4fad15d8f43dbc30c95e3d",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/11.csv": "76fbc9efa7d36aafa7e19cb71f3ae0c3a782e5cc1e0a2718d6f744e3d47c1004",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/12.csv": "c9eb39973dbd7c8701104ff239d20001b3c6579b8b91d2a95a2c9c7bcb423d66",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/13_sp.csv": "c8946e2288acf873ca6ddfabed365900eff70d86e894735efebd144c98ac65bf",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/14.csv": "262acaf2598c1daab930b920b1a2188b43e61b6118c8793ffc0d6c3280129758",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/15.csv": "485ed32c7e021548dac4929eb43865e10a6a854241b8fc0ed5abee6448e4e872",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/16.csv": "84b5087f4317f3f7f0af222fe5ca4e3a2109d0fc5b5268c5559157e2131e744c",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/17.csv": "f0620fdc1b976d31e2c619a3c08c2f329e2755346f5b4c358288342817f08e00",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/18.csv": "ee97d9a79f8b1f9374a7fe8f67aff2433c7511999889cf5febaf8439492fe3da",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/2.csv": "0ca3f2f74c8afdfe29b739663dd20d72d3aa1096991fd26c0ce5b0eb691d9d29",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/3.csv": "e134e8ad6dd9b4cc33ba4b92050788956c00b65d07149a0d6009127fd54a7333",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/4.csv": "f1917b6a963ead86b533a2a357167e7f920dd7464c68885297bfad7d314cbc75",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/5.csv": "60b0e26353e92665706cf5a60c5c3b09b7892ed043afb37153013cd6411c3182",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/6.csv": "2398f968f38b8e4720a566620b601aeb9ccf58e9f7ba1da2860adf524e26bba7",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/7.csv": "3e5da0eb164322613ce21ee99c407eef2123a3bdb231556e78fbd6a133be11d5",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/8.csv": "7ac3fe1a522045925335e6b2a6951e77271e8f1ed26e417bd7ec2abc13fde0a9",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-19/9.csv": "11a93564977b2f23f7c82abbedab4beff5b23fc639004e57b6796eb456a0837e",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/1.csv": "b8f3182e05026ef5476aadb7ff2306ca3579199b3431b792cc882b94ecd2e118",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/10.csv": "a7e0f1922cbfafec55eb0fe2abcd2403dcb4ff00426d164e5adf26bd3040ae83",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/11.csv": "95ff40e9826aa7fae20af847320f59da81a576854b6c98b084af2a3b2fc795b7",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/12.csv": "8de05de85b031f08b5666c2f8c9647b27e5e7b4fedae337b2b7ea3b2859d6564",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/13.csv": "2175e2fb5b60104a8c581d956aa8695af7c04d463b13763b7624de4d0ba85622",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/14.csv": "60a94182b6e6351db998d39925d59870f8cbac23469a411c326fd77817299e18",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/15.csv": "55e0fe2f868c1a39b049cb8314ae41f438bf8aed403c6c15fe2ae0022222bc8b",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/16.csv": "08b23dbeb3c33b1248f28114f84963473bfa6ed6bdd9641d27bd2e1455bf239c",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/17.csv": "bed5caaadf0eda68c438f5b90a7e88739edc2205816a8d510bcf59c6dd89befe",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/18.csv": "f58598221dd0eae5afed44356b12bdd39114c8702d6e756712ec4ac6de03930b",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/19.csv": "c55c630b90de4c51a01f089ccd01e4f5f0d5db476a3701737d5900c4ce5450d9",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/2.csv": "126087043452114e6e9236c53f0e8d81cefc1ea7f652675c1b1ca1cff74a28e2",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/20.csv": "4423710f6a912126b43eb5aa9866b9537ce9d49b0f777dd19b9e6eafa43e2b5b",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/21.csv": "b2ce71111c4dedc5090b56b878f7cef8f0c84b280d08cc8a48e1abae3bc120de",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/22.csv": "834c8e88a207a58a67fe09302df2f12b6d08167dbffc43364cb19d7a103427ac",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/23.csv": "b57780dbdfed2978eecf4b639728d7d2809dc7deb23035d9a320df8956e783fb",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/24.csv": "8bc8f93c80096bb2c476201901db313ef73af6f200f764f4d04690c2d31c7108",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/25.csv": "0b2c49e5edb917ce668ccfff7ec9122ab4d6bfb0ace32dbe5c9d8ff1ff79d703",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/26.csv": "46ec4b7f39b5e6d78477f863c4a9fefcc9a2678f5e69dc6e8b2c20c10ab5d68e",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/3.csv": "d65d2ff9a98ae3f4147cfc97ae45e60984af7fb7813d02066414919afc0812bf",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/4.csv": "5c68316857184822e62aaa16973cc151291385fec6334e9052c6e6ba28bbbac5",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/5.csv": "04b92eab8c9fb6cbd3ffb980121441123a3d6f3722622e7a37741308d0b3f64e",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/6.csv": "cb8820599e3b118d72260aeb40e4073f4c9c8c8ca6741db70598e57b4af8b620",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/7.csv": "a530dc8e46eed4f8912be93653b78f6b4e2f4343fdb8086664714fb65751b7a5",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/8.csv": "256f8289ccfa0ea8fab9e38c539efc081bb3d444f5d1bd869dd284fcb39eac22",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-20/9.csv": "8060b98a497560b51346345c37fffb16b230eb4a3c5918060c0fce0d4e12ad71",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-21/1.csv": "f4ebf73f37858ce4868c34d7eab122efb1b4ebd1490d0f4f3de979bc30358bbb",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-21/2.csv": "3b71a0a6c215a7f3eac76f7f9a31e566aa5e5fefa9418b30d86d8a5510053bae",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/1.csv": "b0fd03f0c3cd3f4f563413aa94a5da295cf16a72417dce097db75d895f70f79d",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/10.csv": "6004cc2482a8c153d1a9c653ec599a0e089b8989ca9186f952f22f8e3c77f4d7",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/2.csv": "49bb5ac46b32cd38380ad65e4e4ee8409682eafb8a1f3626f90e154afb902d7b",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/3.csv": "6913fa5e5fc36ecc19e525e45b51eb14a905e4d9115e4bfee7952690c99de2d1",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/4.csv": "afb32fbb402bd5f8396edfce9e401f176151d3513a558cf754ecf60805c67712",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/5.csv": "d074f2cdc819f7a1cb5b67731c0bd9be77ce1020bd0e8b264c7402df15465b15",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/6.csv": "995dd7d80466d48eab8851607b5e2d3a465dfbf19d54b7baa55d9b02a862f953",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/7.csv": "5d1af31971b5ea0ecfaae51a01c19e45f08b968aa3b87961efe6f95c1d871c29",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/8.csv": "d7ba7d70f17ba71f3b47fce8a3f56ae0580f72173837f158e96b59008eecb13d",
+    "ski-ref/SkiTurnDetection/data/HONOR_8X/2024-03-22/9.csv": "a5a019d7cfba93ecffff4eb3a0e592982921894f4e24a46ea38dc992e4fd6956",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/1.csv": "61b0d99a71f5877f00aabfbc38457c3c0a31d0956673079276da5430a930e889",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/10.csv": "249c0cb05e01ebcefe8e4a6eac55ea79095bc099fd53c8dc8c13793a4b0414b6",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/11.csv": "4f8b1f0a694d84a075de005017ae2fc08f5b00d91af996956664ccfac3aa898c",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/12.csv": "ab93c67e4275c8a1817c9cc818e296fdc8f4e0cacabe07ceaaeae11677bd0532",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/13.csv": "d7bbc13af0cff561219dda58cd7072f95ee8329da21f39e6b75d3ba6b77ad2f1",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/14.csv": "8f6778000d195a385cbebbc2d3bb3463865a0e5799f165a3ef76205b1e3f6e28",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/15.csv": "1adf72ab547202c33273de2e3d3b1d0acbebb4d7dec591158280a99a34d1d10b",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/16.csv": "afdafa718c5ff3ef86b1a3d462f04db92903f930f4b3826dc84527c4a36419bf",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/17.csv": "e2cbb3eed4167cb830666816cb4d3d66ea243d2946b519e4436e98b31dae31e7",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/18.csv": "62f49cd168cb8b092f9df9b1ad7cb3c0516ed8833974d01ccff3d724497f6c80",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/19.csv": "2b8562142c015c7675007a7b35acc3a1984f01d429bce825c76a06d8aa6d4f0a",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/2.csv": "b056a94f56b747c092fb74485a70931db8e6ea83ef9c00b1d103e64572d2def7",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/20.csv": "bee27a8b2f6176b90aa739ad0d40a1e7007aab5a36658c1e2a01df089e60b580",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/21_sp.csv": "24bd4fddb97e7ec30e6b07056ef96eb61727182b2263368f5c974e365ff16498",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/22.csv": "86610a64ab7bc6b44d09dd9d722eca3fde5c44f9253739686b7e7d794a3154f9",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/23.csv": "7ce20a39b716f7cae58a6677dfc2a0b864fd27139278c4a03d4e44110339b3a1",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/24_sp.csv": "96d1a6a85228477ec695265eb361be29aaac70542eedc52fee40ffc0223b2e89",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/25.csv": "e1b08d32e17dc57e5d08627fff06bb23129381f6911773373e09cd9810ca9370",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/26.csv": "ded717003d0645c87f1657af77f76021cb5a59d16823f2839155a6d6aea7d626",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/27.csv": "0f149940072c13325db90f428ad723926d3d18d7d080351e8cdb172d61c0f3e3",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/28.csv": "69c3ca9679180919a5b80e64271fe8bbdd346976dc0b381fd7380e0fc2f0bdcc",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/3.csv": "38a963cf4bbad620082460aef0363d259bfc9055c09820e21721bbaa1fafca1c",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/4.csv": "fd78cd4d371612a171278d43f156be72c284c138b90a4e48258f198a1ed52682",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/5.csv": "bdfb13a7c13fc55ab6ad1051a144aad52438dfebeda96eae41de2a467ea0a445",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/6.csv": "d08aa0a773feb934c3f3579bf6bd011865861eb5ee4075b704d5f7648ea0ec62",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/7.csv": "d68319b282007c1478e854d97509b053d6fe915876d37bedb5ad0b7ce5cc71ce",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/8.csv": "bd90a5fc110c02bc883acc2988cb0443344c0733f7f08756d21768671a2557cd",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-02-25/9.csv": "64a24059d12761c94d4250e7e334fc8e40ab168dee9375bed37273e5ba3dae40",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/1.csv": "546f87eefaf3c9b097fc0aafeefe504e7dba184dde620c83e9e614b9f9a1e4a4",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/2.csv": "a4d7c60447178c160885a387281979d98eb5b8bc45244363ccd1997e748b7925",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/3.csv": "352cd4656895c8cdaf6f7f822d6bf95518f3b3b818a1f7c0ed24d0d33620c9c6",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/4.csv": "f7292642837a85aa4fcec99ec972f5a52893f152a536c6cb411f93d05678c98a",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/5.csv": "a724eb648ef63027c7201b84d0c2916a8347ac3e6cb1d710e984395e6336a2af",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/6.csv": "758672c835a6a6e1fea6def59037d9b0308078e9b27a60963c8a5275630d9907",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/7.csv": "4b734b3673a0a4d828f92483a027111c6f69229cea3f2093b3178edb22f15514",
+    "ski-ref/SkiTurnDetection/data/huawei_mate/2024-03-17/8.csv": "4b0e5a72c99978df37e54d668fcda0ec22455100136ffdbd297f0e6226dd0e7a"
+   },
+   "lock": {
+    "names": [
+     "HONOR_8X-2024-02-17-1",
+     "HONOR_8X-2024-02-17-2",
+     "HONOR_8X-2024-02-17-5",
+     "HONOR_8X-2024-02-17-6",
+     "HONOR_8X-2024-02-24-2_sp",
+     "HONOR_8X-2024-02-24-4_sp",
+     "HONOR_8X-2024-02-24-6_sp",
+     "HONOR_8X-2024-03-19-10",
+     "HONOR_8X-2024-03-19-12",
+     "HONOR_8X-2024-03-19-13_sp",
+     "HONOR_8X-2024-03-19-16",
+     "HONOR_8X-2024-03-19-17",
+     "HONOR_8X-2024-03-19-18",
+     "HONOR_8X-2024-03-19-3",
+     "HONOR_8X-2024-03-19-4",
+     "HONOR_8X-2024-03-20-1",
+     "HONOR_8X-2024-03-20-10",
+     "HONOR_8X-2024-03-20-11",
+     "HONOR_8X-2024-03-20-12",
+     "HONOR_8X-2024-03-20-17",
+     "HONOR_8X-2024-03-20-18",
+     "HONOR_8X-2024-03-20-19",
+     "HONOR_8X-2024-03-20-21",
+     "HONOR_8X-2024-03-20-22",
+     "HONOR_8X-2024-03-20-23",
+     "HONOR_8X-2024-03-20-24",
+     "HONOR_8X-2024-03-20-3",
+     "HONOR_8X-2024-03-20-6",
+     "HONOR_8X-2024-03-20-7",
+     "HONOR_8X-2024-03-20-9",
+     "HONOR_8X-2024-03-21-1",
+     "HONOR_8X-2024-03-22-1",
+     "HONOR_8X-2024-03-22-4",
+     "HONOR_8X-2024-03-22-5",
+     "HONOR_8X-2024-03-22-6",
+     "HONOR_8X-2024-03-22-8",
+     "HONOR_8X-2024-03-22-9",
+     "huawei_mate-2024-02-25-12",
+     "huawei_mate-2024-02-25-13",
+     "huawei_mate-2024-02-25-14",
+     "huawei_mate-2024-02-25-16",
+     "huawei_mate-2024-02-25-17",
+     "huawei_mate-2024-02-25-2",
+     "huawei_mate-2024-02-25-20",
+     "huawei_mate-2024-02-25-22",
+     "huawei_mate-2024-02-25-24_sp",
+     "huawei_mate-2024-02-25-25",
+     "huawei_mate-2024-02-25-26",
+     "huawei_mate-2024-02-25-4",
+     "huawei_mate-2024-02-25-5",
+     "huawei_mate-2024-02-25-6",
+     "huawei_mate-2024-02-25-7",
+     "huawei_mate-2024-02-25-8",
+     "huawei_mate-2024-03-17-2",
+     "huawei_mate-2024-03-17-4",
+     "huawei_mate-2024-03-17-5"
+    ],
+    "rule": "SHA-256 of the raw file starts with 8 to f"
+   },
+   "can": "turn detection at 10 Hz on an instructor's labels, 11 skiers from beginner to expert, results by style and by skier",
+   "cannot": "boot signals (phone on the calf), edge, anything above 5 Hz, left/right boot lag. Only 5 open recordings (53 turns, 2 skiers) are snowplough. The same skiers appear in both halves of the split"
+  },
+  "phone_styles": {
+   "licence": "MIT",
+   "url": "https://github.com/mszymocha/SkiC-LSTM",
+   "files": {
+    "phone-styles/all_session_metadata.csv": "08a4c93fe937f5091b2b1567dd217cf673058ced45380d6329c64772007f72b9"
+   },
+   "can": "style, skill level, slope and skier for each phone recording",
+   "cannot": "count as new recordings: the repository holds the same 105 as phone, the locked half included"
+  },
+  "gs": {
+   "licence": "CC BY 4.0",
+   "url": "https://zenodo.org/records/18468439 and https://zenodo.org/records/22125670",
+   "files": {
+    "zenodo-18468439/dl/Biomechanics_AllRuns.xlsx": "3b966620b41ccc164d90aec9866cb90a9c5657704d9d979a653eb51198b2f56b",
+    "zenodo-22125670/dl/FullBody_Kinematics_All_runs_raw.xlsx": "58af3bc59e8307d94fdcd3b72027d4ee284c468a9cf49b1bc18997d7fdcbdc54"
+   },
+   "can": "energy loss, path, load and force direction of 5 instructors; real shin and foot motion",
+   "cannot": "absolute edge or skid angle (suit offsets up to 22 degrees), beginners, snow hardness"
+  },
+  "scores": {
+   "licence": "CC BY 4.0",
+   "url": "https://zenodo.org/records/23233863",
+   "files": {
+    "zenodo-23233863/dl/CARV_DATA.xlsx": "acc4665f5bce7a47edcce45228f26035a23bf06cc7e03e9e5175972c2f54becc"
+   },
+   "can": "how much a commercial product's own scores vary from turn to turn",
+   "cannot": "be used as raw signals or as truth, although the record's title says raw"
+  },
+  "gopro": {
+   "licence": "CC BY 4.0",
+   "url": "https://zenodo.org/records/21777004",
+   "files": {
+    "zenodo-21777004/dl/GX010060ap.csv": "cc7e43ca8cf217928c4a5a4192e3cadfbe616a1412f5b858594111be0e8b3905",
+    "zenodo-21777004/dl/GX010061hc.csv": "1ad79216b549af95267f1774fb2f65eecca7375adc929c6ea86c42ac5f0b7f6a"
+   },
+   "can": "camera motion and GNSS on a descent",
+   "cannot": "boot motion; bad GNSS fixes up to 494 km/h; not converted"
+  },
+  "friction": {
+   "licence": "CC BY 4.0",
+   "url": "https://zenodo.org/records/25460697",
+   "files": {
+    "zenodo-25460697/dl/Ski_Ice_Thermal_Contact_Data_v1.0.zip": "22bd60fd50773c2d9e742e31cc232cfc26cd01abffc47c234380551fa390a2a6"
+   },
+   "can": "nothing here yet",
+   "cannot": "be called measurements: these are numerical results on ice"
+  }
+ },
+ "not_data": [
+  "derived",
+  "papers",
+  "video",
+  "watch-apps",
+  "skiing-logging",
+  "ski-ref"
+ ]
+}

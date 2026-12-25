@@ -1,0 +1,20 @@
+{
+ "id": "r1.no_suction",
+ "value": 0.0,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "min base/wall normal force across all r1 runs = 0.000e+00 N",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.0,
+ "op": ">=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.no_suction",
+ "seconds": 987.5
+}

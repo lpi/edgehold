@@ -1,0 +1,23 @@
+{
+ "id": "r3b.reid_spread",
+ "value": null,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "slipping point mass": 6.6888366067080325,
+  "sidecut x cos(edge)": 99.0
+ },
+ "spread": "",
+ "blind_to": "",
+ "note": "trial() of this core takes 320 CPU s per simulated second and slows down along the track; 72 s are needed",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "NOT SCORED",
+ "limit": 5.0,
+ "op": ">=",
+ "kind": "summary",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r3b.reid_spread",
+ "seconds": 473.8
+}

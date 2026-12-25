@@ -1,0 +1,23 @@
+{
+ "id": "r3b.reid_spread",
+ "value": 5.250272124376494,
+ "data": "Reid 2020 (PMC7739813), published errors 42 and 71.5 m below 45 deg, 2.5 and 6.4 m above",
+ "fitted": [],
+ "baselines": {
+  "slipping point mass": 6.6888366067080325,
+  "sidecut x cos(edge)": 99.0
+ },
+ "spread": "",
+ "blind_to": "the snow law",
+ "note": "S0 in MPa. race 0.40: 5.4 (11.1 / 2.1 m), R 27.9 20.0 14.5 10.9 8.1 5.3; recreational 0.086: 5.8 (11.5 / 2.0 m), R 28.6 20.1 14.7 10.6 8.3 5.2, not steady at [50]; recreational 0.04: 5.3 (11.4 / 2.2 m), R 28.3 20.4 14.3 11.1 8.2 5.3, not steady at [40]. Can break a law, cannot support one",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "WEAK",
+ "limit": 5.0,
+ "op": ">=",
+ "kind": "summary",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r3b.reid_spread",
+ "seconds": 473.8
+}

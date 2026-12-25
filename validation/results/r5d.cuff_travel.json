@@ -1,0 +1,20 @@
+{
+ "id": "r5d.cuff_travel",
+ "value": null,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "the skier's other boots, other skiers, a gyro scale error shared by both sensors, anything that bends ski and cuff alike",
+ "note": "No ski day has been recorded. Protocol: docs/first-ski-day.md.",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "NO DATA",
+ "limit": 5.0,
+ "op": "<=",
+ "kind": "no_data",
+ "commit": "c514bec8aa59",
+ "command": "python -m edgehold validate r5d.cuff_travel",
+ "seconds": 0.0
+}

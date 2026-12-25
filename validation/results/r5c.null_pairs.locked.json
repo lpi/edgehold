@@ -1,0 +1,24 @@
+{
+ "id": "r5c.null_pairs",
+ "value": 0.41818181818181815,
+ "data": "hrasko s-izolaciou",
+ "fitted": [],
+ "baselines": {
+  "always 45 deg": 1.0,
+  "1 s complementary filter": 0.45454545454545453,
+  "slope": 0.2909090909090909
+ },
+ "spread": "left: 37.2 35.1 41.2 41.6 43.1 25.9 45.1 42.5 41.9 41.9 nan; right: 31.7 28.4 33.1 32.8 33.0 17.2 35.1 33.3 32.9 35.3 nan",
+ "blind_to": "accuracy; pairs are not independent",
+ "note": "55 pairs per ski from 11 runs. Travel deg, left: 37.2 35.1 41.2 41.6 43.1 25.9 45.1 42.5 41.9 41.9 nan; right: 31.7 28.4 33.1 32.8 33.0 17.2 35.1 33.3 32.9 35.3 nan",
+ "core": "",
+ "split": "locked",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.95,
+ "op": ">=",
+ "kind": "held_out",
+ "commit": "176eb5e2f723",
+ "command": "python -m edgehold validate --locked hrasko # r5c.null_pairs",
+ "seconds": 197.7
+}

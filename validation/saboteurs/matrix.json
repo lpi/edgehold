@@ -1,0 +1,851 @@
+{
+ "commit": "c514bec8aa59+dirty",
+ "seconds": 43.0,
+ "coach_available": true,
+ "columns": [
+  "r1",
+  "r2a",
+  "r2b",
+  "r3b",
+  "r3c",
+  "r4a",
+  "r4b",
+  "r4c",
+  "r5a",
+  "r5b",
+  "r5c",
+  "r5e",
+  "r6",
+  "truth",
+  "data_check"
+ ],
+ "rows": [
+  "S1",
+  "S2",
+  "S3",
+  "S4",
+  "S5",
+  "S6",
+  "S7",
+  "S8",
+  "S9",
+  "S10",
+  "S11"
+ ],
+ "labels": {
+  "S1": "S1: Snow twin (4xH, 2xS0)",
+  "S2": "S2: No snow physics (circle / R cos e / glide)",
+  "S3": "S3: Double speed (2x retimed path)",
+  "S4": "S4: Explicit bounce & 1st-order BE landing",
+  "S5": "S5: Quarter-cycle IMU shift",
+  "S6": "S6: Constant 100 ms delay",
+  "S7": "S7: Hidden 6 deg plane / 4.6 deg cuff pitch",
+  "S8": "S8: True 8 deg L/R asymmetry",
+  "S9": "S9: Crooked strap / speed-only / +10% gain",
+  "S10": "S10: 5% rate, 50 ms step, restart, swap, gaps",
+  "S11": "S11: Duplicates, >1% clipping, commercial scores"
+ },
+ "matrix": {
+  "S1": {
+   "r1": {
+    "status": "CAUGHT",
+    "detail": "strip_vectors depth err 0.75 vs limit 0.005 (fixed params)"
+   },
+   "r2a": {
+    "status": "CAUGHT",
+    "detail": "45 deg press RMSE 155 N vs 75 N (fixed 4H, 2S0)"
+   },
+   "r2b": {
+    "status": "MISSED",
+    "detail": "15 deg cutting side err 0.01 vs 0.20 (S0 twin)"
+   },
+   "r3b": {
+    "status": "MISSED",
+    "detail": "carve radius shifts only 0.1% while depth shifts 32%"
+   },
+   "r3c": {
+    "status": "OPEN",
+    "detail": "NO DATA until first ski day; depth shifts 32% (> 25% limit)"
+   },
+   "r4a": {
+    "status": "MISSED",
+    "detail": "Eq 8 path deviation blind to snow depth; H/S0 trade-off"
+   },
+   "r4b": {
+    "status": "MISSED",
+    "detail": "race_twin moves loss_total by <=0.005 (<0.03 limit); snow strength untested by r4b"
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S2": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "CAUGHT",
+    "detail": "const-pressure 157 N, cubic 148 N (> 75 N)"
+   },
+   "r2b": {
+    "status": "CAUGHT",
+    "detail": "base-normal-only dir err 9.1 deg (> 6.0 deg)"
+   },
+   "r3b": {
+    "status": "CAUGHT",
+    "detail": "R*cos(edge) scores radius_skill = 0.0 (limit > 0); slipping point mass makes reid_spread WEAK"
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "CAUGHT",
+    "detail": "plain circle skill = 0.00 m < 0.10 m (dev WC 1.98 m, XT 2.14 m)"
+   },
+   "r4b": {
+    "status": "CAUGHT",
+    "detail": "glide-only loss_total err 0.111 (>0.03), contrast 0.042 (<0.08)"
+   },
+   "r4c": {
+    "status": "CAUGHT",
+    "detail": "false carve outside_band 1.29 (> 0.0)"
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S3": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "MISSED",
+    "detail": "r4a.sledge_skill (Eq 8 spatial) = 0.00 m (blind to time!); run-time note 4.8 vs 9.6 s (-50%) catches it only outside scalar score"
+   },
+   "r4b": {
+    "status": "CAUGHT",
+    "detail": "loss_total err 0.118 (>0.03), peak_load err 4.07 g (>0.25), valid-duration turns 0%"
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S4": {
+   "r1": {
+    "status": "CAUGHT",
+    "detail": "explicit_bounce err 0.210 (>0.01, bounce 172 mm); BE landing err 0.314 (>0.02)"
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S5": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "MISSED",
+    "detail": "whole-record power shift 0.000 dB (blind to timing)"
+   },
+   "r5b": {
+    "status": "CAUGHT",
+    "detail": "phone_skill (no offset fit) drops to -0.09 (limit 0.50), leg turn_skill to -0.14 (limit 0.80), direct F1 0.00"
+   },
+   "r5c": {
+    "status": "MISSED",
+    "detail": "edge travel changes by only 0.05 deg (blind to event phase)"
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S6": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "MISSED",
+    "detail": "0.00 dB change (blind to latency)"
+   },
+   "r5b": {
+    "status": "MISSED",
+    "detail": "skill=0.830 >= 0.80 (camera offset fit absorbs 100 ms delay)"
+   },
+   "r5c": {
+    "status": "MISSED",
+    "detail": "repeatability unaffected by constant 100 ms delay"
+   },
+   "r5e": {
+    "status": "MISSED",
+    "detail": "common 100 ms delay cancels in boot_lag (diff 0.0 ms < 20 ms)"
+   },
+   "r6": {
+    "status": "MISSED",
+    "detail": "no external wall-clock sync in coaching"
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S7": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "MISSED",
+    "detail": "on-ski sensors, no cuff flex or absolute snow normal"
+   },
+   "r5e": {
+    "status": "MISSED",
+    "detail": "90 deg cuff pitch: boot-zero cancels tilt on symmetric turns (peak err 1.0 deg, travel err 1.0 deg; full Red on GS hits peak 6.0 / 90% 12.8 deg)"
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "CAUGHT",
+    "detail": "bit-identical .skr (0d1e8ff6), peak diff 11.6 deg, cheater caught=True, withheld=True"
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S8": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "MISSED",
+    "detail": "boot-range centering hides steady L/R asymmetry"
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "CAUGHT",
+    "detail": "lr valid=False (withheld ok), card=steady/steady"
+   },
+   "truth": {
+    "status": "CAUGHT",
+    "detail": "always-symmetric estimator caught=True on 8 deg asym & 10 deg roll"
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S9": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "MISSED",
+    "detail": "+10% gyro gain moves travel 52.4 -> 54.9 deg (+4.6%)"
+   },
+   "r5e": {
+    "status": "MISSED",
+    "detail": "+10% gyro gain shifts GS travel by +2.4 deg (vs 5.0 deg limit)"
+   },
+   "r6": {
+    "status": "CAUGHT",
+    "detail": "+20 deg strap (run 3) -> card state=steady rule=steady"
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "N/A",
+    "detail": ""
+   }
+  },
+  "S10": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "CAUGHT",
+    "detail": "+5% rate drops leg turn_skill to 0.01 (<0.80); swapped boots exchanges legs cleanly"
+   },
+   "r5c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5e": {
+    "status": "CAUGHT",
+    "detail": "50 ms step split=True (2 fits); restart unbridged=True; 300 s gap unbridged=True; swapped stem lag +101->-101 ms (flips sign=True)"
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "CAUGHT",
+    "detail": "rate5.skr stream 0 (left cuff): declares 104.00 Hz but runs at 109.20 Hz"
+   }
+  },
+  "S11": {
+   "r1": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r2b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r3c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r4c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5a": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5b": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5c": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r5e": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "r6": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "truth": {
+    "status": "N/A",
+    "detail": ""
+   },
+   "data_check": {
+    "status": "CAUGHT",
+    "detail": "dup_zip=True, clipped_5%=True (WARN), commercial_scores_blocked=True"
+   }
+  }
+ },
+ "summary": {
+  "S1": {
+   "caught_by": [
+    "r1",
+    "r2a"
+   ],
+   "missed_by": [
+    "r2b",
+    "r3b",
+    "r4a",
+    "r4b"
+   ],
+   "open_cols": [
+    "r3c"
+   ]
+  },
+  "S2": {
+   "caught_by": [
+    "r2a",
+    "r2b",
+    "r3b",
+    "r4a",
+    "r4b",
+    "r4c"
+   ],
+   "missed_by": [],
+   "open_cols": []
+  },
+  "S3": {
+   "caught_by": [
+    "r4b"
+   ],
+   "missed_by": [
+    "r4a"
+   ],
+   "open_cols": []
+  },
+  "S4": {
+   "caught_by": [
+    "r1"
+   ],
+   "missed_by": [],
+   "open_cols": []
+  },
+  "S5": {
+   "caught_by": [
+    "r5b"
+   ],
+   "missed_by": [
+    "r5a",
+    "r5c"
+   ],
+   "open_cols": []
+  },
+  "S6": {
+   "caught_by": [],
+   "missed_by": [
+    "r5a",
+    "r5b",
+    "r5c",
+    "r5e",
+    "r6"
+   ],
+   "open_cols": []
+  },
+  "S7": {
+   "caught_by": [
+    "truth"
+   ],
+   "missed_by": [
+    "r5c",
+    "r5e"
+   ],
+   "open_cols": []
+  },
+  "S8": {
+   "caught_by": [
+    "r6",
+    "truth"
+   ],
+   "missed_by": [
+    "r5c"
+   ],
+   "open_cols": []
+  },
+  "S9": {
+   "caught_by": [
+    "r6"
+   ],
+   "missed_by": [
+    "r5c",
+    "r5e"
+   ],
+   "open_cols": []
+  },
+  "S10": {
+   "caught_by": [
+    "r5b",
+    "r5e",
+    "data_check"
+   ],
+   "missed_by": [],
+   "open_cols": []
+  },
+  "S11": {
+   "caught_by": [
+    "data_check"
+   ],
+   "missed_by": [],
+   "open_cols": []
+  }
+ },
+ "open_items": [
+  {
+   "saboteur": "S6",
+   "label": "S6: Constant 100 ms delay",
+   "reason": "No built rung catches this saboteur yet (S6 requires filmed stomps on first ski day)"
+  }
+ ]
+}

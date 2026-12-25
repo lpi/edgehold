@@ -1,0 +1,20 @@
+[project]
+name = "edgehold"
+version = "0.1.0"
+description = "Open source ski technique coach: snow and ski simulator, boot-sensor analysis, coaching"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+authors = [{ name = "Li Pi" }]
+urls = { Homepage = "https://edgehold.org" }
+dependencies = ["numpy>=2.0", "scipy>=1.14", "numba>=0.61", "matplotlib>=3.9", "pandas>=2.2", "python-calamine>=0.2"]
+[dependency-groups]
+dev = ["pytest>=8"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[tool.hatch.build.targets.wheel]
+packages = ["src/edgehold"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+markers = ["slow: takes more than about 10 s (run with ./check.sh all)", "data: needs the open data sets, see data/SOURCES.md"]

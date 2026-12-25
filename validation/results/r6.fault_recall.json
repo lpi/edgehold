@@ -1,0 +1,23 @@
+{
+ "id": "r6.fault_recall",
+ "value": 0.0,
+ "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "n=199 scored (1 missing reports); by source: edited=0.302; by grade: g2=0.442, g3=0.423, g4=0.188, g5=0.128",
+ "blind_to": "whether coaching advice changes real skier technique on snow",
+ "note": "coach=edgehold.coach.cards; edited by fault: stem=0.560 (n=50), wedge=0.000 (n=49), flat_inside=0.220 (n=50), uneven_rhythm=0.420 (n=50); drawn diag: stem=0.333, wedge=0.333, flat_inside=0.333, uneven_rhythm=0.667; unseen-metric diag (not counted): late_load=0.083, skidded_entry=0.167",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.8,
+ "op": ">=",
+ "kind": "verification",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.fault_recall",
+ "seconds": 43.6
+}

@@ -1,0 +1,24 @@
+{
+ "id": "r3b.radius_skill",
+ "value": -0.04778146389122284,
+ "data": "federolf2005_run.csv 9a834861ba1d",
+ "fitted": [],
+ "baselines": {
+  "sidecut x cos(edge)": 0.0,
+  "one constant radius": -0.12080048633873841,
+  "slipping point mass": -1.233313220769701
+ },
+ "spread": "one skier, one run, one snow",
+ "blind_to": "grip: steady_carve cannot slip",
+ "note": "12 arcs, 8 at 45 deg or more. Skill -0.05 above and -0.01 below 45 deg; loaded outside ski only -0.05 and -0.02. RMSE model 9.1 m, sidecut x cos(edge) 8.7 m. Heading change per ski and turn, measured / core / sidecut x cos(edge), deg: 103 / 144 / 124, 71 / 83 / 82, 86 / 87 / 86, 60 / 121 / 102. criteria.json calls this row no_data; the data were found on 25 December 2026",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.0,
+ "op": ">",
+ "kind": "no_data",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r3b.radius_skill",
+ "seconds": 473.8
+}

@@ -1,0 +1,22 @@
+{
+ "id": "r1.landing",
+ "value": 0.029279001068805877,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "backward_euler_416": 0.13275766646393294
+ },
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "mean track depth, mm: 45 deg 0.6454 at 832 steps/s, 0.6627 at 33280 (-2.61%); flat 0.10002 at 1664, 0.10303 at 66560 (-2.93%). Beside it, no limit: 45 deg at 416 steps/s -3.56%; backward Euler there -13.28%. Fall of the sole instead of depth: -0.88% at 45 deg, -5.66% flat, -0.80% at 416",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.landing",
+ "seconds": 987.5
+}

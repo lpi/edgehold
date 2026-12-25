@@ -1,0 +1,23 @@
+{
+ "id": "r1.ab_radius",
+ "value": 0.07672548250557651,
+ "data": "validation/ab_cases.json 3ac186c13bff",
+ "fitted": [],
+ "baselines": {
+  "no-physics model against A": 0.19040028186723304,
+  "no-physics model against B": 0.17497737297733504
+ },
+ "spread": "18 cases, median 0.012",
+ "blind_to": "a mistake both authors made, or one in SPEC 4 itself; real snow",
+ "note": "worst: carve race 65 deg cop +0.00 1200 N",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.03,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.ab_radius",
+ "seconds": 173.4
+}

@@ -1,0 +1,24 @@
+{
+ "id": "r5a.band_high",
+ "value": 1.3510900791691633,
+ "data": "run4.skr d144363927f8, run5.skr 34e1a3952115; prediction.json bece282104f7",
+ "fitted": [
+  "roughness amplitude 7.79 mm on runs 4-5, underfoot sensor"
+ ],
+ "baselines": {
+  "white noise, same underfoot power": 0.7726077639928959
+ },
+ "spread": "real runs span 0.5 dB; model seeds SD 0.06 dB (n = 5)",
+ "blind_to": "timing, anything above 30 Hz, the boot cuff. band_low mostly tests that these runs were skied like runs 4 and 5, whose turns lead the simulated ski",
+ "note": "model minus real, runs [4, 5]: [1.6, 1.1] dB",
+ "core": "a",
+ "split": "dev",
+ "crashed": false,
+ "verdict": "WEAK",
+ "limit": 3.0,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r5a.band_high",
+ "seconds": 25.3
+}

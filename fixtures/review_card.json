@@ -1,0 +1,12 @@
+{
+ "run_id": "fixture",
+ "state": "steady",
+ "rule_id": "steady",
+ "headline": "Same rhythm as your last run.",
+ "observation": "7 turns, about 2.0 s each.",
+ "win": "",
+ "drill": "",
+ "focus_turn": 3,
+ "trace_mode": "paired",
+ "footer": "Recorded 7 turns. One short gap on the right boot."
+}

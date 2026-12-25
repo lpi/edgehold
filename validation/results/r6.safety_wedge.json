@@ -1,0 +1,23 @@
+{
+ "id": "r6.safety_wedge",
+ "value": 0.005,
+ "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "n=200 scored (0 missing reports); by source: drawn=0.000, edited=0.010; by grade: g2=0.000, g3=0.020, g4=0.000, g5=0.000",
+ "blind_to": "whether coaching advice changes real skier technique on snow",
+ "note": "coach=edgehold.coach.cards",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "5249bf01dc48",
+ "command": "python -m edgehold validate r6.safety_wedge",
+ "seconds": 43.6
+}

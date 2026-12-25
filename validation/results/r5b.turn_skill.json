@@ -1,0 +1,25 @@
+{
+ "id": "r5b.turn_skill",
+ "value": 0.8075738916256158,
+ "data": "leg run1 (left leg)",
+ "fitted": [
+  "camera offset of each leg, first half of run 1"
+ ],
+ "baselines": {
+  "metronome": 0.010510370863226103,
+  "shuffled": 0.001132941662730271
+ },
+ "spread": "legs 0.808 / 0.814",
+ "blind_to": "a constant delay (one offset is fitted); one run, probably one skier",
+ "note": "left: F1 0.830 (500 ms 0.952), chance 0.12, skill 0.808, offset +0.06 s; right: F1 0.836 (500 ms 0.973), chance 0.11, skill 0.814, offset +0.06 s; both: F1 0.863 (500 ms 1.000), chance 0.12, skill 0.845, offset +0.06 s. Second half of the run, 73 turns. Damaged input, F1: right 0.83, quarter_cycle 0.00, swapped 0.00, rate_1_percent 0.20, rate_5_percent 0.15, late_150_ms 0.88",
+ "core": "",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.8,
+ "op": ">=",
+ "kind": "seen",
+ "commit": "c514bec8aa59",
+ "command": "python -m edgehold validate r5b.turn_skill",
+ "seconds": 2.8
+}

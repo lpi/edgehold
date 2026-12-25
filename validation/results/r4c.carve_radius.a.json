@@ -1,0 +1,22 @@
+{
+ "id": "r4c.carve_radius",
+ "value": 0.0,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "early false carve": 1.2890243902439025
+ },
+ "spread": "radius ratio/tail slip deg per turn. 6.5 m/s: 1.12/0.7 1.04/0.8; 8.0 m/s: 1.04/0.6 1.01/1.3; 9.5 m/s: 1.06/1.7 1.03/0.8",
+ "blind_to": "real snow; whether real skiers move like this",
+ "note": "6 complete turns from 3 start speeds, no fall",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.0,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r4c.carve_radius",
+ "seconds": 192.5
+}

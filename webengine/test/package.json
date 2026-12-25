@@ -1,0 +1,6 @@
+{
+  "name": "edgehold-webengine-test",
+  "private": true,
+  "description": "Runs the phone's analysis engine in WebKit and Chromium. Not shipped.",
+  "devDependencies": { "playwright": "1.66.1" }
+}

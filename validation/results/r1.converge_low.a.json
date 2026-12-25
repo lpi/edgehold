@@ -1,0 +1,20 @@
+{
+ "id": "r1.converge_low",
+ "value": 0.5370853589791016,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "carve of board post #186, 41 nodes, 416 against 832 steps/s, rough snow 0.4 mm rms (assumed); the signal below 10 Hz is 0.17 m/s2 rms. Beside it, the same ski forced straight ahead on its edge: 0.199 of 0.59 m/s2",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.02,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.converge_low",
+ "seconds": 484.8
+}

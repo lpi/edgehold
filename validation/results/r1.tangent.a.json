@@ -1,0 +1,20 @@
+{
+ "id": "r1.tangent",
+ "value": 0.00013711860902015628,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "12 states, 0 of 1296 entries left out as kinks",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.001,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.tangent",
+ "seconds": 484.8
+}

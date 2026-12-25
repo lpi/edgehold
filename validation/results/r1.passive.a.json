@@ -1,0 +1,20 @@
+{
+ "id": "r1.passive",
+ "value": 0.0013501838967757446,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "worst strip lap: race 20 deg slide 0.14%. Beside it, laps only as deep as 700 N/m needs: 0.54% (race 20 deg slide, 1.56 mm), elastic energy at the ends of the contact; whole ski, four laps: [35.31  2.22  1.54  1.25] J lost, created 0.00%",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "PASS",
+ "limit": 0.01,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.passive",
+ "seconds": 484.8
+}

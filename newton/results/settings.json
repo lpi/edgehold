@@ -1,0 +1,26 @@
+{
+ "base": {
+  "dx": 1.0,
+  "dt": 0.05,
+  "ppc": 2,
+  "jitter": 0.25,
+  "iters": 150,
+  "tol": 1e-05,
+  "solver": "gauss-seidel",
+  "vbasis": "Q1",
+  "sbasis": "P1d",
+  "cbasis": "pic",
+  "E": 20000000.0,
+  "damping": 0.0,
+  "height": 30.0,
+  "slice": 4.0
+ },
+ "fine": {
+  "dx": 0.5,
+  "dt": 0.025,
+  "slice": 2.0
+ },
+ "short": {
+  "dt": 0.025
+ }
+}

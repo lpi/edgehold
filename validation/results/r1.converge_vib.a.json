@@ -1,0 +1,20 @@
+{
+ "id": "r1.converge_vib",
+ "value": 0.14539841275424992,
+ "data": "none",
+ "fitted": [],
+ "baselines": {},
+ "spread": "",
+ "blind_to": "whether the physics is right",
+ "note": "carve of board post #186, 81 nodes, 1664 against 3328 steps/s, rough snow 0.4 mm rms (assumed); the signal below 35 Hz is 0.27 m/s2 rms",
+ "core": "a",
+ "split": "none",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 0.1,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r1.converge_vib",
+ "seconds": 484.8
+}

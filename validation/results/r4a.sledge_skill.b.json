@@ -1,0 +1,23 @@
+{
+ "id": "r4a.sledge_skill",
+ "value": null,
+ "data": "none",
+ "fitted": [],
+ "baselines": {
+  "circle, nothing fitted": 0.0,
+  "straight line": -43.59267959868213
+ },
+ "spread": "",
+ "blind_to": "",
+ "note": "trial() of this core takes 352 CPU s per simulated second and slows down along the track; 150 s of ski time are needed",
+ "core": "b",
+ "split": "none",
+ "crashed": false,
+ "verdict": "NOT SCORED",
+ "limit": 0.1,
+ "op": ">=",
+ "kind": "seen",
+ "commit": "f1c7226fe9dd",
+ "command": "python -m edgehold validate r4a.sledge_skill",
+ "seconds": 421.6
+}

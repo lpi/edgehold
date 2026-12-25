@@ -1,0 +1,11 @@
+# Thorwartl et al. 2023, Sensors 23:3997 (CC BY 4.0), fig 3a: mean of 24 carving turns, outside ski, near its peak load at 83 % of the turn pair. Atomic Redster G7, 1.82 m, sidecut 19.6 m.
+# Roll angle 56 deg. Radial force 1111 N = foot force x sin(roll) from insoles, so 1340 N along the leg; insoles read low. Load position: middle of the boot (fig A1).
+# curvature: bending away from the unloaded ski, 1/m, read by eye, error 0.02. The three largest are also printed in the text as 0.26, 0.22 and 0.20 (each at its own moment).
+# x: middle of a 100 mm sensor from the boot centre, tip positive. Spacing 0.12 m from Sensors 22:5768; distance to the boot read from the drawing, error 0.04 m.
+sensor,x_m,curvature_per_m
+L1,-0.56,0.08
+L2,-0.44,0.19
+L3,-0.32,0.24
+L4,0.32,0.19
+L5,0.44,0.12
+L6,0.56,0.13

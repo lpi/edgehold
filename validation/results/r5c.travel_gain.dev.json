@@ -1,0 +1,24 @@
+{
+ "id": "r5c.travel_gain",
+ "value": 5.742266949131559,
+ "data": "hrasko bez-izolacie",
+ "fitted": [],
+ "baselines": {
+  "always 45 deg": 6.7507009783597205,
+  "1 s complementary filter": 3.530516383084069,
+  "slope": 12.489535720944847
+ },
+ "spread": "left found 1.1 0.7 1.9 5.2 0.7 0.7 2.6 0.4 1.5 of 6.8 6.4 6.5 6.2 6.2 6.3 6.2 6.0 6.5; right found 3.2 1.7 1.1 1.3 0.8 4.3 1.7 0.5 1.2 of 5.0 5.2 5.3 5.0 4.9 4.9 5.0 5.0 5.3",
+ "blind_to": "a gain error that is always there",
+ "note": "always 45 deg = it finds no change at all. Beside it, not scored: a ski that really rolls 15 % further, all rates consistent: worst error 0.1 deg",
+ "core": "",
+ "split": "dev",
+ "crashed": false,
+ "verdict": "MISS",
+ "limit": 4.0,
+ "op": "<=",
+ "kind": "seen",
+ "commit": "c514bec8aa59",
+ "command": "python -m edgehold validate r5c.travel_gain",
+ "seconds": 53.8
+}

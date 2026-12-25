@@ -1,0 +1,8 @@
+[project]
+name = "edgehold-newton-check"
+version = "0.0.0"
+description = "Offline checks with Newton. Not part of the ski simulator; nothing here may set one of its parameters."
+requires-python = ">=3.12,<3.13"
+dependencies = ["newton==1.9.0", "warp-lang==1.20.1", "numpy==2.5.0", "matplotlib==3.11.0", "pytest>=8"]
+[tool.uv]
+package = false
