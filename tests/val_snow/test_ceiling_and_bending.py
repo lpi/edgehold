@@ -48,6 +48,7 @@ def test_plate_snow():
     assert SNOWS["race"].S0 == 0.40e6 and SNOWS["recreational"].S0 == 0.086e6  # CRITERIA pins them
 
 
+@needs("moessner2006_fig3_WC.csv")
 def test_other_ceiling_reaches_the_sledge(monkeypatch):
     """The first version handed it over as the time step, and every run ended as NaN."""
     seen = {}
