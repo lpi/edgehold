@@ -57,3 +57,28 @@ def guided(core, terrain, edge, load, T, dt, extra_mass, height, sink=0.0, speed
         t += (1 - GAMMA) * dt
         hist.append((t, h, u, r.snow_force @ n))
     return (*np.array(hist).T, r)
+
+
+def retreat(make, snow, rate, ski, terrain, edge_deg=45.0, depth=12e-3, v_in=4.0, v_up=1.5, T=0.025, press=20, **options):
+    """r-physics finding 2: a ski on its right edge is pressed straight down from the air, rests one step, and leaves inward and upward for T seconds. make: a core
+    module's make(). Returns the work done on the snow in every step of the retreat, J: force at the END of the step times the movement. No step may be below 0
+    (r1.passive). With the prism ski of validation/vectors/steps.json the sum must come near 1.55 m x work_J_per_m there, and near 1.55 m x converged_J_per_m when the rate is high."""
+    dt, a, O = 1 / rate, np.radians(edge_deg), np.zeros(3)
+    top = ski.waist / 2 * np.sin(a)
+    h0, h1 = top + 1e-3, top - depth
+    core, work = make(ski, snow, terrain, 41, memory=True, **options), []
+
+    def step(h, y, v):
+        p, q = pose(terrain, edge_deg * np.pi / 180, h)
+        v = qrot(terrain.q_ws, np.array([0.0, *v]))
+        r = core.trial(p + qrot(terrain.q_ws, np.array([0.0, y, 0.0])), q, v, O, O, O, dt)
+        core.commit()
+        return -float(r.snow_force @ v) * dt
+
+    down = (h1 - h0) / press / dt
+    for k in range(press + 1):
+        step(h0 + (h1 - h0) * k / press, 0.0, (0.0, down))
+    step(h1, 0.0, (0.0, 0.0))
+    for k in range(1, round(T * rate) + 1):  # inward of a right edge is to the right, -y
+        work.append(step(h1 + v_up * k * dt, -v_in * k * dt, (-v_in, v_up)))
+    return np.array(work)

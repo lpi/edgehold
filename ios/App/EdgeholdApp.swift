@@ -87,12 +87,12 @@ struct SensorsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("What to record from") {
+                Section {
                     Toggle("Smart Band 10 on each boot", isOn: $model.wanted.bands)
                     Toggle("Self-built boot recorder", isOn: $model.wanted.boots)
                     Toggle("This phone's own motion sensor", isOn: $model.wanted.phone)
-                    Toggle("Example recording, played back", isOn: $model.wanted.example)
-                }
+                    Toggle("Example recording, played back", isOn: $model.wanted.example).disabled(model.wanted.real)
+                } header: { Text("What to record from") } footer: { Text("The example is drawn, not skied. It goes off when a real sensor is on, and is never one of your runs.") }
                 Section("Sensors") {
                     if model.status.isEmpty { Text("Nothing connected yet") }
                     ForEach(model.status.keys.sorted(), id: \.self) { k in LabeledContent(k, value: model.status[k] ?? "") }

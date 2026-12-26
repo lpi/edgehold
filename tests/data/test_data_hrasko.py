@@ -12,7 +12,7 @@ def folder(tmp_path):
         with open(tmp_path / f"{u}-Acc.csv", "w") as f:
             f.write("time;X;Y;Z\n" + "".join(f"{t};{sign * (k % 200)};0;2048\n" for k, t in enumerate(t2)))
         with open(tmp_path / f"{u}-Gyro.csv", "w") as f:
-            f.write("time;X;Y;Z\n" + "".join(f"{t};{sign * 100};{k % 50};0\n" for k, t in enumerate(t1)))
+            f.write("time;X;Y;Z\n" + "".join(f"{t};{sign * 100};{20 * (k % 50)};0\n" for k, t in enumerate(t1)))
     (tmp_path / "gps.track").write_text("#GPStrack_v:1\n#time,latitude,longitude,altitude,accuracy,bearing,speed\n" + "".join(f"{1700000000000 + 1000 * k},45.0,10.0,600,5.0,146,{k}\n" for k in range(10)))
     (tmp_path / "run_intervals.csv").write_text("runIndex,idxStart,idxStop,tStart,tStop,distanceKm\n1,200,1000,2.0,8.0,0.3\n")
     return tmp_path
@@ -25,6 +25,28 @@ def test_session(folder):
     assert np.allclose(np.degrees(left.gyro[:, 0]), 100 * 1000 / 32768) and np.allclose(np.degrees(right.gyro[:, 0]), -100 * 1000 / 32768)
     assert left.acc[0, 2] == pytest.approx(9.80665) and np.allclose(np.diff(left.t), 0.01) and len(left.t) == 1000
     assert r.gnss[3, 0] == pytest.approx(3) and r.gnss[3, 4] == 3 and [e["type"] for e in r.events] == ["run_start", "run_end"] and f["runs"] == 1
+
+
+def test_intervals_without_a_run_are_marked_and_kept(folder):
+    """Two of eleven intervals of the second session hold no turn: one lies after the GPS track, with both sensors still. They gave the 90 deg axis and an empty r5c.travel_gain."""
+    (folder / "run_intervals.csv").write_text("runIndex,idxStart,idxStop,tStart,tStop,turnCount\n1,200,1000,2.0,5.0,4\n2,200,1000,6.0,8.0,0\n3,200,1000,8.5,9.8,0\n4,200,1000,1.0,1.9,3\n")
+    for u in ("YQR", "JOR"):
+        g = (folder / f"{u}-Gyro.csv").read_text().split("\n")
+        g[101:191] = [";".join([x.split(";")[0], "3", "-7", "1"]) for x in g[101:191]]  # rows of 1.0 to 1.9 s: a constant reading, which is a bias and no motion
+        (folder / f"{u}-Gyro.csv").write_text("\n".join(g))
+    f = hrasko.write_session(folder, "x", folder)
+    assert len(f["run_times"]) == len(f["not_runs"]) == 4 and f["runs"] == 1
+    a, b, c, d = f["not_runs"]
+    assert a == "" and b == "the author's own detector found no turn" and "GPS" in c and "no turn" in c and d == "both sensors lie still"
+    e = read_skr(folder / "x.skr").events
+    assert [x["type"] for x in e].count("run_start") == 1 and [x["type"] for x in e].count("note") == 3
+
+
+@pytest.mark.data
+def test_the_two_empty_intervals_of_the_second_session():
+    i = manifest.load("hrasko", seen=True)[0]
+    assert i.meta["seen"] and [k + 1 for k, w in enumerate(i.meta["not_runs"]) if w] == [6, 11]
+    assert not any(manifest.load("hrasko")[0].meta["not_runs"])
 
 
 def test_half_rate_has_no_delay():

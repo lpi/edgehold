@@ -1,20 +1,29 @@
 {
  "id": "r1.passive",
- "value": 0.0013501838967757446,
+ "value": 0.002203224547775317,
  "data": "none",
  "fitted": [],
  "baselines": {},
  "spread": "",
  "blind_to": "whether the physics is right",
- "note": "worst strip lap: race 20 deg slide 0.14%. Beside it, laps only as deep as 700 N/m needs: 0.54% (race 20 deg slide, 1.56 mm), elastic energy at the ends of the contact; whole ski, four laps: [35.31  2.22  1.54  1.25] J lost, created 0.00%",
+ "note": "worst strip lap: race 65 deg slide 0.22%. Beside it, laps only as deep as 700 N/m needs: 0.51% (race 20 deg slide, 1.56 mm), elastic energy at the ends of the contact; whole ski, four laps: [35.33  2.66  1.69  1.36] J lost, created 0.00%; retreat, J taken by the snow at 416 / 832 / 1664 steps/s: recreational prism 10.9 / 12.4 / 13.2 (endless steps 14.1), recreational default 20.2 / 22.7 / 17.5, race prism 43.2 / 51.6 / 55.5 (endless steps 59.4), race default 74.9 / 61.3 / 72.0, created at most 0.07%",
  "core": "a",
  "split": "none",
  "crashed": false,
  "verdict": "PASS",
+ "passed_too": [],
  "limit": 0.01,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.passive",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.0013501838967757446,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

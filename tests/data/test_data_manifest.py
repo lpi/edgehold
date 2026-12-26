@@ -90,6 +90,41 @@ def test_phone_split_follows_the_hash():
     assert locked == set(s["lock"]["names"]) and 0 < len(locked) < len(s["files"])
 
 
+def test_sealed_files_are_never_opened(tmp_path, monkeypatch):
+    (tmp_path / "a.mat").write_bytes(b"open")
+    shut = tmp_path / "b.mat"
+    shut.write_bytes(b"secret")
+    shut.chmod(0)
+    s = dict(licence="none", files={"a.mat": M.sha256(tmp_path / "a.mat")}, sealed={"b.mat": "0" * 64})
+    monkeypatch.setattr(M, "DATA", tmp_path)
+    monkeypatch.setattr(M, "manifest", lambda: dict(sets=dict(x=s), not_data=[]))
+    rows = M.check("x")
+    assert [r[0] for r in rows] == ["ok", "ok"] and any("were not opened" in r[2] for r in rows)
+    shut.chmod(0o644)
+    assert any(r[0] == "FAIL" and "can be read" in r[2] for r in M.check("x"))
+
+
 @pytest.mark.data
 def test_everything_on_this_machine_passes():
     assert [r for r in M.check() if r[0] == "FAIL"] == []
+
+
+CODE = '"""What it is."""\nfrom .manifest import raw_path\nAPP = "skicoach data convert"  # a name\n\n\ndef convert(out):\n    """Doc."""\n    return 1000 / 32768\n'
+
+
+def test_a_new_package_name_or_comment_does_not_change_the_version():
+    """After the project was renamed `data check` warned on all five sets, although no converter did anything else than before."""
+    same = CODE.replace("skicoach", "edgehold").replace("# a name", "# another remark").replace("What it is.", "Longer text.\nMore.").replace('    """Doc."""\n', "").replace("\n\n\ndef", "\n\ndef")
+    assert M.code_of(same) == M.code_of(CODE)
+    for a, b in (("1000", "2000"), ('" data', '" date'), ("skicoach data", "skicoach dato"), ("return 1000", "return -1000")):
+        assert a not in CODE or M.code_of(CODE.replace(a, b)) != M.code_of(CODE), a
+
+
+def test_locked_files_are_seen_data_only_after_their_scoring_is_on_record(monkeypatch):
+    from edgehold.validate import api
+    assert M.scored("hrasko") and M.scored("beuken") and M.scored("phone")
+    monkeypatch.setattr(api, "RECORD", api.ROOT / "no/such/folder")
+    with pytest.raises(LockedError):
+        M.load("hrasko", seen=True)
+    with pytest.raises(LockedError):
+        M.convert("hrasko", seen=True)

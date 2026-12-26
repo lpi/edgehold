@@ -1,20 +1,29 @@
 {
  "id": "r1.plough",
- "value": 0.39911401851658446,
- "data": "none",
+ "value": null,
+ "data": "",
  "fitted": [],
  "baselines": {},
  "spread": "",
- "blind_to": "whether the physics is right",
- "note": "default glide(mem=True): F=16.24N vs W=23.37J/m (err=0.3049, SPEC 4.3/4.4 sidecut-tail hole #499); glide(mem=False): F=5.29N; straight-sided(sidecut=1e6): F=5.99N vs W=5.78J/m (err=0.0362); carve(mem=True): P/v=8.42N vs W=6.02J/m (err=0.3991)",
+ "blind_to": "",
+ "note": "RuntimeError: core_b.steady_carve did not converge: residual=1.037e-02 (edge=45.0 deg, load=800.0 N, speed=12.0 m/s, nodes=41)",
  "core": "b",
  "split": "none",
- "crashed": false,
- "verdict": "MISS",
+ "crashed": true,
+ "verdict": "CRASHED",
+ "passed_too": [],
  "limit": 0.05,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.plough",
- "seconds": 987.5
+ "seconds": 566.9,
+ "history": [
+  {
+   "value": 0.39911401851658446,
+   "verdict": "MISS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

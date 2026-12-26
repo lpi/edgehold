@@ -13,26 +13,27 @@ With it comes a simulator of snow, ski and skier that is tested against real mea
 
 Website: [edgehold.org](https://edgehold.org)
 
-## What works, 25 December 2026
+## What works, 26 December 2026
 
-Full account with every row, limit and miss: [STATUS.md](STATUS.md). All limits were written down before the results ([validation/CRITERIA.md](validation/CRITERIA.md)), and none was moved.
+Full account with every row, limit and miss: [STATUS.md](STATUS.md). Limits were frozen before our software ran ([validation/CRITERIA.md](validation/CRITERIA.md)) and none was moved afterwards, with the exceptions in CRITERIA section 7 (several limits were chosen after looking at seen data, including the ski axis limit and the five-skier giant slalom spread).
 
-**On real recordings that nobody had tuned on:**
-- **Finding turns:** 0.73 on a scale where chance is 0 and perfect is 1 (limit 0.5), over 842 hand-labelled turns with a phone on the calf. The same 11 skiers were in both halves, so this says nothing about new people.
-- **How vibration spreads along a ski:** 2.2 dB off (limit 3). One skier, one ski, one day.
+**On real recordings that nobody had tuned on, nothing yet beats a simple model.**
+- **Finding turns** comes closest: 0.73 (`0.729`) on a scale where 0 is no better than chance and 1 is perfect (limit 0.5), over 842 hand-labelled turns with a phone on the calf. A 12-line detector gets 0.59 on the same turns, so it passes too. The same 11 skiers and the same days appear in the data we tuned on, so this says nothing about new people or new days.
 
-**On made-up sensors only.** The whole chain runs, from motion to review card. Of 154 turns in 12 runs it found 151, with 20 false ones. The median error was 0.03 s in turn time and 1.0° in edge travel. With the worst
-strap, boot and sensor we could think of, one run in ten is more than 6.6° off in edge travel. This shows that our parts fit together, not that they are right on snow.
+**On made-up sensors only.** The whole chain runs, from motion to review card. Over ten seeds (162 runs that got a report, from drawn, skidding, simulated and measured motion) it found 2,441 of 2,518 turns with 193 false ones. Turn time was within 0.3 s in 158 of 162 runs (median 0.03 s, worst 0.77 s), edge travel within 4° in 160 of 160 (median 0.9°, worst 3.9°), and boot lag within 0.06 s in 147 of 158 (median 0.016 s, worst 0.55 s). The software was repaired on runs like these, so this shows that our parts fit together, not that they are right on snow.
 
 **Also running:** two independent snow and ski programs, a review page that needs no network, a test tool for the Smart Band 10 that has only met a pretend band, and printable mounts that nobody has printed.
 
 ## What does not work
 
-- **The simulated skier does not ski like a person.** In giant slalom its total energy loss is right within 0.013 (limit 0.03), but it loses too little early in the turn and too much late, and it finished only 47 % of one skier's turns (60 % needed). A simple sliding point does as well on the total.
-- **The coach misses most faults** put into real motion: found 56 % of stems, 42 % of uneven rhythm, 22 % of flat inside skis and no wedges, where 80 % is needed. When unsure it stays quiet. With a crooked strap it still gives a wrong cue in 6.5 % of cases (limit 5 %).
+- **Walking before a run** used to turn the learned ski axis by 90°. That is repaired on drawn walks (worst 9.4° off in 144 boots). Nobody has a recording of a real walk in ski boots, so it is not proven.
+- **Swapped boots are noticed only sometimes:** in 78 to 91 % of made-up days with a strong stem, about half of those with a flat inside ski, and almost never when nothing is wrong with the skiing.
+- **The simulated skier does not ski like a person.** It is given the measured direction and edge of both boots throughout the run, so turn timing is mostly given, not predicted. Even so it finished only 89 of 147 real giant slalom turns, and 16 of 45 for one skier (60 % needed). It loses too little energy early in the turn and too much late, because its skis are turned across the travel too little early (7° where real skiers show 13°) and too much late. A second, free skier carves but falls over in every skidding and braking run of our end-to-end test (20 of 20).
+- **The coach misses most faults.** With faults put into the real motion of two instructors, it named 46 % of stems, 48 % of uneven rhythm, 35 % of flat inside skis and 36 % of wedges after three runs; 80 % is needed. It gave a wrong cue on 1 of 400 days with a fault and on 3 of 500 without one. Staying silent scores just as well on that second count.
+- **Ski vibration along the ski is no support for the simulator.** It scored 2.2 dB off (limit 3) on one skier on one afternoon, but a straight line through two earlier runs of that same skier on that same afternoon is about ten times closer (0.28 dB off against 2.70 dB on run means).
 - **Edge travel is not steady enough to compare two runs.** On one skier, 42 % of run pairs agreed within 4°; 95 % were needed.
 - **"The tails wash out"** is the fault we try to find first. At best 5 of 12 were found.
-- Of 107 rows on the validation ladder, 54 pass, 31 miss, 12 pass only as well as a model that knows nothing about skiing, and 10 have no verdict.
+- **Of 111 rows on the validation ladder**, 32 pass, 34 miss, 18 pass only as well as a simple model, 18 crash and 9 have no verdict. The 18 crashes are one fault: the second snow program stalls on a carve it used to solve. Of the 32 passes, 19 are mathematics, 10 are on data already seen here, 1 checks only the path, and 2 are on held-out real data. Simple models pass those 2 as well.
 
 ## What is untested
 

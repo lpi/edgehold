@@ -17,6 +17,9 @@ final class ReviewPageModel: NSObject, ObservableObject, WKURLSchemeHandler, WKS
     private static let policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
     private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "json": "application/json", "wasm": "application/wasm", "png": "image/png"]
 
+    /// The system's own words for something that went wrong. The screen shows plain words; this is for Sensors, Test.
+    func note(_ text: String) { log = text }
+
     private var opened = false
     lazy var view: WKWebView = {
         let c = WKWebViewConfiguration()

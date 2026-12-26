@@ -2,12 +2,17 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["cadquery==2.8.0", "trimesh==5.2.6", "scipy", "numpy", "rtree"]
 # ///
-"""Geometry checks for the printed parts: uv run hardware/check.py      (about 2 minutes)
+"""Geometry checks for the printed parts.
+
+    uv run hardware/check.py                        the design: standard parts, four boots, five sensors (about 2 minutes)
+    uv run hardware/check.py hardware/my-parts      the files made for your boots, with the sizes they were made with
 
 For every part and several boots and watches: one closed valid solid; STL watertight with the same volume as the solid;
 thinnest wall; no two parts in the same space; bolts line up; the mount is held against turning. It also breaks the design
 on purpose and expects to be told. This is geometry only: it says nothing about strength, cold, fit on a real boot or printing.
 """
+import glob
+import json
 import os
 import sys
 import tempfile
@@ -103,7 +108,66 @@ BODIES = [*m.BODIES, m.Body("square45", 45, 38, 12, bump=(18, 18, 1.0), button_g
           m.Body("small", 35, 18, 9)]
 
 
+def check_file(stem, w):
+    """The files on disk against the part `w` that they should hold: both closed, same volume, same size, thick enough."""
+    name, v = os.path.basename(stem), w.val().Volume()
+    w = m.print_pose(name, w)
+    box = lambda q: np.array([q.xlen, q.ylen, q.zlen])
+    size = box(w.val().BoundingBox())
+    st = cq.importers.importStep(stem + ".step")
+    say(len(st.solids().vals()) == 1 and st.val().isValid() and abs(st.val().Volume() / v - 1) < 1e-3
+        and np.allclose(box(st.val().BoundingBox()), size, atol=0.02), f"{name}.step: one valid solid of the size it should have")
+    me = trimesh.load(stem + ".stl")
+    say(me.is_watertight and me.is_winding_consistent and abs(me.volume / v - 1) < 0.01 and np.allclose(me.extents, size, atol=0.2),
+        f"{name}.stl: closed, {me.volume / 1000:.2f} cm3 against {v / 1000:.2f}")
+    p1, lo = thinnest(me)
+    say(p1 >= MIN_WALL - 1e-3, f"{name}.stl: 1 % of walls thinner than {p1:.2f} mm, thinnest {lo:.2f} (limit {MIN_WALL} on the 1 %)")
+
+
+def check_folder(folder):
+    """Files made by mount.py. Bases and inserts with a .json are compared with the sizes in it, all others with the standard parts."""
+    own = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(os.path.join(folder, "*.json")))}
+    names = sorted({os.path.basename(f).rsplit(".", 1)[0] for e in ("stl", "step") for f in glob.glob(os.path.join(folder, "*." + e))} | set(own))
+    std, inserts, boots = m.parts(), [m.BAND10], {}
+    say(bool(names), f"{folder}: {len(names)} parts found")
+    for n in names:
+        if "body" in own.get(n, {}):
+            inserts.append(m.Body(**own[n]["body"]))
+            w = m.watch_insert(inserts[-1])
+        elif n in own:
+            boots[n] = m.Boot(**own[n]["boot"])
+            w = m.base(own[n]["side"], boots[n])
+            left = [k for k in own[n]["boot"] if k not in own[n]["measured"] and k != "lip"]
+            print(f"note  {n}: " + (f"made with DEFAULT {', '.join(left)}" if left else "all five sizes measured"))
+        elif n in std:
+            w = std[n]
+        else:
+            say(False, f"{n}: neither a standard part nor one with a .json of its sizes")
+            continue
+        if not all(os.path.exists(os.path.join(folder, f"{n}.{e}")) for e in ("stl", "step")):
+            say(False, f"{n}: .stl or .step is missing")
+            continue
+        check_file(os.path.join(folder, n), w)
+    for n, b in (boots or {"default boot": m.Boot()}).items():
+        for d in inserts:
+            c = clashes(assembly(b, m.watch_insert(d), m.dummy_body(d), side="right" if n.endswith("right") else "left"))
+            say(not c, f"{n} with insert-{d.name}, sensor, bolts, strap and cuff: nothing collides {c or ''}")
+        if b.lip:
+            down, up = turn_play(b, 0.0), turn_play(b, 0.5)
+            say(down <= 0.6 and up <= 2.0, f"{n}: turning on the cuff {down:.1f} deg when pushed down, {up:.1f} deg if left 0.5 mm high")
+        else:
+            print(f"note  {n}: no lip, so only rubber, strap and tape keep it from turning")
+
+
+def end():
+    print(f"\n{'ALL CHECKS PASS' if not bad else str(len(bad)) + ' FAILED'}")
+    return 1 if bad else 0
+
+
 def main():
+    if len(sys.argv) > 1:
+        check_folder(sys.argv[1])
+        return end()
     for name, w in m.parts().items():
         check_part(name, w)
     for n, b in BOOTS.items():
@@ -142,8 +206,7 @@ def main():
     hole = to_mesh(m.board_shim())
     hole.update_faces(np.arange(len(hole.faces)) != 3)
     say(not hole.is_watertight, "a missing triangle is noticed")
-    print(f"\n{'ALL CHECKS PASS' if not bad else str(len(bad)) + ' FAILED'}")
-    return 1 if bad else 0
+    return end()
 
 
 if __name__ == "__main__":

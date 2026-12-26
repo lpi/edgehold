@@ -1,0 +1,26 @@
+{
+ "id": "r6.fresh_false",
+ "value": 0.01,
+ "data": "giant slalom, skiers D and E, edited; grades ('g2', 'g3', 'g4', 'g5'), Red on",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "900 days in all, 2 people",
+ "blind_to": "whether real faults look like our edits; anybody who is not a racing instructor",
+ "note": "healthy: 0.00; speed_only: 0.01; strap: 0.00; brake_on_purpose: 0.01; safety_wedge: 0.00",
+ "core": "",
+ "split": "locked",
+ "crashed": false,
+ "verdict": "PASS",
+ "passed_too": [
+  "never advise"
+ ],
+ "limit": 0.05,
+ "op": "<=",
+ "kind": "verification",
+ "commit": "1dd4164c33b2",
+ "command": "python -m edgehold validate --locked faults # r6.fresh_false",
+ "seconds": 0.0
+}

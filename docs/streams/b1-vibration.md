@@ -15,6 +15,9 @@ One number (snow roughness, 7.8 mm) was fitted on runs 4 and 5 under the boot. T
 
 **What that supports:** the model knows how a real ski flexes and rings on snow. The level rises along the ski as measured, within 3.6 dB at every counted sensor, and on runs 4 and 5 the tip and tail ring at the measured frequencies.
 
+*Corrected on 26 December 2026 (b2-scoring): `r5a.along_ski` is now WEAK. Three guesses that know no snow and no ski, only the levels of runs 4 and 5, come closer on runs 6 to 10 than the simulator's 2.24 dB: a straight line in distance from the
+boot 0.25 dB, the average of the two runs 0.17, one number for all sensors 1.11. The simulator is not fitted to those levels and they are; but the row cannot be quoted as support for it.*
+
 **What it does not support:** the underfoot rows prove nothing. Noise passes them too, and beats the model on two of three. And the model is **wrong about skidding**: it says a skid shakes the ski far more than a carve, the real runs hardly show it (section 7).
 The pass along the ski is not a wide one: guessed leg values move it by as much as the limit.
 

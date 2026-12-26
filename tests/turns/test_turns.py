@@ -95,6 +95,55 @@ def test_nothing_is_bridged():
     assert all(q.t1 > q.t0 for q in x) and all(a.t1 <= b.t0 + 0.03 for a, b in zip(x[:-1], x[1:]))
 
 
+def cut(rec, holes):
+    """The recording without the samples of holes = [(side, host s from, to)]."""
+    q = copy.copy(rec)
+    q.streams = [copy.copy(s) for s in rec.streams]
+    ck = A.align(rec)
+    for s in q.streams:
+        th, _ = A.to_host(ck, s)
+        k = ~np.any([(th > a) & (th < b) for side, a, b in holes if side == s.side] or [np.zeros(len(th), bool)], axis=0)
+        for f in ("t", "t_raw", "acc", "index", "epoch", "clipped", "temp_c", "gyro"):
+            setattr(s, f, getattr(s, f)[k])
+        s.segment = np.r_[0, np.cumsum(np.diff(s.index) > 1)]
+    return q
+
+
+def test_short_holes_at_the_switches_are_carried_and_long_ones_are_not():
+    """Holes of a quarter second placed where they hurt most, on every third switch of the left boot. Before, each cost three turns."""
+    rec = render(linked_turns(60.0), "g2", seed=1, off=("loss", "outage")).recording
+    whole = [q for q in found(rec) if q.excluded == ""]
+    at = [q.t0 for q in whole[1::3]]
+    for h, share in ((0.26, 0.95), (0.5, 0.0)):
+        x = found(cut(rec, [("left", t - h / 2, t + h / 2) for t in at]))
+        got = [min((q for q in x if q.excluded == ""), key=lambda q: abs(q.t0 - t), default=None) for t in at]
+        lag = [q.lag_s for q, t in zip(got, at) if q and abs(q.t0 - t) < 0.1 and np.isfinite(q.lag_s)]
+        assert len(lag) >= share * len(at) if share else len(lag) == 0
+        assert np.max(np.abs(lag), initial=0) < 0.06
+
+
+def test_carrying_leaves_the_recording_alone_and_restarts_open():
+    rec = cut(render(linked_turns(20.0), "g2", seed=1, off=("loss", "outage")).recording, [("left", 8, 8.2), ("right", 9, 10)])
+    n = [len(s.t) for s in rec.streams]
+    c = A.carry(rec)
+    assert [len(s.t) for s in rec.streams] == n and len(c.streams[0].t) - n[0] in range(18, 23) and len(c.streams[1].t) == n[1]
+    assert np.all(np.diff(c.streams[0].index) == 1) and c.streams[0].segment[-1] == 0 and c.streams[1].segment[-1] == 1 and np.all(np.diff(c.streams[0].t) > 0)
+    rec.streams[0].epoch = (rec.streams[0].index > rec.streams[0].index[A.holes(rec.streams[0])[0]]).astype(int)  # a restart in the hole: nothing is known across it
+    assert len(A.holes(rec.streams[0])) == 0
+
+
+def test_a_clock_step_in_the_stamps_is_taken_back():
+    x = np.arange(0, 90, 0.01)
+    dev = x + 0.05 * (x > 40)
+    late = 0.005 + np.random.default_rng(3).uniform(0, 0.03, 360)
+    k = np.arange(0, len(x), 25)
+    s = NS(t=dev, index=np.arange(len(x)), epoch=np.ones(len(x), int), segment=(x > 40).astype(int), side="left", head=dict(place="cuff"), host_pairs=np.c_[np.ones(len(k)), dev[k], 7 + x[k] + late])
+    t, e = A.to_host(A.align(NS(streams=[s])), s)
+    assert np.abs(t - 7 - x).max() < 0.012 and e.max() < 0.05
+    s.host_pairs[:, 2] = 7 + dev[k] + late  # the same stamps, but host time ran on too: samples skipped without being counted, and the clock was right
+    assert np.abs(A.to_host(A.align(NS(streams=[s])), s)[0] - 7 - dev).max() < 0.012
+
+
 @pytest.mark.parametrize("case", ["glide", "chairlift", "surface_lift", "skating", "traverse"])
 def test_no_turns_where_nobody_turns(case):
     from edgehold.sim import scenarios

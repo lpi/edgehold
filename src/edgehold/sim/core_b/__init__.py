@@ -239,7 +239,7 @@ def steady_carve(edge: float, load: float, speed: float, cop: float = 0.0,
         x.ctypes.data_as(_DP), w.ctypes.data_as(_DP), tau.ctypes.data_as(_DP),
         e.ctypes.data_as(_DP), p.ctypes.data_as(_DP),
     )
-    return {
+    res = {
         "radius": float(out[0]),
         "depth": float(out[1]),
         "twist_tip": float(out[2]),
@@ -252,6 +252,12 @@ def steady_carve(edge: float, load: float, speed: float, cop: float = 0.0,
         "e": e,
         "p": p,
     }
+    if not math.isfinite(res["residual"]) or res["residual"] > 1e-4:
+        raise RuntimeError(
+            f"core_b.steady_carve did not converge: residual={res['residual']:.3e} "
+            f"(edge={math.degrees(edge):.1f} deg, load={load} N, speed={speed} m/s, nodes={n})"
+        )
+    return res
 
 
 def steady_skid(edge: float, attack: float, load: float, speed: float,
@@ -278,7 +284,7 @@ def steady_skid(edge: float, attack: float, load: float, speed: float,
         x.ctypes.data_as(_DP), w.ctypes.data_as(_DP), tau.ctypes.data_as(_DP),
         e.ctypes.data_as(_DP), p.ctypes.data_as(_DP),
     )
-    return {
+    res = {
         "side": float(out[0]),
         "brake": float(out[1]),
         "yaw_moment": float(out[2]),
@@ -290,3 +296,9 @@ def steady_skid(edge: float, attack: float, load: float, speed: float,
         "e": e,
         "p": p,
     }
+    if not math.isfinite(res["residual"]) or res["residual"] > 1e-4:
+        raise RuntimeError(
+            f"core_b.steady_skid did not converge: residual={res['residual']:.3e} "
+            f"(edge={math.degrees(edge):.1f} deg, attack={math.degrees(attack):.1f} deg, load={load} N, nodes={n})"
+        )
+    return res

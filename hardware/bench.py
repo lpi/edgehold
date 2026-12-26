@@ -2,7 +2,8 @@
 
     uv run python hardware/bench.py faces FILE.skr              sensor laid still on at least six different faces, 10 s each
     uv run python hardware/bench.py turn FILE.skr --turns 5     still, five full turns on a table, still again
-    uv run python hardware/bench.py soak FILE.skr               a long recording, for example in the freezer
+    uv run python hardware/bench.py soak FILE.skr --band        a long recording of a Smart Band 10, on the boot or in the freezer
+    uv run python hardware/bench.py soak FILE.skr               the same for a sensor with its own memory: it may lose nothing
 
 Add --side right for the other boot. Tested on made-up recordings only (hardware/test_bench.py). The limits are our choices, not standards.
 """
@@ -14,6 +15,7 @@ import numpy as np
 from edgehold.recording import read_skr
 
 G = 9.81
+BAND = dict(rate_hz=95.0, lost_percent=3.0, hole_s=2.5, minutes=10.0)      # a band keeps no copy: what the phone misses is gone. docs/build-guide.md
 STILL_GYRO = np.radians(1.5)    # largest spread of any gyro axis in a still second
 STILL_ACC = 0.25                # m/s^2, same for the accelerometer
 
@@ -88,7 +90,8 @@ def turn(s, turns=5.0):
                 clipped=bool(s.clipped[i].any()), note="more than 10 % off usually means a wrong number of turns" if abs(err) > 0.1 else "")
 
 
-def soak(s):
+def soak(s, band=False):
+    """Losses, restarts and drift of a long recording. band=True: limits for a sensor that only streams, agreed with b2-band (board #753)."""
     dt = [np.diff(s.t[s.segment == g]) for g in np.unique(s.segment)]
     rate = 1 / np.median(np.concatenate(dt))
     n_seg, n_epoch = len(np.unique(s.segment)), len(np.unique(s.epoch))
@@ -103,6 +106,20 @@ def soak(s):
     if s.gyro is not None and q:
         z = np.degrees(np.array([s.gyro[a:b].mean(0) for a, b in q]))
         d["gyro_zero_moved_deg_per_s"] = np.ptp(z, axis=0).round(2).tolist()
+    if band:
+        # inside an epoch the sample index says how many are missing; where the sensor's own clock began again, only the time does
+        new = np.diff(s.epoch) != 0
+        missing = np.where(new, np.diff(s.t) * rate - 1, np.diff(s.index) - 1).clip(0)
+        missing[missing < 0.5] = 0
+        minutes = float(s.t[-1] - s.t[0]) / 60
+        d.pop("gaps")
+        d["holes"], d["longest_hole_s"] = int((missing > 0).sum()), round(float(missing.max()) / float(rate), 2)
+        d["lost_percent"] = round(100 * float(missing.sum() / (missing.sum() + len(s.t))), 2)
+        why = [w for bad, w in ((rate < BAND["rate_hz"], f"under {BAND['rate_hz']:g} samples a second"),
+                                (d["lost_percent"] > BAND["lost_percent"], f"more than {BAND['lost_percent']:g} % lost"),
+                                (d["longest_hole_s"] > BAND["hole_s"], f"a hole longer than {BAND['hole_s']:g} s"),
+                                (minutes < BAND["minutes"], f"too short to judge: record at least {BAND['minutes']:g} minutes")) if bad]
+        d.update(ok=not why, limits="for a band that only streams", why="; ".join(why))
     return d
 
 
@@ -111,13 +128,14 @@ def main(argv=None):
     ap.add_argument("test", choices=("faces", "turn", "soak"))
     ap.add_argument("file")
     ap.add_argument("--turns", type=float, default=5.0)
+    ap.add_argument("--band", action="store_true", help="soak: limits for a Smart Band 10, which keeps no copy of what it sends")
     ap.add_argument("--side", default=None, help="left, right or none; default: the first sensor in the file")
     a = ap.parse_args(argv)
     ss = [s for s in read_skr(a.file).streams if a.side in (None, s.side)]
     if not ss or len(ss[0].t) < 20:
         print("FAIL: no samples for that side")
         return 1
-    r = {"faces": faces, "turn": lambda s: turn(s, a.turns), "soak": soak}[a.test](ss[0])
+    r = {"faces": faces, "turn": lambda s: turn(s, a.turns), "soak": lambda s: soak(s, a.band)}[a.test](ss[0])
     ok = r.pop("ok")
     print("PASS" if ok else "FAIL")
     for k, v in r.items():

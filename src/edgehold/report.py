@@ -49,6 +49,18 @@ class Turn:
     dir: str  # "left" or "right"
     metrics: dict = field(default_factory=dict)  # name -> Metric
     excluded: str = ""  # "", "entry", "exit", "gap", "rough", "slow", "low_confidence"
+    number: int | None = None  # 1 to metrics["turn_count"], or None for a swing that is not counted as a turn of this run
+
+
+NOT_COUNTED = ("entry", "exit", "low_confidence")  # run-in, run-out, and swings that may not be turns. metrics["turn_count"] is all the others, and the only number of turns shown
+
+
+def number_turns(turns):
+    """Fill Turn.number and return how many turns count. THE definition of the number of turns in a run."""
+    n = 0
+    for t in turns:
+        t.number = None if t.excluded in NOT_COUNTED else (n := n + 1)
+    return n
 
 
 @dataclass
@@ -80,6 +92,15 @@ class Level:
 
 
 @dataclass
+class Check:
+    """Something the skier should look at before the numbers are trusted. What it spoils is already withheld. Coaching: say it calmly and give no advice from tilt."""
+    code: str  # "moved": a sensor does not sit as it did when the flat reference was taken. "slipped": it moved during this run. "left_right": the sensors may be on the wrong boots
+    side: str = ""  # "left", "right" or "" if it is not one boot
+    t: float | None = None  # s from the start of the run, where that is known
+    text: str = ""  # one sentence for the skier
+
+
+@dataclass
 class RunReport:
     run_id: str
     t0_utc: str
@@ -99,6 +120,13 @@ class RunReport:
     # reason is never empty when speed or turn size changed too: then slope is not the only possible cause. For review, never a cue
     mount: dict = field(default_factory=dict)  # side -> what attitude.learn_mount() returned, so that a flat reference lasts until the sensor is re-clipped. For the analysis of later runs only
     levels: dict = field(default_factory=dict)  # name -> Level, for boot_lag_s, inside_ski_slope and wedge_deg
+    checks: list = field(default_factory=list)  # of Check
+    descent: str = ""  # reports that are parts of one descent (a wait, a file cut by the app) share this. Comparisons use at most one report per descent
+    speed_change: list = field(default_factory=list)  # [m/s gained from the first to the last clean turn, its error (1 sigma)] from the phone's speed AND position, [] if unknown. Use it, not
+    # the speeds of single turns, to tell whether the skier was slowing down: those wander by 1 m/s
+    bridged: list = field(default_factory=list)  # [t0, t1, side, deg]: those gaps that the analysis carried by a smooth curve, and how far off the boot's angles may be afterwards (1 sigma). They
+    # stay in `gaps` too, and the traces stay open there
+    height: list = field(default_factory=list)  # [first, last] m above sea level by the phone's GNSS, [] if unknown. Only to tell a wait from a lift
 
 
 @dataclass
@@ -142,6 +170,7 @@ def run_report(s):
     d["turns"] = [Turn(**{**t, "metrics": _m(t["metrics"])}) for t in d["turns"]]
     d["traces"] = [Trace(**t) for t in d["traces"]]
     d["changes"], d["steeper"], d["levels"] = _m(d.get("changes", {}), Change), _m(d.get("steeper", {}), Change), _m(d.get("levels", {}), Level)
+    d["checks"] = [Check(**c) for c in d.get("checks", [])]
     return RunReport(**d)
 
 

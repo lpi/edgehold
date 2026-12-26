@@ -56,3 +56,6 @@ The first three misses were expected. The fourth was not: all four pieces of D1 
 The point mass tuned on A to C also passes the total (.013), so that pass is no evidence for the skier model. Strength of the snow: untested.
 Results: validation/results/r4b.*.locked.json and r4b.detail.locked.md. Write-up: docs/streams/gs-lock.md.
 Skiers D and E are development data from now on.
+
+correction: added 26 December 2026 by b1-val-skiing, after the run. The `fitted:` line above leaves out what the loader fits to each run from its whole satellite track, on D1, E1, E2 and E3 as well: the suit's clock error, the suit's north,
+and yaw, pitch and roll of each foot. Found by r-circular (#623) and r-data (#668). The scored numbers and the group miss do not change. Rung code from this date on prints these values with every result.

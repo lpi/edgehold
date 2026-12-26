@@ -2,6 +2,7 @@
 import importlib.util
 import pathlib
 import plistlib
+import re
 import sqlite3
 import tempfile
 import zipfile
@@ -33,3 +34,15 @@ with tempfile.TemporaryDirectory() as t:
         for way in (top / "Mi Fitness", d / "manifest.sqlite", z):
             assert list(bk.find(way)) == want, (n, way)
 print("band_key.py: finds the key in 3 storage forms, as folder, file and zip")
+
+# What the tools and screens tell a person must exist.
+app = {p.name: p.read_text() for p in pathlib.Path(__file__).with_name("App").glob("*.swift")}
+said = pathlib.Path(__file__).with_name("band_key.py").read_text()
+assert "tab Band test, Add a band, Login key" in said and "Set up and test" not in said
+assert 'Label("Band test"' in app["EdgeholdApp.swift"] and 'Text("Add a band")' in app["BandScreen.swift"] and '"Login key' in app["BandScreen.swift"]
+for name, text in app.items():
+    code = "\n".join(line.split("// ")[0] for line in text.splitlines() if not line.strip().startswith("//"))
+    assert ".md" not in code, f"{name} sends a phone user to a file in the repository"
+    assert not re.search(r'(tell|onStatus)\([^\n;]*\\\((e|error)\b|problem = "[^"]*\\\(', code), f"{name}: a raw error reaches the status line"
+assert '"example") as? Bool ?? true' not in app["RecorderModel.swift"]
+print("screens: the menus named by band_key.py exist, no repository file is named, no raw error reaches the status line")

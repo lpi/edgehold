@@ -49,7 +49,9 @@ def test_fixture_recording_through_pipeline_and_coach():
     rep2, = pipeline.analyse(rec, history=[rep1])
     c2 = cards.card(rep2, [rep1])
     assert c2.state == "steady" and c2.win == ""
-    assert "no clear difference" in c2.headline.lower()
+    # linked_turns.skr has no GNSS (slope and speed are unknown), so the headline says that instead of "No clear difference"
+    assert "no clear difference" not in c2.headline.lower()
+    assert "slope" in c2.headline.lower() and "speed" in c2.headline.lower()
     assert words.check_card(c2) == []
 
 

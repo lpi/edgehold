@@ -1,6 +1,6 @@
 {
  "id": "r6.null",
- "value": 0.945,
+ "value": 0.89,
  "data": "scenarios drawn + edited real GS, grades ('g2', 'g3', 'g4', 'g5'), Red ON",
  "fitted": [],
  "baselines": {
@@ -9,15 +9,24 @@
  },
  "spread": "n=200 scored (0 missing reports); by source: drawn=1.000, edited=0.890; by grade: g2=0.960, g3=0.920, g4=0.960, g5=0.940",
  "blind_to": "whether coaching advice changes real skier technique on snow",
- "note": "coach=edgehold.coach.cards",
+ "note": "coach=edgehold.coach.cards; worse source counts, pooled 0.945",
  "core": "",
  "split": "none",
  "crashed": false,
  "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.95,
  "op": ">=",
  "kind": "verification",
- "commit": "5249bf01dc48",
+ "commit": "4f4445bbf1ba",
  "command": "python -m edgehold validate r6.null",
- "seconds": 43.6
+ "seconds": 0.0,
+ "history": [
+  {
+   "value": 0.945,
+   "verdict": "MISS",
+   "commit": "5249bf01dc48",
+   "spread": "n=200 scored (0 missing reports); by source: drawn=1.000, edited=0.890; by grade: g2=0.960, g3=0.920, g4=0.960, g5=0.940"
+  }
+ ]
 }

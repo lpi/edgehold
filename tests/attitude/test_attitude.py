@@ -78,7 +78,7 @@ def test_crooked_strap_cancels(turns):
     for roll in (-10, 5, 20):
         r = render(turns, "g1", 2, red=dict(items=("strap_roll",), strap_roll_deg=roll, boot="left"), **CLEAN)
         for s, (tr, _) in errors(r).items():
-            assert abs(np.median(tr) - base[s]) < 0.5
+            assert abs(np.median(tr) - base[s]) < 1.0  # 0.5 until b2: the axis now also leans on the accelerometer, whose offset does not turn with the strap
 
 
 def test_gain_error_is_mostly_undone_when_the_bias_is_known(turns):

@@ -15,7 +15,8 @@ import numpy as np
 from numba import njit
 from scipy.linalg import lu_factor, lu_solve
 
-DZ = 1e-4  # depth step of the repaired wall memory, m
+DZ, ND = 5e-5, 800  # depth step of the wall memory, m, and how many
+FAR = 1e9  # "no wall here yet"
 JOIN = {"max": 0, "sum": 1, "scale": 2}
 
 
@@ -28,7 +29,8 @@ class Law:
     K_scale: float = 1.0
     wall_sign: float = 1.0
     v0: float = 0.05
-    wall_by_depth: bool = False  # proposed repair of SPEC 4.3: the wall is remembered separately for every depth, not as one point
+    wall_by_depth: bool = True  # SPEC 2.3. False: one stored wall point for all depths, as in SPEC 2.2
+    path: bool = True  # SPEC 2.3. False: the force sees the trench as it was at the start of the step
 
 
 @njit(cache=True, error_model="numpy")
@@ -67,12 +69,52 @@ def _axes(pitch, edge):
 
 
 @njit(cache=True, error_model="numpy")
+def _inside(f0, f1, lo, hi):
+    """Part of lo..hi (shares of the step) in which a quantity going evenly from f0 to f1 is not negative."""
+    if f0 < 0 and f1 < 0:
+        return 1.0, 0.0
+    if f0 < 0:
+        lo = max(lo, f0 / (f0 - f1))
+    elif f1 < 0:
+        hi = min(hi, f0 / (f0 - f1))
+    return lo, hi
+
+
+@njit(cache=True, error_model="numpy")
+def _deepest(Y, g, h):
+    """Deepest the base was at outward coordinate Y while its two ends went straight from g to h; g, h = edge coordinate, edge depth, far coordinate, far depth."""
+    lo, hi = _inside(Y - g[0], Y - h[0], 0.0, 1.0)
+    lo, hi = _inside(g[2] - Y, h[2] - Y, lo, hi)
+    if hi < lo:
+        return 0.0
+    best = 0.0
+    for f in (lo, hi):
+        y0, e0, y1, e1 = g[0] + f * (h[0] - g[0]), g[1] + f * (h[1] - g[1]), g[2] + f * (h[2] - g[2]), g[3] + f * (h[3] - g[3])
+        best = max(best, e0 + (e1 - e0) * (Y - y0) / (y1 - y0))
+    return best
+
+
+@njit(cache=True, error_model="numpy")
+def _innermost(Z, g, h):
+    """Furthest inward the side of the ski was at depth Z on the same way; g[4], h[4]: how far the side goes outward per metre upward (negative), g[5], h[5]: its height."""
+    lo, hi = _inside(g[1] - Z, h[1] - Z, 0.0, 1.0)
+    lo, hi = _inside(Z - g[1] + g[5], Z - h[1] + h[5], lo, hi)
+    if hi < lo:
+        return FAR
+    best = FAR
+    for f in (lo, hi):
+        best = min(best, g[0] + f * (h[0] - g[0]) + (g[1] + f * (h[1] - g[1]) - Z) * (g[4] + f * (h[4] - g[4])))
+    return best
+
+
+@njit(cache=True, error_model="numpy")
 def _strip(A, X, w, wp, tau, taup, b, bp, rest, restp, height, side, u0, om, old, rdt, eta_dir, z, top, dy, q0, wall, deep, store, P, sw, o):
     """Force of the snow per metre on one strip (snow frame, heading along x).
     u0, om: velocity of the sole origin and yaw rate; old, rdt: edge point one step ago seen from the sole, and 1/step (0 in steady motion), for the speed of
     bending and pitching. eta_dir: unit vector of growing left coordinate of
     the snow columns z, or zeros: then the direction square to the strip's own motion is used. q0: left coordinate of the loaded edge, or nan: distance from the
-    circle of the sole origin. wall = [stored outward coordinate, stored depth, 1 if there is one, side]. store: write what this strip leaves behind.
+    circle of the sole origin. wall = [stored outward coordinate, stored depth, 1 if there is one, side; then where the last strip at this place was: ends of its base, slope and
+    height of its side, 1 if there was one, side]. deep: furthest inward coordinate of the side per depth. store: write what this strip leaves behind.
     o = fx, fy, fz, torque about the centre line, moments about the sole origin (3), depth, v_c, edge angle, wetted width, wall force, base force, v_out, x_e, y_e, q (left)"""
     H, S0, K, mu, V0 = P[0], P[1], P[4], P[5], P[6]
     memory, wall_on, wall_sign = sw[0], sw[1], sw[2]
@@ -89,7 +131,8 @@ def _strip(A, X, w, wp, tau, taup, b, bp, rest, restp, height, side, u0, om, old
     wet = min(1.0, max(0.0, e) / max(abs(c0[2]), 1e-12) / (2 * b))
     kap = min(1.0, 4 * (1 - wet))
     t = xK + (wp + restp) * zK - s * kap * (bp * c0 + b * taup * (-yK * st + zK * ct))
-    t = t / np.sqrt((t * t).sum())
+    metres = np.sqrt((t * t).sum())  # of loaded edge per metre of axis
+    t = t / metres
     c = c0 - (c0 * t).sum() * t
     c = c / np.sqrt((c * c).sum())
     sina = min(1.0, abs(c[2]))
@@ -106,23 +149,33 @@ def _strip(A, X, w, wp, tau, taup, b, bp, rest, restp, height, side, u0, om, old
         eta = eta_dir
         q = s * (q0 + re[0] * eta[0] + re[1] * eta[1])
     o[16] = s * q
+    nb = np.array([t[1] * c[2] - t[2] * c[1], t[2] * c[0] - t[0] * c[2], t[0] * c[1] - t[1] * c[0]])
+    nw = s * c
+    W = 2 * b
+    across = nw[0] * eta[0] * s + nw[1] * eta[1] * s  # growth of q per metre along the base away from the edge
+    now = np.array([q, e, q + W * across, e - W * sina, s * (nb[0] * eta[0] + nb[1] * eta[1]) / nb[2], side * nb[2]])
+    was = wall[4:10].copy() if sw[4] > 0 and wall[10] > 0 and wall[11] == s else now
+    if store:
+        wall[4:10] = now
+        wall[10], wall[11] = 1.0, s
+        if memory > 0 and across > 1e-3 and max(e, was[1]) > 0:  # what was passed on the way and is not under the strip now
+            for j in range(max(0, int(np.floor(min(q, was[0]) / dy)) + top), min(len(z), int(np.floor(max(now[2], was[2]) / dy)) + top + 1)):
+                z[j] = max(z[j], _deepest((j - top + 0.5) * dy, was, now))
+            for j in range(max(0, int(min(e - now[5], was[1] - was[5]) / DZ)), min(len(deep), int(max(e, was[1]) / DZ) + 1)):
+                deep[j] = min(deep[j], _innermost((j + 0.5) * DZ, was, now))
     if e <= 0:
         if store:
             wall[2] = 0.0
         return
-    nb = np.array([t[1] * c[2] - t[2] * c[1], t[2] * c[0] - t[0] * c[2], t[0] * c[1] - t[1] * c[0]])
-    nw = s * c
     h = np.sqrt(t[0] ** 2 + t[1] ** 2)
     u = np.array([ux + (re[0] - old[0]) * rdt, uy + (re[1] - old[1]) * rdt, (re[2] - old[2]) * rdt])
     vout, vsink = -s * (u[0] * t[1] - u[1] * t[0]) / h, -u[2]  # m = -s (n x t) / |n x t|
     vc = max(0.0, vout + min(0.0, vsink / np.tan(a))) if a > 1e-4 else 0.0
     o[8], o[13] = vc, vout
     S = _strength(a, vc, P)
-    across = nw[0] * eta[0] * s + nw[1] * eta[1] * s  # growth of q per metre along the base away from the edge
     if across < 1e-3:
         return
     F = M = 0.0
-    W = 2 * b
     wl = W if sina * W <= e else e / sina
     q1 = q + wl * across
     j0, j1 = int(np.floor(q / dy)) + top, int(np.floor(q1 / dy)) + top
@@ -137,11 +190,11 @@ def _strip(A, X, w, wp, tau, taup, b, bp, rest, restp, height, side, u0, om, old
         d = e - x * sina
         if d <= 0:
             continue
-        zm = z[j] if memory > 0 else 0.0
-        if d >= zm:
+        zm = max(z[j], _deepest((l + r) / 2, was, now)) if memory > 0 else 0.0
+        if d >= zm - 1e-11:
             p = min(H * d, S)
             if store:
-                z[j] = d
+                z[j] = max(z[j], d)
         else:
             p = max(0.0, min(H * zm, S0) - K * (zm - d))
         F += p * (r - l) / across
@@ -149,58 +202,54 @@ def _strip(A, X, w, wp, tau, taup, b, bp, rest, restp, height, side, u0, om, old
     yc = M / F if F > 0 else 0.0
     Fw = rw = 0.0
     if wall_on > 0:
-        l = side if cosa * side <= e else e / cosa
-        zt = e - l * cosa  # depth at the upper end of the wetted side
+        cn = nb[2]  # height gained per metre up the side of the ski
+        l = side if cn * side <= e else e / cn
+        zt = e - l * cn  # depth at the upper end of the wetted side
         zb = max(zt, min(S0 / H, e))
-        Fw = S0 * (e - zb) / cosa
-        mw = Fw * (e - zb) / 2 / cosa
+        Fw = S0 * (e - zb) / cn
+        mw = Fw * (e - zb) / 2 / cn
         if zb > zt:
-            Fw += H * (zb ** 2 - zt ** 2) / 2 / cosa
-            mw += H * (e * (zb ** 2 - zt ** 2) / 2 - (zb ** 3 - zt ** 3) / 3) / cosa ** 2
+            Fw += H * (zb ** 2 - zt ** 2) / 2 / cn
+            mw += H * (e * (zb ** 2 - zt ** 2) / 2 - (zb ** 3 - zt ** 3) / 3) / cn ** 2
         rw = mw / Fw if Fw > 0 else 0.0
-        e2 = e - W * sina  # far edge buried too: the outer sidewall pushes back
+        e2, outer = e - W * sina, 0.0  # far edge buried too: the outer sidewall pushes back
         if e2 > 0:
-            zt = max(0.0, e2 - side * cosa)
+            zt = max(0.0, e2 - side * cn)
             zb = max(zt, min(S0 / H, e2))
-            Fw -= (S0 * (e2 - zb) + H * (zb ** 2 - zt ** 2) / 2) / cosa
-        if memory > 0 and sw[3] > 0:  # one stored edge point per depth: only what an earlier edge really reached is gone
+            outer = (S0 * (e2 - zb) + H * (zb ** 2 - zt ** 2) / 2) / cn
+        if memory > 0 and sw[3] > 0:  # the side of the ski against the furthest it has been at each depth
             Fw = mw = 0.0
-            lo, hi = e - l * cosa, e
+            lo, hi = e - l * cn, e
             for j in range(int(lo / DZ), min(len(deep) - 1, int(hi / DZ)) + 1):
                 z0, z1 = max(lo, j * DZ), min(hi, (j + 1) * DZ)
                 if z1 <= z0:
                     continue
-                zz = (z0 + z1) / 2
+                zz, zc = (z0 + z1) / 2, (j + 0.5) * DZ
+                gap = (q + (e - zc) * now[4] - min(deep[j], _innermost(zc, was, now))) * across
                 pr = min(H * zz, S0)
-                if deep[j, 2] == s:
-                    gap = (q - deep[j, 0]) * cosa - (e - deep[j, 1]) * sina
-                    if gap <= 0:
-                        if store:
-                            deep[j, 0], deep[j, 1] = q, e
-                    else:
-                        pr = max(0.0, pr - K * gap)
-                elif store:
-                    deep[j, 0], deep[j, 1], deep[j, 2] = q, e, s
-                Fw += pr * (z1 - z0) / cosa
-                mw += pr * (z1 - z0) / cosa * (e - zz) / cosa
+                if gap > 1e-11:
+                    pr = max(0.0, pr - K * gap)
+                Fw += pr * (z1 - z0) / cn
+                mw += pr * (z1 - z0) / cn * (e - zz) / cn
             rw = mw / Fw if Fw > 0 else 0.0
-            if e2 > 0:  # a flat ski: only what the inner wall has more than the outer one
-                zt = max(0.0, e2 - side * cosa)
-                zb = max(zt, min(S0 / H, e2))
-                Fw = max(0.0, Fw - (S0 * (e2 - zb) + H * (zb ** 2 - zt ** 2) / 2) / cosa)
+            Fw = max(0.0, Fw - outer)
         elif memory <= 0:
+            Fw -= outer
             Fw *= np.tanh(max(0.0, -(u * nw).sum()) / V0)
         elif wall[2] > 0 and wall[3] == s:
+            Fw -= outer
             gap = (q - wall[0]) * cosa - (e - wall[1]) * sina
             if gap <= 0:
                 if store:
                     wall[0], wall[1] = q, e
             else:
                 Fw = max(0.0, Fw - K * l * gap)
-        elif store:
-            wall[0], wall[1], wall[2], wall[3] = q, e, 1.0, s
+        else:
+            Fw -= outer
+            if store:
+                wall[0], wall[1], wall[2], wall[3] = q, e, 1.0, s
     vt = (u * nw).sum()
-    T = F * (mu * np.tanh(vt / V0) + (np.tan(_tilt(a, P)) - mu) * np.tanh(vc / V0))
+    T = F * (mu * np.tanh(vt / V0) + (np.tan(_tilt(a, P)) - mu) * np.tanh(min(vc, max(0.0, vt)) / V0))
     fb = F * nb - T * nw - mu * F * np.tanh((u * t).sum() / V0) * t
     fw = wall_sign * Fw * nw
     o[0], o[1], o[2] = fb[0] + fw[0], fb[1] + fw[1], fb[2] + fw[2]
@@ -211,6 +260,8 @@ def _strip(A, X, w, wp, tau, taup, b, bp, rest, restp, height, side, u0, om, old
         o[4] += r[1] * f[2] - gz * f[1]
         o[5] += gz * f[0] - r[0] * f[2]
         o[6] += r[0] * f[1] - r[1] * f[0]
+    for j in range(7):
+        o[j] *= metres
     o[10], o[11], o[12] = wl, Fw, F
 
 
@@ -219,7 +270,7 @@ def _snow(X, w, wp, tau, taup, b, bp, rest, restp, side, rig, edge, V, P, sw, z,
     """All strips of a ski in steady motion, front to back, in the trench they make themselves. rig = height, pitch, drift angle, yaw rate."""
     A = _axes(rig[1], edge)
     u0 = np.array([V * np.cos(rig[2]), V * np.sin(rig[2])])
-    no, wall, deep, top = np.zeros(3), np.zeros(4), np.zeros((400, 3)), len(z) // 2
+    no, wall, deep, top = np.zeros(3), np.zeros(12), np.full(ND, FAR), len(z) // 2
     lo, hi = len(z), 0
     for i in range(len(X) - 1, -1, -1):
         o = out[i]
@@ -507,7 +558,7 @@ def _march(U, base, old, steps, n0, dt, edge, V, loads, cop, side_load, K, C, tr
             sta[k, 2], sta[k, 3] = -np.sin(d), np.cos(d)
             Z[k] = 0.0
             Wl[k] = 0.0
-            Dp[k] = 0.0
+            Dp[k] = FAR
         rdt = 0.0 if first else 1 / dt
         load = loads[step]
         args = (base, old, rdt, dt, edge, V, geo, side, sta, Z, Wl, Dp, now, dy, False)
@@ -563,8 +614,8 @@ class March:
         self.shp = (el, Nw, Nd, np.stack([1 - xi, xi], 1), np.stack([-o / h, o / h], 1))
         d = 1e-6
         self.geo = np.stack([x, ski.half_width(x), x / ski.sidecut, ski.rest_height(x), (ski.rest_height(x + d) - ski.rest_height(x - d)) / (2 * d)], 1)
-        self.Z, self.sta, self.Wl = np.zeros((n + 2, int(0.44 / dy))), np.zeros((n + 2, 4)), np.zeros((n + 2, 4))
-        self.Dp = np.zeros((n + 2, 400 if law.wall_by_depth else 1, 3))
+        self.Z, self.sta, self.Wl = np.zeros((n + 2, int(0.44 / dy))), np.zeros((n + 2, 4)), np.zeros((n + 2, 12))
+        self.Dp = np.full((n + 2, ND if law.wall_by_depth else 1), FAR)
         self.old, self.base, self.n, self.logs = np.zeros((n, 3)), np.zeros(3), 0, []
         self.side = 0.0
         # start: a snow without trench, wall and sharp friction, solved directly; then a real trench without a wall, then the wall
@@ -586,7 +637,7 @@ class March:
         load = self.load if load is None else load
         L = np.linspace(ramp_from, load, steps) if ramp_from is not None else np.full(steps, float(load))
         log = np.zeros((steps, 8))
-        P, sw = _pack(self.snow, self.law), np.array([float(self.law.memory), float(self.law.wall), self.law.wall_sign, float(self.law.wall_by_depth)])
+        P, sw = _pack(self.snow, self.law), np.array([float(self.law.memory), float(self.law.wall), self.law.wall_sign, float(self.law.wall_by_depth), float(self.law.path)])
         self.U, self.out, self.bad = _march(self.U, self.base, self.old, steps, self.n, self.hs / self.speed, self.edge, self.speed, L, self.cop, self.side, B.K, B.C, self.hs, self.shp, self.geo, B.ski.sidewall,
                                             self.sta, self.Z, self.Wl, self.Dp, self.dy, P, sw, 1e-3, log)
         self.n += steps
@@ -628,7 +679,7 @@ class Steady:
     def set(self, snow, law):
         self.snow, self.law = snow, law
         self.P = _pack(snow, law)
-        self.sw = np.array([float(law.memory), float(law.wall), law.wall_sign, float(law.wall_by_depth)])
+        self.sw = np.array([float(law.memory), float(law.wall), law.wall_sign, float(law.wall_by_depth), float(law.path)])
 
     def rig(self, r):
         if self.mode == "carve":

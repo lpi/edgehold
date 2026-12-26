@@ -1,23 +1,32 @@
 {
  "id": "r1.landing",
- "value": 0.11720414828556436,
+ "value": 0.11948314242009095,
  "data": "none",
  "fitted": [],
  "baselines": {
-  "backward Euler (45 deg at 416 steps/s, flat at 1664)": 0.5091051664928881,
+  "backward Euler (45 deg at 416 steps/s, flat at 1664)": 0.5068445565602135,
   "explicit contact, rigid ski, 45 deg at 416": 0.16022250551831196
  },
  "spread": "",
  "blind_to": "whether the physics is right",
- "note": "mean track depth, mm: 45 deg 4.1519 at 832 steps/s, 4.7031 at 33280 (-11.72%); flat 0.09115 at 1664, 0.09820 at 66560 (-7.19%). Beside it, no limit: 45 deg at 416 steps/s -26.89%; backward Euler there -50.91%",
+ "note": "mean track depth, mm: 45 deg 4.1760 at 832 steps/s, 4.7427 at 33280 (-11.95%); flat 0.09115 at 1664, 0.09820 at 66560 (-7.19%). Beside it, no limit: 45 deg at 416 steps/s -30.31%; backward Euler there -50.68%",
  "core": "a",
  "split": "none",
  "crashed": false,
  "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.02,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.landing",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.11720414828556436,
+   "verdict": "MISS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

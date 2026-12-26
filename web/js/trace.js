@@ -338,47 +338,71 @@ export function computeLagBrackets(leftSamples, rightSamples, startSec, endSec, 
 }
 
 /**
- * Compute max right (+deg) and max left (-deg) boot tilt in a time window.
+ * The one switch that is marked. Chart and text both ask here, so they speak of the same turn: the one nearest the middle of the window,
+ * with room for its label.
  */
-export function windowPeaks(samples, startSec, endSec) {
-  let maxRight = null;
-  let maxLeft = null;
-  for (const s of samples) {
-    if (s.t < startSec || s.t > endSec) continue;
-    if (s.deg === null || !Number.isFinite(s.deg)) continue;
-    if (s.deg > 0 && (maxRight === null || s.deg > maxRight)) maxRight = s.deg;
-    if (s.deg < 0 && (maxLeft === null || s.deg < maxLeft)) maxLeft = s.deg;
-  }
-  return { maxRight, maxLeft };
+export function pickLag(brackets, frame, turns) {
+  const lo = frame.startSec + 0.055 * frame.spanSec, hi = frame.endSec - 0.085 * frame.spanSec, mid = (frame.startSec + frame.endSec) / 2;
+  const at = (b) => (b.startSec + b.endSec) / 2;
+  const best = brackets.filter((b) => b.startSec >= lo && b.endSec <= hi).sort((a, b) => Math.abs(at(a) - mid) - Math.abs(at(b) - mid))[0];
+  if (!best) return null;
+  const dir = best.dir === 'L->R' ? 'right' : 'left';
+  const near = turns.map((t, i) => [Math.abs(t.t0 - at(best)), i]).filter(([d, i]) => d < 0.8 && turns[i].dir === dir).sort((a, b) => a[0] - b[0])[0];
+  return { ...best, lagMs: Math.round(best.lagMs / 10) * 10, turnIndex: near ? near[1] : null };
+}
+
+/** Half the way from one side to the other, as in the metric of the same name. It needs no zero, so it is right also when zero is only the middle of the range. */
+export function tiltTravel(samples, startSec, endSec) {
+  const deg = samples.filter((s) => s.t >= startSec && s.t <= endSec && Number.isFinite(s.deg ?? NaN)).map((s) => s.deg);
+  if (!deg.length) return null;
+  const hi = Math.max(...deg), lo = Math.min(...deg);
+  return hi > 0 && lo < 0 ? Math.round((hi - lo) / 2) : null;
+}
+
+/** Largest tilt that the chart must hold, in steps of 15 degrees and at least 60: the same for the whole run, so that turns can be compared by eye. */
+export function tiltRange(...sampleLists) {
+  let top = 0;
+  for (const list of sampleLists) for (const s of list) if (Number.isFinite(s.deg ?? NaN)) top = Math.max(top, Math.abs(s.deg));
+  return Math.max(60, Math.ceil((top + 4) / 15) * 15);
+}
+
+/** "turn 7", or what an uncounted swing is. Older reports have no numbers; there the place in the list is the number, if that agrees with the count. */
+export function turnName(turns, i) {
+  const t = turns[i];
+  if (t.number === null) return S.turns.notCounted[t.excluded] || S.turns.notCounted.other;
+  return `turn ${t.number ?? i + 1}`;
+}
+
+/** The heading of a pair: "Turns 7–8 of 18 · Right, Left". The total is the metric turn_count, the only number of turns shown anywhere. */
+export function pairTitle(turns, pairIndices, turnCount) {
+  if (!pairIndices.length) return S.turns.noTurns;
+  const numbers = pairIndices.map((i) => (turns[i].number === undefined ? i + 1 : turns[i].number)).filter((n) => n !== null);
+  const known = turns.some((t) => t.number !== undefined) || turnCount === turns.length;
+  const names = pairIndices.filter((i) => turns[i].number === null).map((i) => turnName(turns, i));
+  const title = [numbers.length ? S.turns.turnOf(numbers, known ? turnCount : null) : '', ...names].filter(Boolean).join(' and ');
+  return `${title[0].toUpperCase()}${title.slice(1)} · ${pairIndices.map((i) => (turns[i].dir === 'right' ? S.turns.turnRight : S.turns.turnLeft)).join(', ')}`;
 }
 
 /**
  * Generate a plain-English, screen-reader-friendly text version of the current turn pair.
  */
-export function describeTurnPairText({ turns, pairIndices, rightSamples, leftSamples, windowFrame, gaps, lagBrackets, anglesWithheld }) {
+export function describeTurnPairText({ turns, pairIndices, rightSamples, leftSamples, windowFrame, gaps, lag, anglesWithheld }) {
   if (!turns || !turns.length || !pairIndices || !pairIndices.length) {
     return S.turns.noTurns;
   }
   const parts = [];
-  const turnDescriptions = pairIndices.map((idx) => {
-    const t = turns[idx];
-    const dirWord = t.dir === 'right' ? S.turns.turnRight : S.turns.turnLeft;
-    const dur = (t.t1 - t.t0).toFixed(1);
-    const excl = t.excluded ? ` (${S.turns.excludedLabels[t.excluded] || t.excluded})` : '';
-    return `Turn ${idx + 1}: ${dirWord}, ${dur} s${excl}`;
-  });
-  parts.push(turnDescriptions.join('. ') + '.');
+  for (const i of pairIndices) {
+    const t = turns[i], name = turnName(turns, i);
+    const why = t.excluded && t.number !== null ? ` (${S.turns.excludedLabels[t.excluded] || t.excluded})` : '';
+    parts.push(`${name[0].toUpperCase()}${name.slice(1)}: ${t.dir === 'right' ? S.turns.turnRight : S.turns.turnLeft}, ${(t.t1 - t.t0).toFixed(1)} s${why}.`);
+  }
 
   if (anglesWithheld) {
     parts.push(S.turns.timingWithheldExplain);
   } else {
-    const rPk = windowPeaks(rightSamples, windowFrame.startSec, windowFrame.endSec);
-    const lPk = windowPeaks(leftSamples, windowFrame.startSec, windowFrame.endSec);
-    parts.push(S.turns.peakText('Right', rPk.maxRight, rPk.maxLeft));
-    parts.push(S.turns.peakText('Left', lPk.maxRight, lPk.maxLeft));
-    if (lagBrackets && lagBrackets.length) {
-      parts.push(S.turns.lagText(lagBrackets[0].lagMs, lagBrackets[0].firstBoot));
-    }
+    parts.push(S.turns.travelText('Right', tiltTravel(rightSamples, windowFrame.startSec, windowFrame.endSec)));
+    parts.push(S.turns.travelText('Left', tiltTravel(leftSamples, windowFrame.startSec, windowFrame.endSec)));
+    if (lag) parts.push(S.turns.lagText(lag.lagMs, lag.firstBoot, lag.turnIndex === null ? 'this turn' : turnName(turns, lag.turnIndex)));
   }
 
   if (gaps && gaps.length === 1) {

@@ -3,7 +3,8 @@
     python -m edgehold.validate.grades.real [OUT.json]        about 10 minutes; needs the open data
 
 leg     Zenodo 22068548 (CC BY 4.0), sensors above both ankles, about 99 Hz, 462 video-timed turns, gyro in run 1 only. Seen data.
-hrasko  one sensor on each SKI, 100 Hz, development session, nine runs, one skier. No licence: only our own scores leave this machine. No labels.
+hrasko  one sensor on each SKI, 100 Hz, first session, nine runs, one skier. No licence: only our own scores leave this machine. No labels. Boot lag is NOT compared: the clocks of the
+        two units are not tied (off by about 0.05 s one way in this session and the other way in the next), so a lag there, and any change of it, is no evidence.
 boots   one sensor on each boot CUFF, 24.8 Hz, two runs, one skier. No licence, no labels. Already as slow as grade g5."""
 import json
 import pathlib
@@ -31,29 +32,37 @@ VARIANTS = {  # name: thinning factor, filtered first, then what else is taken a
 }
 
 
-def worse(s, k=1, filtered=False, acc_g=None, dps=None, loss=0.0, gyro=True, seed=0, block_s=0.25):
-    """The same stream as a poorer sensor would have sent it. Range is cut after sampling, so a saturating element is not reproduced (the sensor model does that)."""
+def worse(s, k=1, filtered=False, acc_g=None, dps=None, loss=0.0, gyro=True, seed=0, block_s=0.25, start=0):
+    """The same stream as a poorer sensor would have sent it: every k-th sample. filtered: False, True (sharp low pass without delay, at 0.8 of the new half rate) or "mean" (plain mean of k
+    samples, the crudest thing a chip can do). start: 0 to k - 1, which of the k samples is kept; what vibration turns into depends on it.
+    Range is cut after sampling, so a saturating element is not reproduced (the sensor model does that)."""
     acc, gy, fs = s.acc.copy(), None if s.gyro is None or not gyro else s.gyro.copy(), 1 / float(np.median(np.diff(s.t)))
     if acc_g:
         acc = np.clip(acc, -acc_g * G0, acc_g * G0)
     if dps and gy is not None:
         gy = np.clip(gy, -np.radians(dps), np.radians(dps))
-    keep = np.zeros(len(s.t), bool)
     for q in s.segments():
-        if filtered and k > 1:
+        if filtered == "mean" and k > 1:
+            mean = lambda x: np.stack([np.convolve(np.pad(c, (k // 2, k - 1 - k // 2), "edge"), np.ones(k) / k, "valid") for c in x.T], 1)
+            acc[q] = mean(acc[q])
+            if gy is not None:
+                gy[q] = mean(gy[q])
+        elif filtered and k > 1:
             acc[q] = lowpass(acc[q], fs, 0.4 * fs / k)
             if gy is not None:
                 gy[q] = lowpass(gy[q], fs, 0.4 * fs / k)
-        keep[q] = np.arange(q.stop - q.start) % k == 0
+    keep = (s.index - s.index[0] - start) % k == 0  # the sensor's clock ticks on through a hole; a hole that hides no tick is gone, as it would be
     block = ((s.t - s.t[0]) / block_s).astype(int)
     if loss:
         from ...sim.render.radio import lose
         dead = lose(block[-1] + 1, loss, 2.0, np.random.default_rng([seed, len(s.t)]))
         keep &= ~dead[block]
     i = np.flatnonzero(keep)
-    seg = np.r_[0, np.cumsum((np.diff(s.segment[i]) != 0) | (np.diff(i) != k))]
+    tick, dt = np.diff(s.index[i]), np.diff(s.t[i])
+    # a new piece where a tick is missing, where the file starts anew, or where time was lost although the index runs on
+    seg = np.r_[0, np.cumsum((tick != k) | (np.diff(s.epoch[i]) != 0) | ((np.diff(s.segment[i]) != 0) & (np.abs(dt * fs / k - 1) > 0.5)))]
     head = dict(s.head, rate_hz=s.head["rate_hz"] / k, gyro=s.head["gyro"] if gy is not None else None)
-    return replace(s, head=head, t=s.t[i], t_raw=s.t_raw[i], acc=acc[i], gyro=None if gy is None else gy[i], index=s.index[i] // k, epoch=s.epoch[i], segment=seg,
+    return replace(s, head=head, t=s.t[i], t_raw=s.t_raw[i], acc=acc[i], gyro=None if gy is None else gy[i], index=(s.index[i] - s.index[0] - start) // k, epoch=s.epoch[i], segment=seg,
                    clipped=s.clipped[i], temp_c=s.temp_c[i])
 
 
@@ -68,19 +77,19 @@ def _spans(rec):
     return [(a, a + q.duration_s, {n: q.metrics[n].value for n in WANT if q.metrics[n].valid}, sum(not x.excluded for x in q.turns)) for q, a in zip(r, t)]
 
 
-def against_full(rec, variants):
+def against_full(rec, variants, want=WANT):
     out, full = {}, None
     for name in variants:
         k, filt, kw = VARIANTS[name]
         now = _spans(degrade(rec, k, filt, **kw))
         full = now if full is None else full
-        d = {n: [] for n in WANT}
-        n_full, turns = dict.fromkeys(WANT, 0), []
+        d = {n: [] for n in want}
+        n_full, turns = dict.fromkeys(want, 0), []
         for a, b, v, c in full:
             mate = max(now, key=lambda q: min(b, q[1]) - max(a, q[0]), default=None)
             mate = mate if mate and min(b, mate[1]) - max(a, mate[0]) > 0.5 * (b - a) else None
             turns.append((mate[3] if mate else 0) / c)
-            for n in v:
+            for n in v.keys() & set(want):
                 n_full[n] += 1
                 if mate and n in mate[2]:
                     d[n].append(round(float(mate[2][n] - v[n]), 4))
@@ -134,7 +143,7 @@ def main(argv=None):
             key = f"{name} {run.name}"
             if key not in out:
                 print(key, flush=True)
-                out[key] = against_full(run.recording, VARIANTS if name == "hrasko" else [v for v in VARIANTS if "1/8" not in v])
+                out[key] = against_full(run.recording, VARIANTS, [n for n in WANT if n != "boot_lag_s"]) if name == "hrasko" else against_full(run.recording, [v for v in VARIANTS if "1/8" not in v])
                 path.write_text(json.dumps(out, indent=1))
 
 

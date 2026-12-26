@@ -73,6 +73,8 @@ It finds the deep state at some node counts. In the shallow answers its own `res
 
 ## A gap in the law
 
+**Closed on 26 December 2026** by SPEC 2.3; see [b2-law.md](b2-law.md). The text below is as it was in round 1.
+
 Core A's author and I found this separately (#497, #499). SPEC 4.3 remembers the snow wall as one point per place. When a ski with sidecut glides **straight** on its edge, the wide shovel leaves a shallow mark far inside, and the law
 then treats the snow below that mark as gone. The tail cuts it for nothing. At 10° edge and 700 N the ski delivers 6.5 J per metre and leaves 11.7 J of compaction behind. In a steady carve the book closes (7.87 against 7.88 J/m), and skids
 do not use that memory.

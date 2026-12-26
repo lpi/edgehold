@@ -28,7 +28,8 @@ onmessage = async ({ data }) => {
   try {
     await started;
     const t0 = ms();
-    const out = JSON.parse(bridge.analyse_bytes(new Uint8Array(data.bytes), data.name, JSON.stringify(data.history || [])));
+    const out = JSON.parse(data.op === 'compare' ? bridge.compare(JSON.stringify(data.reports), JSON.stringify(data.cards), data.from)
+      : bridge.analyse_bytes(new Uint8Array(data.bytes), data.name, JSON.stringify(data.history || []), Boolean(data.waiting)));
     postMessage({ op: 'result', id: data.id, out, ms: ms() - t0, wasm_mb: py._module.HEAPU8.length / 2 ** 20 });
   } catch (e) {
     postMessage({ op: 'result', id: data.id, ms: 0, out: { ok: false, error: 'The analysis could not run on this phone.', detail: String(e && e.stack || e) } });

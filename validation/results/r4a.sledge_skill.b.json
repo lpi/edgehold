@@ -9,7 +9,7 @@
  },
  "spread": "",
  "blind_to": "",
- "note": "trial() of this core takes 352 CPU s per simulated second and slows down along the track; 150 s of ski time are needed",
+ "note": "trial() of this core takes 563 CPU s per simulated second and slows down along the track; 150 s of ski time are needed",
  "core": "b",
  "split": "none",
  "crashed": false,
@@ -17,7 +17,7 @@
  "limit": 0.1,
  "op": ">=",
  "kind": "seen",
- "commit": "f1c7226fe9dd",
+ "commit": "3950ae8",
  "command": "python -m edgehold validate r4a.sledge_skill",
- "seconds": 421.6
+ "seconds": 1062.0
 }

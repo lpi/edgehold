@@ -8,10 +8,19 @@ public protocol SensorSource: AnyObject {
     var name: String { get }
     func start(_ sink: SensorSink)
     func stop()
+    /// The current file is about to end: hand over now what is still being worked on. `last`: the recording ends as well.
+    func flush(last: Bool)
+    /// True for a recording that is only played back. Its files say `source: example`, so that nobody takes them for skiing.
+    var isExample: Bool { get }
     /// Everything handed to the sink before this call is on disk now.
     func persisted()
     /// True while the source still holds data that has not been handed over: recordings are marked as waiting.
     var owesData: Bool { get }
+}
+
+extension SensorSource {
+    public func flush(last: Bool) {}
+    public var isExample: Bool { false }
 }
 
 public protocol SensorSink: AnyObject {

@@ -1,20 +1,29 @@
 {
  "id": "r1.converge_vib",
- "value": 0.14539841275424992,
+ "value": 0.12066808320010539,
  "data": "none",
  "fitted": [],
  "baselines": {},
  "spread": "",
  "blind_to": "whether the physics is right",
- "note": "carve of board post #186, 81 nodes, 1664 against 3328 steps/s, rough snow 0.4 mm rms (assumed); the signal below 35 Hz is 0.27 m/s2 rms",
+ "note": "carve of board post #186, 81 nodes, 1664 against 3328 steps/s, rough snow 0.4 mm rms (assumed); the signal below 35 Hz is 0.15 m/s2 rms",
  "core": "a",
  "split": "none",
  "crashed": false,
  "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.1,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.converge_vib",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.14539841275424992,
+   "verdict": "MISS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

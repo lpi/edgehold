@@ -49,14 +49,18 @@ def clock(take: Take, tm: Times):
 
 
 def losses(take: Take, tm: Times):
+    """Jitter of the stamps is not loss: see timeline.py. A silence of more than a second counts as loss while the connection stood; across a lost connection it is listed apart."""
     d = np.diff(take.acc, axis=0)
     same = (d == 0).all(1) & (np.diff(take.gyr, axis=0) == 0).all(1) if len(take.acc) == len(take.gyr) else (d == 0).all(1)
-    jitter = tm.steps[np.abs(tm.steps - 1) < 0.5]
-    return dict(samples=len(take.acc), lost_samples=tm.lost, lost_percent=_r(100 * tm.lost / (len(take.acc) + tm.lost)), gaps=int((np.diff(tm.index) > 1).sum()),
-                longest_gap_s=_r((np.diff(tm.index)[np.diff(tm.piece) == 0].max(initial=1) - 1) * tm.period), repeated_samples_percent=_r(100 * same.mean()),
-                frames_sent_twice=take.count["frames_twice"], frames_missing=take.count["frames_missing"], damaged_frames=take.count["bad_crc"],
-                disconnects=max(0, take.count["disconnects"] - 1), step_jitter_percent=_r(100 * jitter.std()),
-                stamps="one per batch" if tm.per_batch else "one per sample", stamp_unit=tm.unit)
+    cut = [(b, a) for a, b in zip(tm.placed, tm.placed[1:]) if b.after_pause]
+    held = [round((b.t_ns[0] - a.t_ns[-1]) / b.period_ns) - 1 for b, a in cut if take.conn[a.tag] == take.conn[b.tag]]
+    lost = tm.lost + sum(held)
+    return dict(samples=len(take.acc), lost_samples=lost, lost_percent=_r(100 * lost / (len(take.acc) + lost)), gaps=tm.losses + len(held),
+                longest_gap_s=_r(max([tm.longest, *held]) * tm.period), silence_without_connection_s=_r(sum(tm.silences) - sum(held) * tm.period),
+                repeated_samples_percent=_r(100 * same.mean()),
+                frames_sent_twice=take.count["frames_twice"] + take.count["batches_twice"], frames_missing=take.count["frames_missing"], damaged_frames=take.count["bad_crc"],
+                disconnects=max(0, take.count["disconnects"] - 1), stamp_jitter_ms=_r(tm.jitter * 1e3),
+                stamps="one per message" if tm.per_batch else "one per sample", stamp_unit=tm.unit)
 
 
 def gyro_offset(take: Take, tm: Times):
@@ -131,7 +135,56 @@ def knocks(acc, fs):
     return out
 
 
-def filter_verdict(noise_result, knock_result):
+# Dropped a finger's width, the band is at rest before and after, so (reading - gravity) adds up to nothing. Smoothing keeps that sum, picking samples does not.
+# Method, limits and hit rates (simulated drops only): b2-real-data, src/edgehold/validate/grades/desk.py. Copied from there; do not tune here.
+SMOOTHS, FOLDS, DROPS, RISING, CUT = 0.15, 0.25, 20, 3, 0.6
+
+
+def leftover(up, rate, before=0.12, after=0.45, range_g=8.0):
+    """Leftover of one drop with its sign (minus: it seems to end up falling), or None if it does not count. up: readings along the vertical, m/s2, no sample missing."""
+    up = np.asarray(up, float)
+    n = int(0.3 * rate)
+    rest = np.r_[up[:n], up[-n:]]
+    y = up - np.median(rest)
+    far = np.flatnonzero(np.abs(y) > max(0.3 * G, 8 * rest.std()))
+    if len(far) == 0 or np.abs(up).max() > CUT * range_g * G or abs(np.median(up[:n]) - np.median(up[-n:])) > 0.2:
+        return None
+    i, j = far[0] - int(before * rate), far[0] + int(after * rate)
+    if i < n // 2 or j > len(y) - n // 2:
+        return None
+    y = up[i:j] - rest.mean()
+    y = np.where(np.abs(y) > 4 * rest.std(), y, 0)
+    return float(2 * y.sum() / np.abs(y).sum())
+
+
+def drops(acc, index, rate, range_g):
+    """Finds the drops in a stretch of recording and says whether the band smooths before it thins out. A drop begins with a fall: less than 0.6 g after 0.35 s of rest."""
+    acc = np.asarray(acc, float)
+    size = np.linalg.norm(acc, axis=1)
+    moving, seen, values, i = np.abs(size - G) > 0.3 * G, 0, [], int(0.5 * rate)
+    while i < len(size) - int(0.95 * rate):
+        if not moving[i] or moving[i - int(0.35 * rate):i].any() or size[i:i + max(2, int(0.06 * rate))].min() > 0.6 * G:
+            i += 1
+            continue
+        seen += 1
+        a, b = i - int(0.5 * rate), i + int(0.95 * rate)
+        if index[b - 1] - index[a] == b - 1 - a:  # a drop with a missing sample does not count
+            rest = np.median(acc[a:a + int(0.3 * rate)], axis=0)
+            values.append(leftover(acc[a:b] @ (rest / np.linalg.norm(rest)), rate, range_g=range_g))
+        i = b
+    v = [x for x in values if x is not None]
+    mid = float(np.median(np.abs(v))) if v else None
+    rising = sum(x > 0 for x in v)
+    if len(v) < DROPS:
+        word = "too few good drops"
+    elif mid >= FOLDS:
+        word = "NOT smoothed first" if rising >= RISING * len(v) / DROPS else "landing too hard, use something softer"
+    else:
+        word = "smoothed first" if mid <= SMOOTHS else "cannot tell"
+    return dict(seen=seen, good=len(v), leftover=_r(mid), rising=rising, verdict=word)
+
+
+def filter_verdict(noise_result, knock_result, drop_result=None):
     """Were the data smoothed before the band thinned them out to the sending rate? Matters because vibration above half the rate otherwise folds into the signal."""
     say, votes = [], []
     n = noise_result["acc"] if noise_result else None
@@ -143,6 +196,9 @@ def filter_verdict(noise_result, knock_result):
     if s is not None:
         votes.append(1 if s < 0.06 else -1 if s > 0.2 else 0)
         say.append(f"{100 * s:.0f} % of a knock's energy lies in the top 40 % of the frequencies (an unsmoothed spike has about 40 %)")
+    if drop_result and drop_result["verdict"] in ("smoothed first", "NOT smoothed first"):  # noise and knocks would call a plain mean unsmoothed, though it protects as well
+        return dict(verdict="low-passed before sending" if drop_result["verdict"] == "smoothed first" else "NOT low-passed: vibration can fold into the signal",
+                    because=f"decided by {drop_result['good']} drops, leftover {drop_result['leftover']}" + "".join("; also seen: " + x for x in say))
     if not votes or sum(votes) == 0:
         v = "cannot tell"
     else:

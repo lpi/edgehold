@@ -8,7 +8,11 @@ python -m edgehold data convert leg    raw files to derived/leg/*.skr and *.labe
 python -m edgehold data table          what each set can and cannot test
 ```
 
-In code: `from edgehold.data.manifest import load`, then `for r in load("leg"): r.name, r.recording, r.labels, r.meta`. This gives development data only.
+In code: `from edgehold.data.manifest import load`, then `for r in load("leg"): r.name, r.recording, r.labels, r.meta`. This gives the files that were open from the start.
+The locked files of `beuken`, `hrasko` and `phone` were each scored once, on 25 December 2026. Since then they are **seen data**: `load(SET, seen=True)` opens them and marks them `meta["seen"]`.
+No result on them may be called held out again.
+
+Converted files are made again only when the converter's code changes. A new package name, a comment or a docstring does not count (`code` in `index.json`).
 
 ## Leg sensors with video-timed turns (`leg`)
 
@@ -54,7 +58,7 @@ recordings from ski boots we have found.
 ## Sensors along a ski (`beuken`)
 
 https://www.kaggle.com/datasets/leopoldbeuken/distributed-imu-sensors-on-an-alpine-ski, Apache 2.0. Paper doi 10.3390/s24061805. Ten sensors on the right ski, about 714 samples a
-second, one skier on one warm day and one easy slope. Runs 4 and 5 of folder `1_23` are open. Runs 6 to 10 are locked.
+second, one skier on one warm day and one easy slope. Runs 4 and 5 of folder `1_23` were open from the start. Runs 6 to 10 were locked and are seen data now.
 
 Traps, all handled by the converter:
 
@@ -73,23 +77,30 @@ Traps, all handled by the converter:
 
 https://github.com/RichardHrasko/ski-imu-analysis has **no licence**. Nothing from it may be copied into git or passed on.
 
-Session BEZ IZOLACIE (one skier, nine runs, 47 minutes) is open. S IZOLACIOU is locked; it was downloaded and hashed, not opened. The hashes match those in the author's repository.
+Two sessions by one skier: BEZ IZOLACIE ("without insulation", nine runs, 47 minutes) and S IZOLACIOU ("with insulation", 64 minutes). The second was locked, scored once, and is seen data now. The hashes
+match those in the author's repository.
 
-1. **The sample times are made up, but right.** The author's program writes row number × 0.005 s. We compared yaw rate with GPS heading in all nine runs: the gyro runs at 100.00 ± 0.01 Hz on both skis. The prepared files are an
-   uncut stretch of the raw recording. The raw format has room for time stamps, but they are all zero in this session.
+1. **The sample times are made up, but right.** The author's program writes row number × 0.005 s. We compared yaw rate with GPS heading in all nine runs of the first session: the gyro runs at
+   100.00 ± 0.01 Hz on both skis. The prepared files are an uncut stretch of the raw recording. The raw format has room for time stamps, but they are all zero.
 2. YQR is the left ski, JOR the right one.
-3. **Do not compare left and right timing.** The left sensor is a steady 0.13 s behind the right one, most likely its clock. We leave it as it is.
-4. The gyro scale the author states (1000 °/s full range) is right in yaw within a few percent on the left unit (b1-attitude, #415, against GPS course). The right unit reads about 3.3 °/s wrong while skiing, always the same way,
-   although its bias at rest is steady. Our own check from still moments was too weak to settle the scale.
-5. Turn bounds in the files come from the author's algorithm, so we write no labels. Run starts and ends are his as well, written as events.
-6. Acceleration is 200 Hz in the source and is written at the gyro's 100 Hz (weights 1, 2, 1).
-
-
+3. **Do not compare left and right timing.** The two clocks are not tied. By yaw rate and by roll rate the left one is 0.05 s late in the first session (SD 0.02 over the runs) and 0.05 s EARLY in the second.
+   Until 26 December this page said 0.13 s. That came from a yaw rate taken about the mean direction of the accelerometer, which on the left ski leans far to the side (trap 5), so roll leaked into it.
+4. **Not every interval in the author's list is a run.** In the second session, interval 11 starts after the GPS track has ended, and both sensors lie still. In interval 6 (20 s, 24 m of drop) the author's
+   own detector finds no turn. The converter marks both in `meta["not_runs"]`, by the GPS track, the spread of the raw gyro and the author's turn count, never by anything we estimate. `meta["run_times"]` still lists all.
+5. **The left accelerometer is not sound.** At rest it reads 0.975 g in the first session. In the second it steps from 0.972 to 0.945 g somewhere between minute 13 and 27. While skiing in the second session its smoothed
+   reading out of the snow falls to zero in the middle of turns, which cannot be. The right one reads 1.015 g and looks sane.
+6. **The right gyro.** Its yaw is about 3.3 °/s off while skiing, always the same way (b1-attitude, against GPS course), although its bias at rest is steady in the first session. In the second session its bias
+   about the ski's long axis steps from 0.25 to 2.4 °/s between minute 13 and 33, at rest.
+7. The gyro scale the author states (1000 °/s full range) is right in yaw within a few percent on the left unit (b1-attitude, against GPS course). In the author's calibration file (`cal/`) both units were moved
+   together by hand. There the right one reads 0.998 of the left about the ski's long axis, and within 2 % about the others.
+8. The right ski reads about 8° less edge travel than the left in all 18 runs of both sessions. It is a real rotation of the sensors, not a gyro fault: [docs/streams/b2-real-data.md](../docs/streams/b2-real-data.md).
+9. Turn bounds in the files come from the author's algorithm, so we write no labels. Run starts and ends are his as well, written as events.
+10. Acceleration is 200 Hz in the source and is written at the gyro's 100 Hz (weights 1, 2, 1). So nothing here can show what vibration above 50 Hz does.
 
 ## Phone at 10 Hz with hand labels (`phone`): local use only
 
 https://github.com/SkiUserAnonymous/SkiTurnDetection, commit 4907976, has **no licence**. 105 recordings, 86 minutes, two phones; their hashes are in `data/manifest.json`.
-49 recordings with 883 turns are open. The 56 whose SHA-256 starts with 8 to f are locked.
+49 recordings with 883 turns were open from the start. The 56 whose SHA-256 starts with 8 to f were locked and are seen data now.
 
 1. **Vectors are stored as z, y, x.** Read in the usual order they form a left-handed frame, and every attitude integrated from the gyro goes wrong without any error message. The converter puts them back in order.
 2. `TotalAcceleration` includes gravity and is what we write. `Accelerometer` in these files does not.
@@ -98,8 +109,8 @@ https://github.com/SkiUserAnonymous/SkiTurnDetection, commit 4907976, has **no l
 5. Open recordings by style: carving 16 (367 turns), skidded 25 (422), quick 3 (41), snowplough 5 (53 turns, two skiers; file names end in `_sp`). The split is by recording, so the same skiers appear in both halves.
 6. The phone was strapped to the calf (Robak and Turek 2025, doi 10.1007/978-3-031-97567-7_8). An instructor set the labels from video. Which leg is not stated per file.
 
-https://github.com/mszymocha/SkiC-LSTM, MIT, is by the same group (Szymocha, Kacprzak, Robak, Turek, arXiv 2608.07513). It holds **the same 105 recordings**, so it is no second data set, and it contains our locked half: do not
-open its recordings for tuning. We use one table from it (style, skill level, slope, skier), which is where `meta["style"]` and `meta["skier"]` come from. The authors published these data under MIT there, so the set may one
+https://github.com/mszymocha/SkiC-LSTM, MIT, is by the same group (Szymocha, Kacprzak, Robak, Turek, arXiv 2608.07513). It holds **the same 105 recordings**, so it is no second data set, and it contains the half that we had locked: do
+not open its recordings for tuning. We use one table from it (style, skill level, slope, skier), which is where `meta["style"]` and `meta["skier"]` come from. The authors published these data under MIT there, so the set may one
 day be treated as MIT. Until that is decided the stricter rule holds.
 
 - `phone-styles/all_session_metadata.csv`: `08a4c93fe937f5091b2b1567dd217cf673058ced45380d6329c64772007f72b9`
@@ -107,10 +118,26 @@ day be treated as MIT. Until that is decided the stricter rule holds.
 ## Giant slalom, five instructors (`gs`)
 
 https://zenodo.org/records/18468439 and https://zenodo.org/records/22125670, CC BY 4.0, paper doi 10.1371/journal.pone.0347192. Stream b1-val-skiing owns the loader (`src/edgehold/data/gs.py`). Traps: the body pose is turned 90° from the track; pose and
-track were synchronised by hand, off by −200 to +175 ms; edge angle from the suit is off by up to 22°; leave out the right leg in runs D2 and D3; the sideways tilt of the slope is not published.
+track were synchronised by hand, off by −191 to +259 ms (A1 the least, E3 the most; until 26 December this page said −200 to +175); edge angle from the suit is off by up to 22°; leave out the right leg in runs D2 and D3; the sideways tilt of the slope is not published.
 
 - `zenodo-18468439/dl/Biomechanics_AllRuns.xlsx`: `3b966620b41ccc164d90aec9866cb90a9c5657704d9d979a653eb51198b2f56b`
 - `zenodo-22125670/dl/FullBody_Kinematics_All_runs_raw.xlsx`: `58af3bc59e8307d94fdcd3b72027d4ee284c468a9cf49b1bc18997d7fdcbdc54`
+
+## Slalom racers with a track (`slalom`): local use only, half of it locked
+
+https://osf.io/6s4g8/, "Pumping to increase velocity in slalom", Magelssen, Haugen, Jølstad, Luteberget, Gilgien and Reid. It has **no licence**. Found and split by b2-val-skiing on 26 December 2026; criterion and details in
+`docs/streams/b2-val-skiing.md`, section 5. Racers of three ski academies, about 19 runs each of about 8 s: position at 10 Hz and a motion sensor at about 110 Hz.
+
+- **Development: academy D**, two files, without bib 49, who belongs to academy E. **Locked: academies C and E**, four files without read permission. `data check` looks at whether they are still closed and never opens them.
+- The same runs also lie in the project as spreadsheets, a database dump and `lpsdata*.csv`, the locked academies included, and the authors' cleaning report quotes run times. Do not open any of these.
+- Not converted yet. Nobody here has looked at a value.
+
+- `osf-6s4g8/dl/LPS_IMU_Processed_From_Gate_8_140621_clean.mat`: `14d3f5a7cd961b581cf23f72fdb58908c1bad72bc72d134e2d887430dd32b3f1`
+- `osf-6s4g8/dl/LPS_IMU_Processed_From_Gate_8_210621_clean.mat`: `ea5e881ef68f4ea20dfaa96b2a0536a78a3a04669522e976acb8db3cd34508c4`
+- locked, `…_060621_clean.mat`: `e075abfc4987a23d7d09ebcd77616643de8e2dec5008859c925a43282db8b50f`
+- locked, `…_130621_clean.mat`: `6d3a8b506925c6c7c3975514bc59e8971379542cb1782244c4eca76bca97af3f`
+- locked, `…_150621_clean.mat`: `475e5c5194518523ceaf82667b09f879f099a34e9fe266314951737f09a35b1a`
+- locked, `…_220621_clean.mat`: `361026314a9ad301a1d2c235fa1b9312816f59261c1347807242f440eab1f530`
 
 ## Not converted
 
@@ -147,6 +174,8 @@ To score them, make the files yourself from the papers, with the columns named h
 | `moessner2013_fig5.csv` | Mössner et al. 2013, doi 10.3189/2013JoG13J031, figure 5, printed values | `edge_deg,depth_mm,load_N` |
 | `tada2005.csv` | Tada and Kobayashi 2005, Trans. Jpn. Soc. Ski Sci. 3(1):11, figures 13 to 15, read by eye | `fig,alpha_deg,gamma_deg,V_mps,PH_kPa,PT_kPa,PV_kPa` |
 | `federolf2005_*.csv` (from b1-val-snow, commit 4fbb231) | Federolf, ETH thesis 2005, doi 10.3929/ethz-a-005035869, SHA-256 of the PDF `d7e177fe01f2faa0e2578b3de9b6f54a9f501c75c2081cbecfa2987099994dcd` | written by `tests/val_snow/digitise_federolf.py THESIS.pdf OUTDIR` |
+| `thorwartl2021_bench.csv` (from b2-val-snow) | Thorwartl et al. 2021, Sensors 21:4848, doi 10.3390/s21144848, CC BY 4.0, SHA-256 of the PDF `a005ade3d632d3756c1c23d6bb16b98c102f604bdf12ce059647d47da36bf09a`, figures 5a and 6 | `what,load_N,x_mm,value` |
+| `thorwartl2023_states.csv` (from b2-val-snow) | Thorwartl et al. 2023, Sensors 23:3997, CC BY 4.0, same PDF as `thorwartl2023_curvature.csv`, figure 3 | in the file |
 | `reid2020_fig6.csv` | Reid et al. 2020, doi 10.3389/fspor.2020.00025, CC BY 4.0 | in the file |
 | `thorwartl2023_curvature.csv` (from b1-val-snow, commit 4fbb231) | Thorwartl et al. 2023, Sensors 23:3997, CC BY 4.0, SHA-256 of the PDF `5e979743b805ed75ce652a13b276df382e59e8e89867bb54da029ba26802e242` | in the file |
 

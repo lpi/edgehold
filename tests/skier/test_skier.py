@@ -1,12 +1,16 @@
 """Reduced skier. Fast tests run on the compiled sketch ski (`fast`) and on the free-flying body; the slow ones on the real cores."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from edgehold.frames import G, X, Z, qaxis, qrot
 from edgehold.sim.api import SNOWS, Ski, SoleReaction
-from edgehold.sim.skier import BASES, CASES, plan, simulate
+from edgehold.motion import linked_turns
+from edgehold.sim.skier import BASES, BODY, CASES, GAINS, ahead, plan, simulate, to_motion
 from edgehold.sim.skier.body import HINGE, Body, Cmd, cross, params, rot
 from edgehold.sim.skier.run import run
+from edgehold.sim.skier.shape import LIMITS, shapes, spread, verdicts
 
 
 class Air:
@@ -131,6 +135,57 @@ def test_boot_mass_and_rough_steps():
     for m in (0.5, 3.0):
         o, c, b = run(I, "fast", speed, slope, 1.2, P=params(m_boot=m))
         assert o["fall"] is None and b.worst < 1e-3 and b.fails == 0, m
+
+
+# ---- shape of the turn ----
+def test_shape_of_a_drawn_turn():
+    """The measure itself: a drawn turn with a cosine edge is known in closed form, and it is not good enough to pass."""
+    m = linked_turns(20.0)
+    k = spread(shapes(m))
+    assert abs(k["peak_at"]["p50"] - 0.5) < 0.03 and abs(k["held"]["p50"] - 2 / np.pi * np.arccos(0.8)) < 0.02 and abs(k["switch_share"]["p50"] - 1 / 3) < 0.02
+    assert abs(k["boot_lag_s"]["p50"]) < 0.002
+    v = verdicts(shapes(m))
+    assert not v["held"][1] and not v["switch_share"][1]
+
+
+def test_boot_lag_has_the_right_sign():
+    m = linked_turns(20.0)
+    late = 10  # samples: the left boot does everything later
+    m.q[late:, 0] = m.q[:-late, 0].copy()
+    r = shapes(m)
+    want = late * m.t[1]
+    assert all(abs(k["boot_lag_s"] - (want if k["dir"] == "left" else -want)) < 0.004 for k in r) and len(r) > 4  # in a left turn the left boot is the inside one
+
+
+def test_lean_starts_before_the_push_changes_side():
+    """The plan solves the broom equation, and it leans out of a turn while the push of that turn still lasts."""
+    f, g = ahead.curve(np.radians(-10), -1, 1.0, 1.0, 0.7, 9.0, np.radians(45), 0.38, np.radians(45), 1.36, 9.7, 0.0, 14.25, 0.05, 0.87)
+    phi = ahead.lean(-0.7, f, g, 9.7, 0.92, 0.8 * np.arctan((f - g) / 9.7))
+    h = ahead.STEP
+    left = 0.92 * (phi[2:] - 2 * phi[1:-1] + phi[:-2]) / h**2 - 9.7 * np.sin(phi[1:-1]) + (f - g)[1:-1] * np.cos(phi[1:-1])
+    assert np.abs(left).max() < 1e-3
+    over = np.flatnonzero(f > 0)[0]
+    start = np.flatnonzero(np.abs(f[1:]) < np.abs(f[:-1]) - 0.05)[0]  # the push begins to drop
+    assert phi[start] > phi[0] + 0.03 and abs(phi[over]) < 0.25
+
+
+@pytest.mark.parametrize("style,slope,speed", [("carve", 8.0, 8.0), ("steep", 12.0, 11.0), ("skid", 12.0, 11.0)])
+def test_turns_have_the_shape_of_real_ones(style, slope, speed):
+    """On the sketch ski, at conditions used for tuning. The old skier misses peak, turn time and load share here (docs/streams/b2-skier-sim.md)."""
+    o, c, b = run(replace(BASES[style][0], noise=0.05), "fast", speed, slope, 16.0, dt=1 / 208, seed=1, rough=0.35)
+    assert o["fall"] is None and np.degrees(np.abs(o["log"]["yawerr"])).max() < 100
+    v = verdicts(shapes(to_motion(o, c, Ski(), dict(kind="simulated", params=dict(body=BODY)))), style if style == "carve" else "skid")
+    for k in ("peak_at", "turn_s"):
+        lo, hi = LIMITS[k]
+        assert lo - 0.05 <= v[k][0] <= hi + 0.05, (k, v[k])
+    assert v["outside_share"][0] > 0.55 and v["held"][0] > 0.40
+
+
+def test_rides_out_a_slide_of_the_tails():
+    """For 0.3 s the rear third of both skis has a fifth less grip in the second half of a turn. Without its recovery (ride_out = 0) the skier ends on the snow, with it it skis on."""
+    I, slope, _ = BASES["steep"]
+    end = [run(I, "fast", 9.0, slope, 8.0, dt=1 / 208, patch=(4.8, 0.3, 0.8), gains=dict(ride_out=x))[0]["fall"] for x in (0.0, GAINS["ride_out"])]
+    assert end[0] is not None and end[1] is None
 
 
 # ---- on the real cores ----

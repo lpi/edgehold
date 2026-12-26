@@ -24,6 +24,7 @@ python3 webengine/serve.py              then open the address it prints: Files, 
 ```
 uv run python webengine/test/make_recordings.py [REAL.skr ...]      recordings and the desktop's answers, in out/engine/
 cd webengine/test && npm install && npx playwright install webkit && cd ../..
+node webengine/test/page.mjs webkit                                 the page's rules about files, deleting, order and words, with a made-up analysis: seconds, no Python
 node webengine/test/run.mjs webkit                                  every file compared with the desk, the review page, the phone's side of it
 xvfb-run -a python3 webengine/test/scheme.py PATH/webkit-NNNN/minibrowser-gtk       the same through edgehold://app/, as in the iPhone app
 ```

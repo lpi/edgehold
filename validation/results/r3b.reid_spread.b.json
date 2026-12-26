@@ -9,7 +9,7 @@
  },
  "spread": "",
  "blind_to": "",
- "note": "trial() of this core takes 320 CPU s per simulated second and slows down along the track; 72 s are needed",
+ "note": "trial() of this core takes 560 CPU s per simulated second and slows down along the track; 72 s are needed",
  "core": "b",
  "split": "none",
  "crashed": false,
@@ -17,7 +17,7 @@
  "limit": 5.0,
  "op": ">=",
  "kind": "summary",
- "commit": "f1c7226fe9dd",
+ "commit": "3950ae8",
  "command": "python -m edgehold validate r3b.reid_spread",
- "seconds": 473.8
+ "seconds": 1941.4
 }

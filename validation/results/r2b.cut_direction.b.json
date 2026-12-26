@@ -20,7 +20,7 @@
  "limit": 6.0,
  "op": "<=",
  "kind": "seen",
- "commit": "f1c7226fe9dd",
+ "commit": "0d412237c945",
  "command": "python -m edgehold validate r2b.cut_direction",
- "seconds": 4.0
+ "seconds": 6.0
 }

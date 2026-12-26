@@ -24,7 +24,7 @@ AIR = 1.13
 # ---- body constants (index into the vector P) ----
 BODY = dict(
     m_trunk=74.0,  # kg, all above the boots. Assumed: 82 kg skier with clothes and gear minus the boots
-    Ix=9.0, Iy=9.0, Iz=1.6,  # kg m^2 about the trunk's own centre, crouched, arms slightly out. Assumed
+    Ix=7.3, Iy=7.3, Iz=2.6,  # kg m^2 about the trunk's own centre: skiers A to C, segment masses at the places the suit measured (6.3 to 7.4 across, 1.4 to 2.3 about the leg line), scaled to 74 kg, plus 0.7 and 0.5 assumed for the segments themselves
     m_boot=4.0,  # kg: boot, binding, foot and lower shank. Assumed; stability is shown for 0.5 to 6
     Ib=0.03,  # kg m^2 about the boot's own centre, x and z; twice that about y. Assumed; scales with m_boot in make_params
     z_boot=0.10,  # height of the boot's centre above the running surface
@@ -207,13 +207,16 @@ def inertia(q, w, a, dw, v, P, n_air, g, res, M):
 
 
 @njit(cache=True)
-def assemble(p, q, v, w, a, dw, u, P, c):
-    """Residual without the cores, and its derivative with respect to the 18 accelerations, for positions = base + c velocity, velocity = base + c acceleration."""
+def assemble(p, q, v, w, a, dw, u, P, c, want=True):
+    """Residual without the cores, and its derivative with respect to the 18 accelerations, for positions = base + c velocity, velocity = base + c acceleration.
+    want=False leaves the derivative out."""
     res, M, J = np.empty(18), np.empty((18, 18)), np.empty((18, 18))
     inertia(q, w, a, dw, v, P, AIR, G, res, M)
     o, o1 = np.empty(18), np.empty(18)
     internal(p, q, v, w, u, P, o)
     res -= o
+    if not want:
+        return res, J
     eps = 1e-6
     for k in range(18):  # moving acceleration k by eps/c moves velocity by eps and position by c eps
         b, j = k // 6, k % 6

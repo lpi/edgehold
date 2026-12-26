@@ -1,5 +1,6 @@
 """Checks every ski-and-snow core must pass. Core streams: call check(name) from your own test; physics=False is only for the stub."""
 import importlib
+import dataclasses
 import json
 import pathlib
 
@@ -7,7 +8,7 @@ import numpy as np
 
 from edgehold.frames import G, qexp, qmatrix, qmul
 from edgehold.sim.api import CORES, INFO_KEYS, SNOWS, Ski, Terrain, make_core
-from edgehold.sim.guided import guided, pose
+from edgehold.sim.guided import guided, pose, retreat
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 O = np.zeros(3)
@@ -84,3 +85,34 @@ def check(name, physics=True, **options):
         got = np.stack(mod.strip_path(np.radians(path[:, 0]), path[:, 1], path[:, 2], tr["waist"], SNOWS[k["snow"]]), 1)[::n]
         want = np.array(k["base_wall_moment"])
         assert np.abs(got - want)[:, :2].max() < 0.01 * want[:, :2].max() and np.abs(got - want)[:, 2].max() < 0.01 * want[:, 2].max(), (k["name"], k["snow"], got, want)
+    # 8. The path inside a step (SPEC 4.3, version 2.3): every step listed, some 10 mm long.
+    st = json.loads((ROOT / "validation/vectors/steps.json").read_text())
+    for k in st["cases"]:
+        P, want = np.array(k["path"]), np.array(k["base_wall_moment"])
+        got = np.stack(mod.strip_path(np.radians(P[:, 0]), P[:, 1], P[:, 2], st["waist"], SNOWS[k["snow"]]), 1)
+        assert np.abs(got - want)[:, :2].max() < 0.01 * want[:, :2].max() and np.abs(got - want)[:, 2].max() < 0.01 * want[:, 2].max(), (k["name"], k["snow"], np.abs(got - want).max(0))
+    # 9. The whole ski leaves its trench inward and upward: no step gives work back, and the sum is that of 1.55 m of strip.
+    prism = dataclasses.replace(ski, **st["retreat"]["prism"])
+    for k in st["cases"]:
+        if k["name"] in ("retreat_416_per_s", "retreat_1664_per_s"):
+            w = retreat(mod.make, SNOWS[k["snow"]], int(k["name"].split("_")[1]), prism, flat)
+            assert w.min() > -0.01 * w.sum() and abs(w.sum() / (1.55 * k["work_J_per_m"]) - 1) < 0.1, (k["name"], k["snow"], w)
+    for s in ("recreational", "race"):
+        w = retreat(mod.make, SNOWS[s], 416, ski, flat)
+        assert w.min() > -0.01 * w.sum(), (s, w)
+    # 10. The same hole twice. Pressing again where the snow is already pressed costs nothing, however slowly the ski touches down.
+    for n in (50, 400):
+        core, dt, T = mod.make(prism, SNOWS["race"], flat, 41), 0.2 / n, 0.2
+        x = np.linspace(0, 1, n + 1)[1:]
+        lap = [(0.005 + 0.0045 * sgn * np.cos(np.pi * x), -0.0045 * sgn * np.pi * np.sin(np.pi * x) / T) for sgn in (1, -1)]  # edge from 3 mm above the snow to 6 mm deep and back
+        W = []
+        for _ in range(2):
+            w = 0.0
+            for h, vh in lap:
+                for a, b in zip(h - 0.0065 + 0.034 * np.sin(np.pi / 4), vh):
+                    p, q = pose(flat, np.pi / 4, a)
+                    r = core.trial(p, q, np.array([0, 0, b]), O, O, O, dt)
+                    core.commit()
+                    w -= r.snow_force[2] * b * dt
+            W.append(w)
+        assert abs(W[1]) < 0.02 * W[0], (n, W)

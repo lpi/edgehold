@@ -12,7 +12,8 @@ m.meta["stopped"]    # True if the skier braked to a stand, which is not a fall
 
 `python -m edgehold.sim.skier.plot OUT.png CASE` draws a run. `core="fast"` is a sketch ski for wiring and for tuning; it has no snow physics.
 
-Everything here is our own model checked against itself. **None of it is validation.** Real skiers are compared in rung 4b.
+Everything here is our own model checked against itself. **None of it is validation.**
+Compared with real skiers it does not ski like a person (STATUS.md): in a free carve its edge peaks at 0.87 of the turn and stays near the peak for 5 % of it. Three real runs peak at 0.50 to 0.62 and stay for about half. Do not tune coaching on it.
 
 ## Result
 
@@ -20,11 +21,11 @@ One set of gains, on core A, gives linked carved turns, linked skidded turns, a 
 
 | Row | Value | Limit | Verdict |
 |---|---|---|---|
-| `r4c.carve_radius` | 0 (six turns, 1.00 to 1.12) | inside 0.60 to 1.15 | PASS |
+| `r4c.carve_radius` | 0 (six turns, 1.01 to 1.12) | inside 0.60 to 1.15 | PASS |
 | `r4c.carve_slip` | 1.7° in the worst turn | 2° | PASS |
 | `r4c.skid_hold` | 12.5 s, all that a 14 s run can show | 10 s | PASS |
 
-The gains were tuned while these rows were being scored. Four scorings, all in git:
+These are the values on the joined code. The gains were tuned while the rows were being scored. Four scorings, all in git:
 
 | Scoring | Radius | Slip | Skid | Changed before the next one |
 |---|---|---|---|---|
@@ -33,10 +34,11 @@ The gains were tuned while these rows were being scored. Four scorings, all in g
 | 3 | 0 PASS | 3.2° MISS | PASS | 0.90, and a newer core A |
 | 4 | 0 PASS | 1.7° PASS | PASS | |
 
-So the pass is partly fitted. Runs that were not used for scoring are better evidence:
+So the pass is partly fitted. Runs that were not used for scoring are better evidence. All were made once on the joined code, on 26 December:
 
-- Six other start speeds, 7.25 to 9 m/s: no fall, and 12 of 12 complete turns pass both limits.
-- 45 s runs with ordinary turn-to-turn spread, three seeds each: no fall in 12 runs. Carving: 27 of 27 complete turns are carves, mean slip 0.8°. Skidding: 23 of 23 skids. Learner's skids: 20 of 20. On 12° at about 12 m/s: 29 turns, none carved by our definition, slip 1.8°.
+- Ten other start speeds, 7 to 10 m/s: no fall, and 20 of 20 complete turns pass both limits.
+- 45 s runs with ordinary turn-to-turn spread, three seeds each: no fall in 9 runs. Carving: 27 of 27 complete turns are carves, mean slip 0.7°. Skidding: 23 of 23 skids. Learner's skids: 20 of 20.
+- `steep` (12°), 45 s, three seeds: no fall, but the skier speeds up from 11 to 16 m/s. A 15 m ski cannot carve that fast, and 29 of 29 complete turns are too wide to count as carves.
 - It is not perfect: one run at 8 m/s fell while I was trying a value of 0.905 for the expected radius.
 
 **Turn times.** The first scorings used the moment the skier decides to switch. The edges change 0.3 to 1 s later, so those labels were wrong, and the radius looked worse (1.16 to 1.25). Turns now run from edge change to edge change. I made this change after seeing a miss, but before the first recorded scoring.
@@ -77,49 +79,55 @@ Core A, 14 s runs, four seeds. Strength 0.3 is weak, 0.8 strong.
 
 | Case | What changes | Falls, weak | Falls, strong |
 |---|---|---|---|
-| `stem` | the new inside leg tips over 155 / 330 ms late, both directions | 2 of 4 | 4 of 4 |
+| `stem` | the new inside leg tips over 155 / 330 ms late, both directions | 1 of 4 | **4 of 4** |
 | `stem_one` | the same, left turns only | 1 of 4 | 3 of 4 |
-| `flat_inside` | inside edge at 75 % / 57 % | 0 of 4 | 2 of 4 |
-| `late_load` | load follows the lean 95 / 170 ms late | 0 of 4 | 0 of 2 |
-| `skidded_entry` | 13° / 22° of extra pivot after the change of edges | 0 of 4 | 0 of 4 |
-| `uneven_rhythm` | turn size spread by 19 % / 34 % | 0 of 4 | see below |
-| `wedge` | toe-in 10° / 16° a side | see below | see below |
-
-FAULT_TABLE_REST
+| `flat_inside` | inside edge at 75 % / 57 % | 0 of 4 | 3 of 4 |
+| `late_load` | load follows the lean 95 / 170 ms late | 0 of 4 | 0 of 4 |
+| `skidded_entry` | 13° / 22° of extra pivot after the change of edges | 1 of 4 | 0 of 4 |
+| `uneven_rhythm` | turn size spread by 19 % / 34 % | 0 of 4 | 0 of 4 |
+| `wedge` | toe-in 10° / 16° a side | 0 of 4 | 0 of 4 |
+| `speed_only` | faster and steeper | 0 of 4 | 0 of 4 |
+| `brake_on_purpose` | 26° / 32° of pivot in every turn | 0 of 4 | 0 of 4 |
+| `safety_wedge` | wedge on 14° | 0 of 4 | 0 of 4 |
+| `wedge_turn` | 6 / 9 points more load on the left ski | 0 of 4 | 1 of 4 |
 
 `speed_only`, `brake_on_purpose`, `safety_wedge` and `wedge_turn` are not faults. A fault changes exactly one named number; a test checks this.
-**A strong stem cannot be delivered from this simulator**: use the edited real motion for it.
+**A strong stem cannot be had from this simulator, and a strong flat inside ski hardly.** Use edited real motion for them.
+On carving skis at 7°, a flat inside ski also widens the turns, so most of them count as `mixed`, not `carve`.
 
-`uneven_rhythm` spreads the size of the turns, and turn time follows only partly: at 0.3 the spread of turn time was 0.11 against 0.04 in a healthy run. Check the measured times, not the setting.
+`uneven_rhythm` spreads the size of the turns, and turn time follows only partly: the spread of turn time was 0.11 (weak) and 0.25 (strong) against 0.04 in healthy runs. Check the measured times, not the setting.
 
 ## Tails washing out on steeper ground
 
-The tail that washes out, on a 12° slope at about 12 m/s, three seeds. Each cause changes one number. Values are means over complete turns.
+The tail that washes out, on a 12° slope at about 12 m/s, four seeds of 14 s. Each cause changes one number. Values are means over complete turns.
 
 | Cause | Tail slip, 1st → 2nd half | Edge in 2nd half | Falls |
 |---|---|---|---|
-| healthy | 0.7° → 1.2° | 28° | 0 of 3 |
-| only faster and steeper | 1.0° → 2.2° | 29° | 0 of 3 |
-| too little edge, weak | 1.1° → 2.9° | 22° | 0 of 3 |
-| too little edge, strong | 1.1° → 3.5° | 19° | 0 of 3 |
-| edge given up early, weak | 1.0° → 3.4° | 20° | 0 of 3 |
-| edge given up early, strong | – | – | 3 of 3 |
-| turn held on too long, weak | 1.9° → 1.3° | 30° | 0 of 3 |
-| pressure too far ahead, strong | 0.8° → 1.6° | 28° | 0 of 3 |
-| weight on the inside ski, weak | 1.8° → 1.8° | 30° | 0 of 3 |
+| healthy | 0.8° → 1.2° | 28° | 0 of 4 |
+| only faster and steeper, strong | 1.1° → 2.2° | 29° | 0 of 4 |
+| too little edge, weak | 1.0° → 2.9° | 22° | 0 of 4 |
+| too little edge, strong | 1.2° → 3.6° | 20° | 0 of 4 |
+| edge given up early, weak | 1.3° → 3.3° | 20° | 0 of 4 |
+| edge given up early, strong (2 turns) | 0.7° → 5.6° | 34° | 4 of 4 |
+| turn held on too long, strong | 0.9° → 1.2° | 31° | 1 of 4 |
+| pressure too far ahead, strong | 0.9° → 1.7° | 28° | 0 of 4 |
+| weight on the inside ski, weak | 2.0° → 2.0° | 30° | 0 of 4 |
+| weight on the inside ski, strong (3 turns) | 1.5° → 4.5° | 39° | 4 of 4 |
 
 What this says, for our model only:
 
-- **"Too little edge" and "edge given up early" look the same from the boots.** Both lose 6 to 9° of edge in the second half and slip about 3°. A sensor cannot tell which it was.
-- **Speed and slope alone** double the slip in the second half while the edge stays the same.
+- **"Too little edge" and "edge given up early" look the same from the boots.** Both lose 6 to 8° of edge in the second half and slip about 3°. The two differ by no more than turns of one kind differ among themselves.
+- **Speed and slope alone** nearly double the slip in the second half while the edge stays the same.
 - **Pressure too far ahead did not wash the tail out.** The skier's balance made up for it. That is no proof that it never does.
-- Turning beyond what the edge explains (idea of #428) did not separate slips this small: healthy −14 ± 4°, too little edge −18 ± 6°.
-- The skier falls before the tail slips more than about 4° on average. The 10 to 20° slides of real skiers are missing here.
+- Turning beyond what the edge explains (idea of #428) did not separate slips this small: healthy −14 ± 4°, too little edge −19 ± 5° (weak) and −14 ± 7° (strong).
+- **The slides are small.** No complete turn slipped more than 5.9° on average in its second half: beyond that the skier falls. Larger slides, which a real skier may well ride out, are missing here.
 - An icy patch is not built: the snow of a core is fixed for the run.
 
 `python -m edgehold.sim.skier.washout OUT.json` repeats this.
 
 ## Checks
+
+All in `tests/skier`: 11 fast and 5 slow tests pass on the joined code.
 
 | Check | Result |
 |---|---|
@@ -135,13 +143,13 @@ What this says, for our model only:
 - **Load is shared about half and half** through most of a carve. I ask for 70 % on the outside ski and do not get it.
 - **Both boots move together.** There is no natural lag or edge difference between them in healthy turns, so do not use these runs to set what a healthy lag looks like.
 - **Little spare edge.** In carved turns the edge is about 5° below the tilt of the push. Real instructors show 0 to 8° above it.
-- **Slow lean changes.** Turns take 4 to 5.5 s. Real medium turns are often faster.
+- **Slow lean changes, late edge.** Turns take 4 to 5.5 s, and the edge keeps growing until just before the switch.
 - **Edges flicker by up to 5° in a loaded wedge.** The ski switches of edge at the end of a carve are abrupt.
 - **No cuff flex.** The sensor model has to add it from `boot_moment`.
 - Body masses, inertias, joint stiffness and torque limits are assumed. The hip force limit of 400 N, about 300 N m at the trunk, is generous.
 - Only smooth planes were tried. Only `recreational` snow was tried.
-- Cost: about 8 CPU s per simulated second on the cloud machine, 40 % more on the loaded host.
+- Cost: about 8 CPU s per simulated second on the cloud machine.
 
 ## Tuning
 
-`tune.py` is a plain evolution search over all gains on the sketch ski: 8 runs of 12 s per candidate, on five ski radii and three slopes. The set in use is candidate 19 of search `tf2`; after that `ref_*`, `bend`, `catch` and `wedge_fb` were set by hand from a few runs on core A.
+`tune.py` is a plain evolution search over all gains on the sketch ski: 8 runs of 12 s per candidate, on four ski radii and three slopes. The set in use is candidate 19 of search `tf2`; after that `ref_*`, `bend`, `catch` and `wedge_fb` were set by hand from a few runs on core A.

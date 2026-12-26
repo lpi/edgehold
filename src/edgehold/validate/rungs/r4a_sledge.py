@@ -6,6 +6,7 @@ Not given: mass, centre of mass, stance, ski length and stiffness. These are ass
 from __future__ import annotations
 
 import math
+import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
@@ -13,7 +14,7 @@ import numpy as np
 
 from ...sim.api import Ski, Snow, Terrain, make_core
 from ..api import Result
-from .r2_snow import laws, path, sha
+from .r2_snow import PRESET, laws, path, plate_snow, sha
 from .r3_ski import TOO_SLOW, Glider, cpu_cost
 
 IDS = ("r4a.sledge_skill",)
@@ -25,6 +26,7 @@ RUNS = {  # table 1 of the paper: start angle to the fall line, start speed, run
 # With it in the middle, 0.40 or 0.28 m up, this sledge tips over after 7 and 5 s (docs/streams/b1-val-snow.md). The real one stayed up, so roll is held here.
 SLEDGE = dict(mass=100.0, height=0.28, stance=0.40, inertia=(0.10, 0.12, 0.06))
 ROLL_FREE = False
+CEILINGS = ("filed", "none")  # beside the scored row, which keeps the measured shear strength as its ceiling
 SWEEP = {"mass 50": (50, 1), "mass 150": (150, 1), "EI x0.5": (100, 0.5), "EI x2": (100, 2)}
 
 
@@ -85,8 +87,16 @@ def sledge(core, name, mass=None, ei=1.0, dt=1 / 416, nodes=41, snow=None, T=Non
     return dict(path=lead_in(name, np.vstack([[0, 0], p])), t=t, speed=np.hypot(u[:, 0], u[:, 1]), hard=g.hard, load=np.array([[x.snow_force @ ter.normal for x in q] for q in k]))
 
 
-def score(core, name, mass=None, ei=1.0, memory=True):
-    r = sledge(core, name, mass, ei, memory=memory)
+def other_snow(name, ceiling):
+    """The snow of a track with another ceiling. filed: validation/predictions/pressing_ceiling.json scaled by the measured hardness alone, because a shear strength is no pressing strength."""
+    if ceiling is None:
+        return None
+    snow = Snow(H=RUNS[name]["H"], S0=1e12, mu=MU)
+    return snow if ceiling == "none" else plate_snow(EDGE, RUNS[name]["H"] / PRESET["H_Pa_per_m"], snow)
+
+
+def score(core, name, mass=None, ei=1.0, memory=True, ceiling=None):
+    r = sledge(core, name, mass, ei, snow=other_snow(name, ceiling), memory=memory)
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(r["path"][1:], axis=0).T))]
     T = float(np.interp(RUNS[name]["S"], s[1:], r["t"])) if s[-1] >= RUNS[name]["S"] else math.nan
     return dict(dev=deviation(track(name), r["path"]), T=T, hard=r["hard"], n=len(r["t"]))
@@ -113,16 +123,18 @@ def run(ids):
             out.append(Result(IDS[0], None, "none", [], dumb, core=core, note=f"trial() of this core takes {cost:.0f} CPU s per simulated second and slows down along the track; 150 s of ski time are needed"))
             continue
         jobs = [(core, n) for n in RUNS] + [(core, n, None, 1.0, False) for n in RUNS] + [(core, n, *SWEEP[k]) for k in SWEEP for n in RUNS]
-        with ProcessPoolExecutor(4) as ex:
-            res = list(ex.map(_job, jobs))
-        main, bare, rest = dict(zip(RUNS, res[:2])), dict(zip(RUNS, res[2:4])), res[4:]
+        more = {f"{c} ceiling" + (f", {k}" if k else ""): (*SWEEP.get(k, (None, 1.0)), True, c) for c in CEILINGS for k in ((None, *SWEEP) if c == "filed" else (None,))}
+        with ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as ex:
+            res = list(ex.map(_job, jobs + [(core, n, *a) for a in more.values() for n in RUNS]))
+        main, bare, rest, extra = dict(zip(RUNS, res[:2])), dict(zip(RUNS, res[2:4])), res[4:len(jobs)], res[len(jobs):]
+        beside = "; ".join(f"{k}: " + " / ".join(f"{extra[2*i+j]['dev']:.2f}" for j in range(2)) for i, k in enumerate(more))
         say = "; ".join(f"{n}: model {main[n]['dev']:.2f} m, circle {null[n]:.2f} m ({best[n]:.2f} if its radius is fitted), run time {main[n]['T']:.1f} s against {RUNS[n]['T']} s" + (f", {main[n]['hard']} stages not converged" if main[n]["hard"] else "") for n in RUNS)
         sw = "; ".join(f"{k}: " + " / ".join(f"{rest[2*i+j]['dev']:.2f}" for j in range(2)) for i, k in enumerate(SWEEP))
         v = min(null[n] - main[n]["dev"] for n in RUNS)
         without = {"no trench memory": min(null[n] - bare[n]["dev"] for n in RUNS)}  # NaN counts as a miss
         out.append(Result(IDS[0], v if math.isfinite(v) else None, sha("moessner2006_fig3_WC.csv") + ", " + sha("moessner2006_fig3_XT.csv"), [], dumb | without, core=core, crashed=not math.isfinite(v),
-                          spread="deviation in m, WC / XT. " + sw, blind_to="depth, time",
-                          note=f"{say}. Worse track counts. Measured H and p*, nothing fitted. Assumed, not in the paper: 100 kg, skis 0.40 m apart, default ski stiffness and length, and roll held, because with a centred mass this sledge tips over"))
+                          spread="deviation in m, WC / XT. " + sw + ". Not scored, other ceilings on the pressure: " + beside, blind_to="depth, time",
+                          note="".join(f"{x['why']}. " for x in res if "why" in x)[:300] + f"{say}. Worse track counts. Measured H and p*, nothing fitted. Assumed, not in the paper: 100 kg, skis 0.40 m apart, default ski stiffness and length, and roll held, because with a centred mass this sledge tips over"))
     return out
 
 

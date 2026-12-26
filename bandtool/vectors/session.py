@@ -1,6 +1,7 @@
 """Whole conversations, for swapping with the iPhone app (same layout as its band_session.json).
 
     python session.py              writes band-desk-session.json: bandtool talking to the pretend band for 6 s
+    python session.py same         writes same_file.json: hard streams, and the .skr both programs must make of them
     python session.py THEIRS.json  checks the app's conversation with bandtool's own code
 """
 import asyncio
@@ -21,47 +22,70 @@ from bandtool.allow import Gate  # noqa: E402
 IMU = struct.Struct("<BBHIQqdIfq")  # SPEC.md section 5
 
 
-def build():
+def talk(band, seconds, nonce):
+    """bandtool talking to a pretend band: the raw log's records."""
     from bandtool.keyfile import BandKey
     from bandtool.run import BandRun
-    from fakeband.band import FakeBand, Sensor
     from fakeband.clock import run
     from fakeband.radio import FakeRadio
-    key, nonce = bytes(range(16)), bytes(range(16, 32))
     with tempfile.TemporaryDirectory() as d:
         log = pathlib.Path(d) / "s.sbrl"
 
         async def job():
-            r = BandRun(FakeRadio(FakeBand(key, Sensor(rate=99.4))), BandKey(key), "left", rawlog.RawLog(log), lambda s: None, nonce=lambda: nonce, unix=lambda: 1_790_000_000)
+            r = BandRun(FakeRadio(band), BandKey(band.key), "left", rawlog.RawLog(log), lambda s: None, nonce=lambda: nonce, unix=lambda: 1_790_000_000)
             r.begin()
             assert await r.until(lambda s: s.stage == "streaming", 10)
-            await asyncio.sleep(6)
+            await asyncio.sleep(seconds)
             await r.end()
 
         run(job())
-        rec = rawlog.read(log)
+        return rawlog.read(log)
+
+
+def conversation(rec, key, nonce):
+    return {"info": [["key", key.hex()], ["phone_nonce", nonce.hex()], ["phone_name", w.COMPANION]],
+            "to_phone": [[str(t_), d_.hex()] for k, t_, d_ in rec if k == "R"], "to_band": [[str(t_), d_.hex()] for k, t_, d_ in rec if k == "T"]}
+
+
+def build():
+    from fakeband.band import FakeBand, Sensor
+    key, nonce = bytes(range(16)), bytes(range(16, 32))
+    rec = talk(FakeBand(key, Sensor(rate=99.4)), 6, nonce)
     t = decode.decode(rec, key)
     bits = lambda x: x.astype("<f4").tobytes().hex()
-    return {"info": [["key", key.hex()], ["phone_nonce", nonce.hex()], ["phone_name", w.COMPANION], ["samples", str(len(t.acc))]],
-            "to_phone": [[str(t_), d_.hex()] for k, t_, d_ in rec if k == "R"], "to_band": [[str(t_), d_.hex()] for k, t_, d_ in rec if k == "T"],
+    v = conversation(rec, key, nonce)
+    v["info"].append(["samples", str(len(t.acc))])
+    return {**v,
             # one line per sample: stamp, then x y z as 32-bit floats, little endian
             "acc": [[str(s), bits(x)] for s, x in zip(t.acc_stamp, t.acc)], "gyro": [[str(s), bits(x)] for s, x in zip(t.gyr_stamp, t.gyr)]}
 
 
-def phone_chunks(take, info, sa, sg):
-    """The .skr chunks by the iPhone app's rules (board #450), built here from bandtool's decoding: one chunk per batch, epoch = CRC-32 of the phone nonce,
-    nominal period 10 ms, fixed scales. Only for a stream without gaps."""
-    unit, out, i = decode.UNITS[decode.times(take).unit], [], 0
-    epoch = zlib.crc32(bytes.fromhex(info["phone_nonce"]))
-    for b, host in enumerate(take.host_ns):
-        m = np.flatnonzero(take.acc_batch == b)
-        st = take.acc_stamp[m].astype(np.int64) * unit
-        c = np.hstack([np.float64(take.acc[m]) / sa, np.float64(take.gyr[m]) / sg])
-        c = (np.sign(c) * np.floor(np.abs(c) + 0.5)).clip(-32768, 32767).astype("<i2")
-        p = IMU.pack(int(info["stream"]), 1, len(m), epoch, i, int(st[0]), 1e7, 0, float("nan"), int(host)) + ((st - st[0]) // 1000).astype("<i4").tobytes() + c.tobytes()
-        chunk = b"IMU_" + struct.pack("<I", len(p)) + p
-        out.append(chunk + struct.pack("<I", zlib.crc32(chunk)))
-        i += len(m)
+def chunk(stream, b):
+    """One IMU_ chunk, packed here and not by edgehold's writer."""
+    c = b["counts"].astype("<i2")
+    p = IMU.pack(stream, 0, len(c), b["epoch"], b["index0"], b["t_dev0_ns"], b["period_ns"], b["lost"], float("nan"), b["t_host_ns"]) + c.tobytes()
+    head = b"IMU_" + struct.pack("<I", len(p)) + p
+    return head + struct.pack("<I", zlib.crc32(head))
+
+
+def same_file():
+    """Hard streams with bandtool's .skr of each. The iPhone app must write the same bytes from them: SameFileTests.swift."""
+    from fakeband.band import FakeBand, Sensor, Trouble
+    key, nonce, out = bytes(range(16)), bytes(range(16, 32)), {}
+    cases = dict(
+        jitter_and_loss=(FakeBand(key, Sensor(rate=104.0, stamp_jitter_ms=4), Trouble(lose_sample=0.015, lose_frame=0.015, repeat_frame=0.02, late_message=0.03), seed=5), 12),
+        starts_over_120_hz=(FakeBand(key, Sensor(rate=120.0, stamp_jitter_ms=2), Trouble(session_again_at=1009.0, lose_quietly=0.02), stamp_unit_ns=1, seed=6), 11),
+        one_stamp_per_message=(FakeBand(key, Sensor(rate=118.7, message_jitter_ms=1), Trouble(lose_sample=0.01), stamp_unit_ns=1_000_000, stamp_per_batch=True, seed=7), 10))
+    for name, (band, seconds) in cases.items():
+        rec = talk(band, seconds, nonce)
+        take = decode.decode(rec, key)
+        with tempfile.TemporaryDirectory() as d:
+            p = decode.write_skr(pathlib.Path(d) / "x.skr", {"left": take}, notes=name, session="same", created_utc="2026-12-26T00:00:00Z", source="test", app="both")
+            tm = decode.times(take)
+            v = conversation(rec, key, nonce)
+            v["info"].append(["started", v.pop("to_band")[0][0]])
+            out[name] = {**v, "skr": [[p.read_bytes().split(b"EVNT")[0].hex()]],
+                         "found": [["samples", str(len(take.acc))], ["lost", str(tm.lost)], ["places", str(tm.losses)], ["rate", f"{1 / tm.period:.3f}"]]}
     return out
 
 
@@ -118,18 +142,18 @@ def check(v):
             c = np.frombuffer(p, "<i2", n * 6, len(p) - n * 12).reshape(n, 6)
             a, b = np.float64(take.acc[i:i + n]) / sa, np.float64(take.gyr[i:i + n]) / sg
             assert np.abs(c - np.hstack([a, b]).clip(-32768, 32767)).max() <= 0.51, f"samples {i} to {i + n} differ"
-            if head[1] & 1:
-                off = np.frombuffer(p, "<i4", n, IMU.size) / 1e6
-                mine = (take.acc_stamp[i:i + n].astype(np.int64) - int(take.acc_stamp[i])) * decode.UNITS[decode.times(take).unit] * 1e-9
-                assert np.abs(off - off[0] - mine).max() < 2e-6, f"times at {i} differ"
             i += n
         got["samples_in_chunks"] = i
-        got["chunks_equal_byte_for_byte"] = phone_chunks(take, info, sa, sg) == [bytes.fromhex(h) for (h,) in v["imu_chunks"]]
+        got["chunks_equal_byte_for_byte"] = [chunk(int(info["stream"]), b) for b in decode.blocks(take)] == [bytes.fromhex(h) for (h,) in v["imu_chunks"]]
     return got
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
+    if sys.argv[1:] == ["same"]:
+        p = HERE / "same_file.json"
+        p.write_text(json.dumps(same_file()) + "\n")
+        print("wrote", p, p.stat().st_size, {k: dict(map(tuple, v["found"])) for k, v in json.loads(p.read_text()).items()})
+    elif len(sys.argv) > 1:
         theirs = json.loads(pathlib.Path(sys.argv[1]).read_text())
         print(check(theirs))
         print("our pretend band understood:", play_to_pretend_band(theirs))

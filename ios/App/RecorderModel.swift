@@ -10,7 +10,7 @@ final class RecorderModel: ObservableObject {
     @Published private(set) var recording = false
     @Published private(set) var line = ""
     @Published private(set) var status: [String: String] = [:]
-    @Published var wanted: RecorderCore.Wanted { didSet { keep(); core.change(wanted) } }
+    @Published var wanted: RecorderCore.Wanted { didSet { if wanted != wanted.settled { wanted = wanted.settled; return }; keep(); core.change(wanted) } }
     struct Nearby: Identifiable { let id: UUID, name: String }
     @Published private(set) var nearby: [Nearby] = []
     @Published private(set) var reports: [String: String] = [:]
@@ -20,11 +20,12 @@ final class RecorderModel: ObservableObject {
 
     private init() {
         core = RecorderCore(folder: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("recordings", isDirectory: true))
-        // The first start shows the example, so that the whole chain can be tried before any sensor exists.
-        wanted = .init(boots: store.bool(forKey: "boots"), phone: store.bool(forKey: "phone"), example: store.object(forKey: "example") as? Bool ?? true, bands: store.bool(forKey: "bands-on"))
+        // The example is off until somebody switches it on under Sensors: otherwise drawn turns would become the skier's first run.
+        wanted = RecorderCore.Wanted(boots: store.bool(forKey: "boots"), phone: store.bool(forKey: "phone"), example: store.bool(forKey: "example"), bands: store.bool(forKey: "bands-on")).settled
         let c = core
         page.recorder = { c.with($0) }
         core.onStatus = { [weak self] name, text in self?.status[name] = text; self?.show() }
+        core.onDetail = { [weak self] text in self?.page.note(text) }
         core.savedBands = { BandStore.forRadio() }
         core.onReports = { [weak self] l in self?.reports = Dictionary(l) { $1 } }
         core.onNearby = { [weak self] id, name in self?.nearby.append(Nearby(id: id, name: name)) }
@@ -37,7 +38,10 @@ final class RecorderModel: ObservableObject {
         }
     }
 
-    func start() { store.set(true, forKey: "recording"); core.start(wanted) }
+    func start() {
+        guard wanted.real || wanted.example else { problem = "Choose a sensor first: Sensors, or the Band test tab."; show(); return }
+        store.set(true, forKey: "recording"); core.start(wanted)
+    }
     func stop() { store.set(false, forKey: "recording"); core.stop() }
     func review() { core.review() }
     func mountChanged() { core.mountChanged() }

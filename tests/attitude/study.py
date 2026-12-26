@@ -39,7 +39,7 @@ def plane_across(r, side, i, gnss):
     from edgehold.frames import qaxis, qmul, qrot
     M, rec = r.motion, r.recording
     b, a, out = A.solved(rec, align(rec))[side], A.attitude(rec, align(rec), gnss=gnss)[side], []
-    for j, n, k, _, _ in A._planes(b, 0, a.axis, rec if gnss else None):
+    for j, n, k, _, _ in A._planes(b, 0, b.axes[0], rec if gnss else None):
         ns = np.einsum("nji,nj->ni", b.R[j], n)
         h = np.clip(np.searchsorted(M.t, b.t[j]), 0, len(M.t) - 1)
         cuff = qmul(qaxis(np.array([0, 1.0, 0]), M.phi[h, i]), qaxis(np.array([1.0, 0, 0]), M.lam[h, i]))

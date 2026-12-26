@@ -10,7 +10,7 @@
  },
  "spread": "one skier, one run, one snow",
  "blind_to": "grip: steady_carve cannot slip",
- "note": "12 arcs, 8 at 45 deg or more. Skill -0.05 above and -0.01 below 45 deg; loaded outside ski only -0.05 and -0.02. RMSE model 9.1 m, sidecut x cos(edge) 8.7 m. Heading change per ski and turn, measured / core / sidecut x cos(edge), deg: 103 / 151 / 124, 71 / 83 / 82, 86 / 86 / 86, 60 / 119 / 102. criteria.json calls this row no_data; the data were found on 25 December 2026",
+ "note": "NOT SCORED, filed ceiling x 0.068: skill -0.03 above and 0.00 below 45 deg. NOT SCORED, no ceiling: skill -0.01 above and -0.00 below 45 deg. 12 arcs, 8 at 45 deg or more. Skill -0.05 above and -0.01 below 45 deg; loaded outside ski only -0.05 and -0.02. RMSE model 9.1 m, sidecut x cos(edge) 8.7 m. Heading change per ski and turn, measured / core / sidecut x cos(edge), deg: 103 / 151 / 124, 71 / 83 / 82, 86 / 86 / 86, 60 / 119 / 102. criteria.json calls this row no_data; the data were found on 25 December 2026",
  "core": "b",
  "split": "none",
  "crashed": false,
@@ -18,7 +18,7 @@
  "limit": 0.0,
  "op": ">",
  "kind": "no_data",
- "commit": "f1c7226fe9dd",
+ "commit": "3950ae8",
  "command": "python -m edgehold validate r3b.radius_skill",
- "seconds": 473.8
+ "seconds": 1941.4
 }

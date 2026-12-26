@@ -105,3 +105,24 @@ def test_steep_is_the_same_motion_on_a_steeper_hill():
     i = len(a.t) // 2
     assert 5.9 < np.degrees(np.arccos(b.n[i, 0, 2]) - np.arccos(a.n[i, 0, 2])) < 10.1
     assert np.abs(a.edge - b.edge).max() < 1e-9 and max(derivative_errors(b)) < 1 and np.allclose(np.linalg.norm(a.v, axis=-1), np.linalg.norm(b.v, axis=-1))
+
+
+def test_gentle_runs_lie_on_a_gentle_hill():
+    """A wedge on the race hill (17 deg) cannot be coached by design, so a wedge run there tested nothing."""
+    slope = lambda m: np.degrees(np.median(np.arccos(m.n[(m.t > m.turns[0]["t0"]) & (m.t < m.turns[-1]["t0"]), 0, 2])))
+    for seed in range(0, 24, 5):
+        m, h = pair("wedge", seed)
+        race = sc.make("edited", "wedge", "strong", seed, 0, hill="race")
+        assert 5.5 < slope(m) < 11.5 and 5.5 < slope(h) < 11.5 and slope(race) > 15
+        assert np.abs(m.edge - race.edge).max() < 1e-9 and np.allclose(np.linalg.norm(m.v, axis=-1), np.linalg.norm(race.v, axis=-1))
+        assert max(derivative_errors(m)) < 1
+
+
+def test_a_flick_in_the_stop_is_no_turn():
+    from edgehold.sim.scenarios.edited import RUNS, run_out
+    from edgehold.data import gs
+    t = np.r_[0, np.cumsum([2.1, 2.2, 2.0, 1.9, 2.07, 0.55, 1.05])]
+    assert np.allclose(np.diff(run_out(t)), [2.1, 2.2, 2.0, 1.9, 3.67])
+    for name in (*RUNS["A"], *RUNS["B"], *RUNS["C"]):  # nothing changes for the runs used so far
+        s = np.array([x["t0"] for x in gs.load_run(name).turns] + [gs.load_run(name).turns[-1]["t1"]])
+        assert np.array_equal(run_out(s), s)

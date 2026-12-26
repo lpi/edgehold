@@ -82,7 +82,7 @@ def test_wedge_and_true_asymmetry_are_seen_with_a_true_zero():
 
 def test_nothing_is_bridged():
     segs, tilt, head = drawn()
-    tilt["left"][(GRID > 7.0) & (GRID < 7.9)] = np.nan  # turn 3 runs from 7 to 9 s
+    tilt["left"][(GRID > 7.0) & (GRID < 8.3)] = np.nan  # turn 3 runs from 7 to 9 s; one half of it would be enough for wedge and inside ski, a third is not
     t = M.turn_metrics(segs, tilt, head, GRID, None)
     assert not t[3].metrics["wedge_deg"].valid and t[10].metrics["wedge_deg"].valid and t[3].metrics["wedge_deg"].reason == M.GAP and t[3].metrics["edge_travel_deg"].valid  # the other boot is whole
     assert t[3].metrics["speed_mps"].reason == M.NO_SPEED
@@ -146,7 +146,7 @@ def test_only_alike_runs_are_compared():
 
 
 def test_trends_and_levels_need_three_runs():
-    late = [report(i, boot_lag_s=(.1, .04)) for i in range(4)]
+    late = [report(i, boot_lag_s=(.15, .04)) for i in range(4)]
     for i in (0, 1):
         r = M.against(late[i], late[:i])
         assert r.levels["boot_lag_s"].state == "unknown" and r.changes["boot_lag_s"].state == "unknown"
@@ -195,3 +195,24 @@ def test_wedge_turns_give_no_false_fault_and_skids_no_false_edge():
     assert M.against(skid, [carve]).changes["edge_travel_deg"].reason == "No similar earlier run: a different kind of turn"
     steep = report(2, slope=22, edge_travel_deg=(60, 5), skid_class=("skidded", None))
     assert M.against(steep, [carve]).steeper["edge_travel_deg"].state == "unknown"
+
+
+def test_slowing_down_is_read_from_positions_too():
+    """A phone's speed that wanders by 1 m/s within seconds must not turn a steady run into a braking one, nor hide a real slowing."""
+    def fixes(fall, wander):
+        t = np.arange(0, 30.0)
+        v = 10 + fall * (t / 30 - .5)
+        g = np.full((30, 9), np.nan)
+        s = np.cumsum(np.r_[0, (v[1:] + v[:-1]) / 2])
+        g[:, 0], g[:, 1], g[:, 2], g[:, 3], g[:, 4], g[:, 6] = t, 46 - s / 111194.9, 7.0, 2000 - s * .2, v + wander * np.where(t < 8, 1, np.where(t > 22, -1, 0)), 3.0
+        return M.Track(g, np.empty((0, 3)), 0, 29).change(0, 29)
+    steady, err = fixes(0.0, 1.3)
+    assert abs(steady) < 0.9 and err < 1 and fixes(-4.0, 0.0)[0] < -3 and M.Track(np.empty((0, 9)), np.empty((0, 3)), 0, 29).change(0, 29) is None
+
+
+def test_a_clear_wedge_is_not_hidden_by_a_lag():
+    """Wedges of 15 deg were withheld on a third of the days because one boot seemed 0.1 s late. A stem alone must still not read as a wedge. With both, the wedge reads
+    too large by what the stem adds, here 4.6 deg."""
+    both, stem = run(wedge=15, lag=0.25), run(lag=0.35)
+    assert both["boot_lag_s"].value > 0.1 and both["wedge_deg"].value == pytest.approx(17.5, abs=2.6)
+    assert not stem["wedge_deg"].valid and not run(lag=0.5)["wedge_deg"].valid

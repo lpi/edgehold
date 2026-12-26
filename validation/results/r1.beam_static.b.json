@@ -1,20 +1,29 @@
 {
  "id": "r1.beam_static",
- "value": 2.0818906598663034e-09,
- "data": "none",
+ "value": null,
+ "data": "",
  "fitted": [],
  "baselines": {},
  "spread": "",
- "blind_to": "whether the physics is right",
- "note": "41n=21.33333mm 81n=21.33333mm exact=21.33333mm",
+ "blind_to": "",
+ "note": "RuntimeError: core_b.steady_carve did not converge: residual=1.037e-02 (edge=45.0 deg, load=800.0 N, speed=12.0 m/s, nodes=41)",
  "core": "b",
  "split": "none",
- "crashed": false,
- "verdict": "PASS",
+ "crashed": true,
+ "verdict": "CRASHED",
+ "passed_too": [],
  "limit": 0.005,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.beam_static",
- "seconds": 987.5
+ "seconds": 566.9,
+ "history": [
+  {
+   "value": 2.0818906598663034e-09,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

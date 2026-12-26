@@ -1,6 +1,6 @@
 {
  "id": "r1.trench_vectors",
- "value": 0.0019117810087049341,
+ "value": 2.0379304622420847e-05,
  "data": "none",
  "fitted": [],
  "baselines": {},
@@ -11,10 +11,19 @@
  "split": "none",
  "crashed": false,
  "verdict": "PASS",
+ "passed_too": [],
  "limit": 0.01,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.trench_vectors",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.0019117810087049341,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

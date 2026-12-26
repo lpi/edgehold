@@ -1,6 +1,8 @@
 # r4b, skiers A to C, development
 
-Real and simulated over the same turns. Drag area 0.31 m2, snow preset `race`, core A, nothing fitted to these runs.
+Real and simulated over the same turns. Drag area 0.31 m2, snow preset `race`, core A. No snow number is fitted. The skier is given slope, mass, start state and the suit's boot and body attitude all along; the attitude carries the timing of the turns.
+
+Fitted to each of these runs, from its whole satellite track: A1: suit clock -191 ms, suit yaw -9.6 deg, foot yaw/pitch/roll left 5/1/-4, right -4/-1/4 deg; A2: suit clock -5 ms, suit yaw -12.5 deg, foot yaw/pitch/roll left 5/3/-4, right -3/2/4 deg; A3: suit clock 49 ms, suit yaw -12.0 deg, foot yaw/pitch/roll left -31/16/-4, right 11/-4/-2 deg; B1: suit clock 16 ms, suit yaw -3.2 deg, foot yaw/pitch/roll left -1/6/-4, right -3/3/5 deg; B2: suit clock 37 ms, suit yaw -1.1 deg, foot yaw/pitch/roll left -1/6/-6, right -3/3/5 deg; C1: suit clock 71 ms, suit yaw -7.9 deg, foot yaw/pitch/roll left 11/-24/-9, right -42/3/5 deg.
 
 | who | turns | total | snow | Q1 | Q2 | Q3 | Q4 | peak load, g | peak tilt, deg | m/s |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -30,8 +32,8 @@ Run by run:
 
 | skier | turns finished | helper work | unexplained force, g | share cut | booked cut by quarter | compaction | glide |
 |---|---|---|---|---|---|---|---|
-| A | 0.66 | 0.000 | 0.041 | 0.620 | 0.082 0.108 0.090 0.044 | 0.000 -0.002 -0.003 -0.002 | 0.052 0.053 0.054 0.054 |
-| B | 0.86 | 0.000 | 0.020 | 0.609 | 0.124 0.095 0.069 0.046 | -0.000 -0.001 -0.001 -0.000 | 0.052 0.053 0.054 0.054 |
+| A | 0.66 | 0.000 | 0.019 | 0.620 | 0.082 0.108 0.090 0.044 | 0.000 -0.002 -0.003 -0.002 | 0.052 0.053 0.054 0.054 |
+| B | 0.86 | 0.000 | 0.013 | 0.609 | 0.124 0.095 0.069 0.046 | -0.000 -0.001 -0.001 -0.000 | 0.052 0.053 0.054 0.054 |
 | C | 0.73 | 0.000 | 0.016 | 0.631 | 0.132 0.104 0.070 0.047 | 0.000 -0.004 -0.001 -0.001 | 0.052 0.053 0.054 0.054 |
 
 Largest share of steps with a joint at its limit: A1 0.182, A2 0.190, A3 0.146, B1 0.092, B2 0.091, C1 0.177.
@@ -49,13 +51,25 @@ How far the simulated body is from the suit, degrees, mean over the pieces of a 
 
 Pieces without a fall: A1 1 of 4, A2 2 of 4, A3 2 of 4, B1 3 of 4, B2 2 of 4, C1 1 of 4.
 
-Real snow loss if the drag area is not 0.31:
+How far the real numbers move with what is assumed or fitted. The limits on first half and last quarter are 0.05:
 
-| drag area | A early | A late | B early | B late | C early | C late |
-|---|---|---|---|---|---|---|
-| 0.2 | 0.229 | 0.069 | 0.237 | 0.057 | 0.227 | 0.084 |
-| 0.31 | 0.216 | 0.057 | 0.228 | 0.051 | 0.218 | 0.074 |
-| 0.5 | 0.191 | 0.036 | 0.214 | 0.040 | 0.202 | 0.058 |
+| real skier | case | turns | total | snow | Q1 | Q2 | Q3 | Q4 | first half | last quarter |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | as scored, all turns | 44 | 0.182 | 0.150 | 0.235 | 0.196 | 0.133 | 0.057 | 0.216 | 0.057 |
+| A | sync and suit yaw as in the files | 44 | 0.182 | 0.150 | 0.208 | 0.209 | 0.135 | 0.061 | 0.209 | 0.061 |
+| A | 12 kg of gear added | 44 | 0.182 | 0.155 | 0.243 | 0.200 | 0.136 | 0.062 | 0.221 | 0.062 |
+| A | drag area 0.2 | 44 | 0.182 | 0.161 | 0.253 | 0.206 | 0.141 | 0.069 | 0.229 | 0.069 |
+| A | drag area 0.5 | 44 | 0.182 | 0.130 | 0.203 | 0.180 | 0.117 | 0.036 | 0.191 | 0.036 |
+| B | as scored, all turns | 28 | 0.182 | 0.163 | 0.247 | 0.210 | 0.170 | 0.051 | 0.228 | 0.051 |
+| B | sync and suit yaw as in the files | 28 | 0.182 | 0.163 | 0.253 | 0.205 | 0.164 | 0.055 | 0.229 | 0.055 |
+| B | 12 kg of gear added | 28 | 0.182 | 0.165 | 0.250 | 0.212 | 0.172 | 0.053 | 0.231 | 0.053 |
+| B | drag area 0.2 | 28 | 0.182 | 0.170 | 0.258 | 0.215 | 0.176 | 0.057 | 0.237 | 0.057 |
+| B | drag area 0.5 | 28 | 0.182 | 0.151 | 0.228 | 0.200 | 0.161 | 0.040 | 0.214 | 0.040 |
+| C | as scored, all turns | 15 | 0.176 | 0.153 | 0.236 | 0.199 | 0.114 | 0.074 | 0.218 | 0.074 |
+| C | sync and suit yaw as in the files | 15 | 0.177 | 0.154 | 0.258 | 0.191 | 0.097 | 0.078 | 0.224 | 0.078 |
+| C | 12 kg of gear added | 15 | 0.176 | 0.156 | 0.240 | 0.201 | 0.116 | 0.078 | 0.221 | 0.078 |
+| C | drag area 0.2 | 15 | 0.176 | 0.161 | 0.248 | 0.205 | 0.121 | 0.084 | 0.227 | 0.084 |
+| C | drag area 0.5 | 15 | 0.176 | 0.139 | 0.216 | 0.187 | 0.102 | 0.058 | 0.202 | 0.058 |
 
 Other snows and the simple edge law, headline numbers, and how far they move the simulated total:
 

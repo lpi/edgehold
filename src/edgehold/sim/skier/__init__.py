@@ -21,8 +21,8 @@ from .run import run
 # style: intent, slope in degrees, start speed in m/s
 BASES = {
     "carve": (Intent(), 7.0, 8.0),
-    "steep": (Intent(), 12.0, 8.0),
-    "skid": (Intent(pivot=18 * D, radius=11.0, lean_max=35 * D), 10.0, 7.0),
+    "steep": (Intent(drift=18 * D, lean_max=47 * D, turn_to=40 * D, outside=0.67), 12.0, 8.0),  # skis turned in down to the fall line, then the edge: how speed is kept on steeper ground
+    "skid": (Intent(pivot=16 * D, radius=7.5, lean_max=42 * D, turn_to=40 * D, outside=0.67), 10.0, 7.0),
     "gentle": (Intent(pivot=15 * D, radius=10.0, lean_max=30 * D), 8.0, 5.5),  # a learner's skidded turns; speed as the beginner of arXiv 2411.08056
     "hold": (Intent(plan="traverse", heading=55 * D, pivot=20 * D), 12.0, 6.0),
     "wedge": (Intent(plan="straight", toe=14 * D, wedge_edge=14 * D, stance=0.5), 6.0, 4.5),
@@ -42,7 +42,7 @@ FAULTS = {
     "washout_early": ("steep", lambda s: dict(early_release=lerp(0.15, 0.6, s))),  # edge given up before the turn is over
     "washout_late": ("steep", lambda s: dict(turn_to=lerp(55, 80, s) * D)),  # same turn held on too long
     "washout_ahead": ("steep", lambda s: dict(press_ahead=lerp(0.03, 0.15, s))),  # pressure too far forward
-    "washout_inside": ("steep", lambda s: dict(outside=lerp(0.6, 0.25, s))),  # weight on the inside ski
+    "washout_inside": ("steep", lambda s: dict(outside=lerp(0.6, 0.35, s))),  # weight on the inside ski
     "wedge": ("wedge", lambda s: dict(toe=lerp(6, 18, s) * D)),
 }
 NOT_FAULTS = ("carve", "steep", "skid", "gentle", "hold", "speed_only", "brake_on_purpose", "safety_wedge", "wedge_turn")

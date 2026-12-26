@@ -21,6 +21,8 @@ We changed all of these: converted, cut, fitted, averaged or drew them.
 | Scores of a commercial sensor, https://zenodo.org/records/23233863 | CC BY 4.0 | a few averages in `docs/` |
 | Reid et al. 2020, doi 10.3389/fspor.2020.00025 | CC BY 4.0 | `data/digitised/reid2020_fig6.csv`, points read from figure 6 |
 | Thorwartl et al. 2023, Sensors 23:3997 | CC BY 4.0 | `data/digitised/thorwartl2023_curvature.csv`, read from figure 3a |
+| Thorwartl et al. 2023, Sensors 23:3997 | CC BY 4.0 | `data/digitised/thorwartl2023_states.csv`, read from figure 3 |
+| Thorwartl et al. 2021, Sensors 21:4848 | CC BY 4.0 | `data/digitised/thorwartl2021_bench.csv`, read from figures 5a and 6 |
 
 ## Used here, not included
 

@@ -1,11 +1,12 @@
 # What to look for when choosing a sensor
 
-25 December 2026. For one sensor on each ski boot, with the analysis as it is today. No sensor of ours has been on snow. The numbers come from known motion sent through a made-up sensor, and from
+25 December 2026, corrected on 26 December. For one sensor on each ski boot, with the analysis as it is today. No sensor of ours has been on snow. The numbers come from known motion sent through a made-up sensor, and from
 real recordings made worse on purpose. A 90 % error means that nine runs in ten were closer than that.
 
 ## The short answer
 
-- **50 samples a second is enough**. Even 25 is enough if the sensor smooths its signal before it thins it out. 100 is a safe choice if you cannot find out.
+- **50 samples a second is enough if the sensor smooths its signal before it thins it out.** Then even 25 is. If it does not smooth, take 100, and do not trust rhythm at either rate.
+  Tested on a real ski that shook at 714 samples a second: [Is 50 readings a second enough?](is-50-hz-enough.md) has the numbers, and a ten-minute test for a band on a table.
 - **A gyro is a must.** Without one there is no edge travel, and turns are found only when they are brisk.
 - **Steady delivery matters more than rate.** Many short holes in the data do the most damage.
 - **A better chip will not fix edge travel.** Its error comes mostly from the boot shaft bending: 5.5° with an ideal chip on a bending boot, 1.1° with a perfect sensor on a rigid one.
@@ -16,7 +17,7 @@ real recordings made worse on purpose. A 90 % error means that nine runs in ten 
 |---|---|---|---|
 | Gyro | yes | At 50 Hz it finds 67 % of the turns, at 25 Hz 52 %. On two real boot recordings it finds no run at all | table.md; real.md |
 | Samples a second | 50 | At 25, not smoothed: error of boot lag 0.10 s instead of 0.05, of rhythm 0.11 instead of 0.06. Smoothed first: no change down to 15 | sweeps.md, rate |
-| Smoothing before thinning | yes, or 100 a second | Real skis, 50 a second, not smoothed: boot lag moves by 62 ms (limit 60) and edge travel by 1.0°. Smoothed: 0.5 ms and 0.01° | real.md |
+| Smoothing before thinning | yes | A real ski, 714 a second thinned to 51, not smoothed: tilt 3.4° off at any moment, edge travel moves by 1.6° (limit 4), rhythm by 0.09 (limit 0.05). Smoothed: 0.2°, 0.2° and 0.00. At 102, not smoothed: 1.9°, 0.7° and 0.07 | fifty.md |
 | Lost samples | under 1 %, and under about 3 holes a minute per boot | At 3 % (9 holes a minute) turn count and turn time still hold, but only 41 % of turns get a boot lag. At 10 % 40 % of the turns are gone | sweeps.md, loss |
 | Holes | few and long, not many and short | 5 % lost in holes of 5 s: 98 % of turns keep edge travel. The same 5 % in holes of 0.1 s: 30 % | sweeps.md, hole_s |
 | Lost samples are counted | yes | If the sensor numbers its samples as if nothing happened, one hidden 2 s outage in 3 minutes leaves 70 % of the turns, and 1 % lost on top leaves 58 % | sweeps.md, loss, hidden |
@@ -56,14 +57,18 @@ How to read the misses:
 
 1. Log ten minutes. Count holes per minute, not only the percentage.
 2. Compare its own time stamps with a clock: the true rate must be known within 1 %.
-3. Shake it at 30 to 40 times a second (electric toothbrush) while it streams 50 a second. If a slow swing appears that is not there, it does not smooth first: then use 100.
+3. Drop it 25 times by 3 mm onto a folded newspaper or towel: the [drop test](is-50-hz-enough.md#what-to-do-when-the-band-arrives) says whether it smooths first.
 4. Lay it on all six faces, and turn it five full turns on a flat table: accelerometer within 30 mg, gyro within 5 %.
 
 ## What this cannot tell you
 
-- **How much your boot shaft bends and shakes.** Both are assumed, and bending is the largest error here. Only one sensor on the ski and one on the boot, on snow, can settle it.
+- **How much your boot shaft bends and shakes.** Both are assumed. The tables take half of a ski's shaking, but our few recordings from boot shafts and legs do not show that they shake less than skis.
+  Bending is assumed too, and bending is the largest error here. Only one sensor on the ski and one on the boot, on snow, can settle it.
 - Whether a real band clips, loses data in the cold or in a pocket, or smooths first. Nobody here has held one.
 - **Beginners.** The people behind these numbers are three instructors, one skier with sensors on the skis and one on the legs. Wedges are drawn or edited, not real.
 - Whether the numbers help you ski better.
 
-Figures: [rate](rate.png), [one property at a time](sweeps.png), [real recordings](real.png). All cells: [table.md](table.md), [sweeps.md](sweeps.md), [real.md](real.md), `cells.csv`.
+Corrected on 26 December 2026: this page used to say that 50 a second is enough without a condition, and gave a change of boot lag on two real skis as evidence. Those recordings of 100 a second hold nothing above
+50 Hz, so they could not show what a sensor without smoothing does, and the clocks of the two skis are not tied, so a lag between them is no evidence.
+
+Figures: [rate](rate.png), [a real ski](fifty.png), [one property at a time](sweeps.png), [other real recordings](real.png). All cells: [table.md](table.md), [fifty.md](fifty.md), [sweeps.md](sweeps.md), [real.md](real.md), `cells.csv`.

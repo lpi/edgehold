@@ -1,5 +1,7 @@
 # Stream Write-Up: `b1-coach`
 
+> **Round-2 update:** See `docs/streams/b2-coach.md` and `docs/coaching.md` for round-2 safety/wording fixes and per-source (drawn vs edited real motion) Rung 6 numbers; the Rung 6 table below records round-1 pooled figures (on real motion alone, round-1 false cues were 11% on `r6.null`, 6% on `r6.speed_only`, 13% on `r6.strap`, and 4% on `r6.brake_on_purpose`).
+
 **Agent:** `b1-coach` (Gemini Neon)  
 **Owned paths:** `src/edgehold/coach/rules.py`, `src/edgehold/coach/words.py`, `src/edgehold/coach/cards.py`, `docs/coaching.md`, `tests/coach/`, `docs/streams/b1-coach.md`
 

@@ -1,7 +1,8 @@
 # b1-val-skiing: does a simulated skier lose energy like real ones?
 
-Status is at the end of this page. Data: Hladnik et al., Zenodo 18468439 and 22125670 (CC BY 4.0), paper doi 10.1371/journal.pone.0347192. Five ski instructors,
-12 giant slalom runs, body suit at 240 Hz and a satellite track. Skiers A to C are for development. D and E are locked.
+**Short answer: not yet.** On two skiers it had never seen, the simulated skier lost about the right amount of energy in total, but too late in the turn, and it finished too few turns. The test is a miss.
+Data: Hladnik et al., Zenodo 18468439 and 22125670 (CC BY 4.0), paper doi 10.1371/journal.pone.0347192. Five ski instructors,
+12 giant slalom runs, body suit at 240 Hz and a satellite track. Skiers A to C are for development. D and E were locked until their one scoring on 25 December 2026.
 
 ## The real numbers
 
@@ -20,11 +21,14 @@ Skiers brake early in the turn and nearly glide at the end. The picture is `vali
 - Drag area is assumed (0.31 m²). With 0.2 or 0.5, first-half loss moves by up to +0.013 or -0.025 and the last quarter by up to +0.012 or -0.021. Snow plus air does not move.
 - Moving the suit clock by 50 ms changes the total by 0.001 at most, the first half by up to 0.009 and the last quarter by up to 0.010.
 - A 10 % error in the suit's body lean or in the arm from helmet to feet moves the first quarter by 0.010 and the others by 0.005 at most.
+- With the sync and north of the files, unrepaired, the first half moves by 0.007 at most and the last quarter by 0.004, pooled per skier. **Single quarters of single runs move far more**: the first quarter of A1 by 0.11.
+- The listed body mass is probably without gear. About 12 kg more raises the first half by 0.003 to 0.005 and the last quarter by 0.002 to 0.005.
 - Whole-run snow loss is 0.155, 0.154 and 0.158 for A, B and C. data-a published 0.155, 0.154 and 0.159.
 
 ## Faults found in the raw files
 
 The files need more than the known 90° turn. `src/edgehold/data/gs.py` repairs these and writes the size of each repair into the file's `meta`.
+**These repairs are fits**: they use the whole satellite track of each run, on the locked skiers too. I first called that leak too small to matter and did not list it as fitted. That was wrong (r-circular, r-data).
 
 1. **Suit clock.** Suit and satellite track were synchronised by hand. The error is -191, -5, +49, +16, +37 and +71 ms for A1, A2, A3, B1, B2 and C1. I find it by lining up the lean of the
    body with the lean of the force. The antenna was on the helmet and the authors hung the ankles and the centre of mass below it, so a clock error also shifts those tracks. I rebuild them.
@@ -37,7 +41,7 @@ The files need more than the known 90° turn. `src/edgehold/data/gs.py` repairs 
 The snow is assumed level across the direction of travel. Fitting a surface to each track gives 0 to 1.2° of cross-slope (statistical error 0.3 to 0.4°, and the answer depends on how
 flexible the surface is), so that assumption looks acceptable.
 
-The paper does not say, or I could not read, whether the listed body mass includes gear, which skis were used, or how hard the snow was.
+The paper adds the mass of skis, boots, poles, suit and clothes to the body mass. It does not say which skis were used or how hard the snow was.
 
 ## An open puzzle in the first quarter
 
@@ -78,6 +82,54 @@ python -m edgehold.data.gs                                   # rebuild derived/g
 python -m edgehold.validate.rungs.r4b_skiing targets | plot
 ```
 
-## Status
+## The one test on skiers D and E
 
-Waiting for the simulated skier. Skiers D and E have not been opened by this stream and the lock is closed.
+My session ended at its time limit before I could open the lock. The coordinator gave it to `gs-lock`, which first reproduced the A to C table, wrote the lock log, and scored D and E once with the frozen simulator of
+b1-skier-tracking (7de5097). I did not score them. Full account: `docs/streams/gs-lock.md`.
+
+| Row, worse skier | limit | simulated skier | glide friction only | point mass, tuned on A to C |
+|---|---|---|---|---|
+| total loss, error | 0.03 | 0.013 pass | 0.101 | 0.013 |
+| first half, error | 0.05 | 0.058 **miss** | 0.161 | 0.060 |
+| last quarter, error | 0.05 | 0.068 **miss** | 0.012 | 0.114 |
+| contrast | at least 0.08 | 0.042 **miss** | 0.000 | -0.001 |
+| helper work | 0.01 | 0.000 pass | 0.000 | 0.000 |
+| turns finished | at least 0.6 | 0.47 **miss** | 1.00 | 1.00 |
+
+- **The pass on the total is no evidence for the simulator**: a sliding point mass scores the same.
+- Skier D counts with one run, and only 7 of its 15 turns were finished.
+- The simulated trunk is twisted 44 to 58° from the real one, so the body is not yet a human body.
+- The skier is given the real boots' attitude, so the timing of the turns is mostly given.
+- Snow strength is untested. Four times the hardness and twice the strength move the total by 0.007 on these two skiers.
+
+D and E are development data now. The next held-out test needs new skiers.
+
+## Skiers A to C, development data
+
+Rerun on 26 December 2026 with the corrected scorer and today's core A. It gives the same scores as the integration run. Core A before that had rounding noise, so older tables differ a little.
+
+| Row, worst skier | limit | simulated skier | |
+|---|---|---|---|
+| total loss, error | 0.03 | 0.016 | pass |
+| first half, error | 0.05 | 0.067 | **miss** |
+| last quarter, error | 0.05 | 0.052 | **miss** |
+| contrast | at least 0.08 | 0.050 | **miss** |
+| helper work | 0.01 | 0.000 | pass |
+| turns finished | at least 0.6 | 0.66 | pass |
+
+- 11 of 24 pieces end without a fall. The trunk is 29 to 57° (median) away from the suit.
+- The fault is the same on all three skiers: too little loss at the start of the turn, too much at the end. In the picture, the simulated skier covers only the turns it finished and the real skier all turns.
+- Here `race_twin` moves the total by 0.017, against 0.007 on D and E, partly because other pieces fall. So snow strength is neither supported nor clearly irrelevant.
+
+## Changed after the reviews, 26 December 2026
+
+- Every result now lists the suit repairs of each run as fitted values. The detail page no longer says "nothing fitted".
+- The detail page shows the real numbers over all turns, with the files' own sync, with gear mass and with other drag areas.
+- The check for undeclared outside force skips 0.3 s at the ends of a piece. A filter edge there once read as 0.38 g.
+- `r4b.detail.locked.md` and the lock log carry a dated correction. Their numbers are untouched.
+
+## What would help next
+
+1. A trunk that stays with the suit, and fewer falls. Until then the misses cannot be blamed on the snow law alone.
+2. Find what brakes along the ski at the start of a turn (the puzzle above).
+3. New skiers for the next held-out test, with a synchronising movement at the start and at the end of each run.

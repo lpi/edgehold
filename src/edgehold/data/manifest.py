@@ -6,19 +6,22 @@ table     what each set can and cannot test.
 
 In code:  from edgehold.data.manifest import load
           for r in load("leg"): r.name, r.recording, r.labels, r.meta
-Development data only. Locked files need load(SET, locked=True) inside `validate --locked SET` (CRITERIA.md section 3).
+Development data only. Locked files need load(SET, locked=True) inside `validate --locked SET` (CRITERIA.md section 3). Once that one scoring is on record the
+set is seen data: load(SET, seen=True) gives the same files, marked meta["seen"] = True. Nothing scored on them may be called held out.
 Facts about each set are in data/manifest.json, for people in data/SOURCES.md."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import importlib
+import io
 import json
 import os
 import pathlib
 import re
 import subprocess
 import tempfile
+import tokenize
 import zipfile
 from dataclasses import dataclass, field
 
@@ -64,24 +67,35 @@ def folder(name, locked=False):
     return DATA / "derived" / name / ("locked" if locked else "")
 
 
-def _open_lock(name, locked):
-    if locked:
+def scored(name):
+    """Recorded results of the one locked run of this set. If there are any, its files have been seen."""
+    from ..validate.api import CRITERIA, RECORD
+    return sorted(f.name for i, c in CRITERIA.items() if c.get("lock") == name for f in RECORD.glob(f"{i}.*locked.json"))
+
+
+def _open_lock(name, locked, seen=False):
+    if seen and not scored(name):
+        from ..validate.api import LockedError
+        raise LockedError(f"{name} has no recorded locked result, so its locked files are not seen data")
+    if locked and not seen:
         from ..validate.api import require_unlocked
         require_unlocked(name)
 
 
-def load(name, only=None, locked=False):
-    """List of Item. Converts first if the files are missing or were made by another version of the converter. only: one recording name."""
-    _open_lock(name, locked)
-    d = folder(name, locked)
+def load(name, only=None, locked=False, seen=False):
+    """List of Item. Converts first if the files are missing or were made by another version of the converter. only: one recording name.
+    seen: the files that used to be locked, after their one scoring is on record."""
+    _open_lock(name, locked, seen)
+    d = folder(name, locked or seen)
     p = d / "index.json"
     ix = json.loads(p.read_text()) if p.exists() else {}
-    if ix.get("converter") != _version(name):
-        ix = convert(name, locked)
+    if ix.get("code") != _version(name):
+        ix = convert(name, locked, seen)
     out = []
     for m in ix["recordings"]:
         if only is None or m["name"] == only:
             lab = d / f"{m['name']}.labels.json"
+            m = m | dict(seen=True) if seen else m
             out.append(Item(m["name"], read_skr(d / f"{m['name']}.skr"), json.loads(lab.read_text()) if lab.exists() else None, m, d / f"{m['name']}.skr"))
     if only is not None and not out:
         raise KeyError(f"{name} has no recording {only}; there are {[m['name'] for m in ix['recordings']]}")
@@ -90,21 +104,40 @@ def load(name, only=None, locked=False):
 
 # ---------------------------------------------------------------- converting
 
+OUR_NAMES = re.compile(r"\b(skicoach|sidecut|edgehold)\b")
+
+
+def code_of(text):
+    """Python source without what cannot change a number: comments, docstrings, line breaks, and the name of this package."""
+    out, fresh, skip = [], True, False
+    toks = [t for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type not in (tokenize.COMMENT, tokenize.NL)]
+    for t, after in zip(toks, toks[1:] + [None]):
+        if skip:  # the end of the docstring's line
+            skip, fresh = False, True
+            continue
+        skip = fresh and t.type == tokenize.STRING and after is not None and after.type == tokenize.NEWLINE
+        fresh = t.type in (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT)
+        if not skip:
+            out.append(tokenize.tok_name[t.type] if t.type in (tokenize.INDENT, tokenize.DEDENT, tokenize.NEWLINE) else OUR_NAMES.sub("PACKAGE", t.string))
+    return "\n".join(out)
+
+
 def _version(name):
-    """Changes only with the converter itself, so worktrees at different commits do not keep redoing each other's files."""
-    return sha256(_module(name).__file__)[:12]
+    """Changes only with what the converter does. So worktrees at different commits do not keep redoing each other's files, and a new package name or comment changes nothing."""
+    return hashlib.sha256(code_of(pathlib.Path(_module(name).__file__).read_text()).encode()).hexdigest()[:12]
 
 
-def convert(name, locked=False):
+def convert(name, locked=False, seen=False):
     """Each converter module offers convert(out_dir, locked) -> list of facts per recording, each with a unique "name"."""
-    _open_lock(name, locked)
+    _open_lock(name, locked, seen)
+    locked = locked or seen
     out = folder(name, locked)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:  # other streams may be reading: replace whole files, index last
         tmp = pathlib.Path(tmp)
         rec = getattr(_module(name), CONVERTERS[name].split(".")[1])(tmp, locked)
-        ix = dict(set=name, split="locked" if locked else "dev", converter=_version(name), licence=manifest()["sets"][name]["licence"], recordings=rec)
+        ix = dict(set=name, split="locked" if locked else "dev", code=_version(name), converter=sha256(_module(name).__file__)[:12], licence=manifest()["sets"][name]["licence"], recordings=rec)
         (tmp / "index.json").write_text(json.dumps(ix, indent=1))
         for p in sorted(tmp.iterdir(), key=lambda p: p.name == "index.json"):
             os.replace(p, out / p.name)
@@ -205,6 +238,8 @@ def unlicensed_in_git(repo, raw_files, names=()):
             for p, q in sizes[n]:
                 if q == h:
                     bad[p] = f"is a copy of {r.name}"
+        if r.suffix == ".mat":  # binary: has no lines of numbers to copy
+            continue
         with open(r, "rb") as f:
             for ln in f:
                 for p in lines.get(ln.strip(), ()):
@@ -238,6 +273,9 @@ def check(only=None, repo=ROOT):
                 changed.append(rel)
             else:
                 all_hashes[rel] = got
+        if shut := [raw_path(r) for r in s.get("sealed", ()) if raw_path(r).exists()]:  # held-out files that nobody may open yet: looked at from outside only
+            loose = [p.name for p in shut if os.stat(p).st_mode & 0o444]
+            say("FAIL" if loose else "ok", name, f"locked files can be read, close them again (chmod 000): {loose}" if loose else f"{len(shut)} locked files are closed and were not opened")
         if changed:
             say("FAIL", name, f"changed since it was recorded: {changed}")
         if missing:
@@ -278,8 +316,8 @@ def check(only=None, repo=ROOT):
             say("WARN", name, f"not converted yet: python -m edgehold data convert {name}")
             continue
         ix = json.loads((d / "index.json").read_text())
-        if ix["converter"] != _version(name):
-            say("WARN", name, "converted by another version of the converter; load() will redo it")
+        if ix.get("code") != _version(name):
+            say("WARN", name, f"converted by other code than today's; load() will redo it, or run: python -m edgehold data convert {name}")
         k = 0
         for r in ix["recordings"]:
             for lv, t in check_recording(d / f"{r['name']}.skr"):
@@ -317,6 +355,7 @@ def main(argv):
     v = sub.add_parser("convert")
     v.add_argument("set", choices=CONVERTERS)
     v.add_argument("--locked", action="store_true", help="convert the held-out files; needs a committed validation/locklog/SET.md, like the scoring run")
+    v.add_argument("--seen", action="store_true", help="convert the files that used to be locked; only after their one scoring is on record")
     sub.add_parser("table")
     a = p.parse_args(argv)
     if a.cmd == "table":
@@ -331,11 +370,11 @@ def main(argv):
         from ..validate import api
         api.check_lock(a.set)
         api.UNLOCKED.add(a.set)
-    ix = convert(a.set, a.locked)
-    print(f"{folder(a.set, a.locked)}: {len(ix['recordings'])} recordings")
+    ix = convert(a.set, a.locked, a.seen)
+    print(f"{folder(a.set, a.locked or a.seen)}: {len(ix['recordings'])} recordings")
     for r in ix["recordings"]:
         print("  " + ", ".join(f"{k} {v}" for k, v in r.items() if not isinstance(v, (dict, list)))[:220])
     return 0
 
 
-__all__ = ["load", "convert", "check", "folder", "manifest", "sha256", "counts", "write_labels", "SkrWriter", "stream_head", "raw_path", "G"]
+__all__ = ["load", "scored", "convert", "check", "folder", "manifest", "sha256", "counts", "write_labels", "SkrWriter", "stream_head", "raw_path", "G"]

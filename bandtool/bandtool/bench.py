@@ -13,6 +13,7 @@ STEPS = [  # name, seconds, what to do
     ("turns", 30, "Put a tape mark on the table and on the band. Press Enter, wait 5 s, then turn the band flat on the table through exactly FIVE full turns, "
                   "always the same way, in about 15 s. Stop on the mark and leave it still."),
     ("knock", 20, "Wrap one layer of cloth round the band. Press Enter, wait 3 s, then knock its back hard on a wooden table, about once a second."),
+    ("drops", 90, "Put the band's face up over {surface}. Hold it flat, 3 mm above it (two coins high), let go, leave it for 2 s. Do this 25 times. Press Enter first, take your time."),
     ("buzz", 15, "Optional. Lay the band on something that buzzes fast (electric toothbrush, shaver). Switch it on, then press Enter. Nothing at hand: type s to skip."),
     ("long", 60, "Lay the band down again and leave it. This part is for the clock."),
 ]
@@ -50,8 +51,12 @@ def analyse(take) -> dict:
     kn, _ = phase(take, tm, to_host, big, "knock")
     if kn is not None:
         k = out["knock"] = m.knocks(take.acc[kn], fs)
-    if n or k:
-        out["low_pass"] = m.filter_verdict(n, k)
+    dr, _ = phase(take, tm, to_host, big, "drops")
+    if dr is not None:
+        found = [r for r in (k and k["range_g"], out["resolution"]["acc"]["suggests"]) if r]
+        out["drops"] = m.drops(take.acc[dr], tm.index[dr], fs, found[0] if found else 8)
+    if n or k or dr is not None:
+        out["low_pass"] = m.filter_verdict(n, k, out.get("drops"))
     bz, _ = phase(take, tm, to_host, big, "buzz")
     if bz is not None and still is not None:
         out["buzz"] = m.buzz(take.acc[bz], take.acc[still], fs)
@@ -93,8 +98,8 @@ def text(name, r, fake=False) -> str:
     L.append("  Clock: " + ("too short to tell" if d is None else f"the band's runs {abs(d)} ppm {'fast' if d > 0 else 'slow'} (+-{c['drift_error_ppm']}), {abs(c['drift_ms_per_hour'])} ms per hour")
              + f"; arrival varies by {c['delay_spread_ms']} ms, longest wait "
              f"{c['longest_wait_ms']} ms")
-    L.append(f"  Stamps: {s['stamps']}, unit {s['stamp_unit']}, jitter {s['step_jitter_percent']} % of a step; gyro later than accelerometer by {r['gyro_later_by_ms']} ms")
-    L.append(f"  Twice: {s['frames_sent_twice']} frames; missing: {s['frames_missing']}; damaged: {s['damaged_frames']}; connection lost {s['disconnects']} times")
+    L.append(f"  Stamps: {s['stamps']}, unit {s['stamp_unit']}, jitter {s['stamp_jitter_ms']} ms; gyro later than accelerometer by {r['gyro_later_by_ms']} ms")
+    L.append(f"  Twice: {s['frames_sent_twice']} frames; missing: {s['frames_missing']}; damaged: {s['damaged_frames']}; connection lost {s['disconnects']} times, {s['silence_without_connection_s']} s without it")
     for k, u in (("acc", "g"), ("gyro", "deg/s")):
         q = res[k]
         L.append(f"  Resolution {k}: " + (f"step {q['step']}, which for 16 bits means +-{q['full_range_if_16_bit']} {u} ({q['note']})" if q["step"] else q["note"]))
@@ -103,6 +108,10 @@ def text(name, r, fake=False) -> str:
         L.append(f"  Noise at rest: accelerometer {n['acc']['sd']} m/s2, gyro {n['gyro']['sd']} rad/s; gyro offset {n['gyro_offset_rad_s']} rad/s")
     if "low_pass" in r:
         L.append(f"  Smoothed before sending? {r['low_pass']['verdict']} ({r['low_pass']['because']})")
+    if "drops" in r:
+        d = r["drops"]
+        L.append(f"  Drops: {d['good']} of {d['seen']} count, leftover {d['leftover']}, {d['rising']} end up rising: {d['verdict']}"
+                 + ("; do it once more on HALF the layers, to be sure that the surface was not too soft" if d["verdict"] == "smoothed first" else ""))
     if "buzz" in r:
         b = r["buzz"]
         L.append(f"  Buzz: " + (f"a line at {b['line_hz']} Hz, {b['line_m_s2']} m/s2. If the thing buzzes faster than {c['rate_true'] / 2:.0f} Hz, this is folded vibration, so it is NOT "

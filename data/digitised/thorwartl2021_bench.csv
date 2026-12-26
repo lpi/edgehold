@@ -1,0 +1,39 @@
+# Thorwartl et al. 2021, Sensors 21:4848 (CC BY 4.0), three-point bending test of an Atomic Redster G7, 1.82 m, with binding and plate (figs 5a and 6). Laser-measured shape.
+# what=curvature: open circles of fig 6, 1/m, read from the published bitmap at twice its size, error 0.001; x_mm from the rear support, the tail end lies about 16 mm behind it. The curvature contains the rest shape, so use differences between loads.
+# what=peak: largest deflection of fig 5a in mm, error 0.3; x_mm empty. Supports 1650 mm apart, force in the middle of the binding (440 to 1010 mm, so 725 mm; the sketch over fig 5 puts it at 750).
+# The laser does not reach the supports: within about 80 mm of them the paper extrapolates, so curvature there is weak.
+# Sensors S1 to S7 of the same figure, middle in mm: 72, 192, 311, 1178, 1298, 1418, 1585.
+what,load_N,x_mm,value
+peak,100,,25.8
+peak,110,,27.8
+peak,160,,41.3
+peak,220,,56.0
+peak,230,,58.3
+curvature,230,63,0.2557
+curvature,230,184,0.2495
+curvature,230,304,0.2435
+curvature,230,423,0.2169
+curvature,230,544,0.1612
+curvature,230,664,0.1177
+curvature,230,784,0.1122
+curvature,230,903,0.1375
+curvature,230,1023,0.1703
+curvature,230,1144,0.1966
+curvature,230,1264,0.2288
+curvature,230,1383,0.2415
+curvature,230,1504,0.2235
+curvature,230,1624,0.2116
+curvature,100,63,0.1230
+curvature,100,184,0.1155
+curvature,100,304,0.1201
+curvature,100,423,0.1122
+curvature,100,544,0.0704
+curvature,100,664,0.0318
+curvature,100,784,0.0254
+curvature,100,903,0.0490
+curvature,100,1023,0.0794
+curvature,100,1144,0.1016
+curvature,100,1264,0.1284
+curvature,100,1383,0.1327
+curvature,100,1504,0.1102
+curvature,100,1624,0.1037

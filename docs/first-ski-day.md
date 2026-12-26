@@ -174,6 +174,10 @@ If there is time: **arcs** (below), and clean runs with short and with long turn
 
 **Film** every run from the start, at the edge, from **above and behind**, zoomed in on the skis. That is where a tail sliding away shows best, and nobody stands below the skier. Turns too far away to judge are *unsure*. If that is more than a third, use shorter runs.
 
+Keep the camera still and include the snow behind each ski. If the ends are hard to see, use contrasting tape on the top of each tip and tail. Look for the tail leaving the line the shovel just cut while the ski is still turning. A whole ski brushing sideways from the start or lifting clear at the finish looks different. If another ski or spray hides the change, mark it *unsure*.
+
+After stopping, record separately whether you meant to skid and which turns you remember. Keep this note away from the person labelling the film. The same movement can be intentional or a surprise.
+
 **Tracks.** After each steeper run, look at the last few turns from the edge. A clean groove is narrow with sharp sides. A tail that washed out leaves a groove that opens into a brushed fan. Photograph three turns and write down which they were, counted from the end.
 
 **Labels** come from film and tracks, **not from the card and not from what you meant to do**. Someone who has not seen any sensor data fills in one row per turn:

@@ -238,7 +238,7 @@ wheels = [
 ]
 
 [[package]]
-name = "sidecut-newton-check"
+name = "edgehold-newton-check"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [

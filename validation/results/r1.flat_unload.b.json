@@ -1,22 +1,29 @@
 {
  "id": "r1.flat_unload",
- "value": 0.0016991660059206826,
- "data": "none",
+ "value": null,
+ "data": "",
  "fitted": [],
- "baselines": {
-  "explicit_contact": 0.25454189343526346
- },
+ "baselines": {},
  "spread": "",
- "blind_to": "whether the physics is right",
- "note": "impulse=57.0067 N s vs 56.91 N s; explicit_contact=71.40 N s",
+ "blind_to": "",
+ "note": "RuntimeError: core_b.steady_carve did not converge: residual=1.037e-02 (edge=45.0 deg, load=800.0 N, speed=12.0 m/s, nodes=41)",
  "core": "b",
  "split": "none",
- "crashed": false,
- "verdict": "PASS",
+ "crashed": true,
+ "verdict": "CRASHED",
+ "passed_too": [],
  "limit": 0.01,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.flat_unload",
- "seconds": 987.5
+ "seconds": 566.9,
+ "history": [
+  {
+   "value": 0.0016991660059206826,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

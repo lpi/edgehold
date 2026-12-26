@@ -10,8 +10,10 @@ from __future__ import annotations
 import hashlib
 import importlib
 import importlib.util
+import json
 import math
 import sys
+from dataclasses import replace
 
 import numpy as np
 from scipy.optimize import minimize_scalar, nnls
@@ -307,6 +309,89 @@ def plateau_levels():
     return out
 
 
+# ---------------------------------------------------------------- the filed pressing ceiling against every published test, not a criterion
+
+PRESET = json.loads((ROOT / "validation/predictions/pressing_ceiling.json").read_text())
+RIVALS = {"race_plate": "min(H z, S (1 + pi/2 - a))", "0.40 MPa, as the cores": "min(H z, 0.40 MPa), as the cores", "one ceiling, no angle factor": "min(H z, S)", "no ceiling": "H z, no plateau"}
+
+
+def ceiling(P, edge):
+    """Ceiling on the pressure under a base at this edge angle (rad): slip-line theory for a smooth face, as in the cutting term of SPEC 4.2."""
+    return P * (1 + math.pi / 2 - edge)
+
+
+def plate_snow(edge, k=1.0, snow=None):
+    """Snow for a core whose edge angle stays near `edge` (rad): the cores know one S0 for all angles, so the angle factor goes into S0 beforehand. At 45 deg base and wall
+    have the same ceiling; elsewhere the wall, which should have P (1 + a), gets the base's. k scales hardness and strength together."""
+    return replace(snow or Snow(), H=k * PRESET["H_Pa_per_m"], S0=k * ceiling(PRESET["P_Pa"], edge))
+
+
+def rival_numbers():
+    """name -> (form, H, S) for the filed preset and each rival, all fitted on the racing piste and nothing else."""
+    _, a, D, F = plate_runs("68")
+    fit = {n: (f, *fit_plate(f, a, D, F)[:2]) for n, f in RIVALS.items() if n != "race_plate"}
+    return {"race_plate": (RIVALS["race_plate"], PRESET["H_Pa_per_m"], PRESET["P_Pa"])} | fit
+
+
+def typical(snow):
+    """Federolf's straight line for a kind of snow, mean pressure = B + A x depth, as (edge, depth, force on the plate) at 30 and 55 deg and 3, 5, 10 and 15 mm."""
+    q = {(r["what"], r["edge_deg"]): float(r["value"]) * 1e6 for r in table("federolf2005_fits.csv")}
+    g = [(math.radians(e), d * 1e-3, q[f"B_{snow}", "all"] + q[f"A_{snow}", "<=40" if e <= 40 else ">40"] * d) for e in (30, 55) for d in (3, 5, 10, 15)]
+    a, D, p = np.array(g).T
+    return a, D, p * PLATE_L * D / np.sin(a)
+
+
+def slope_19(depth=5e-3):
+    """Fig 49, 19 runs on one slope: mean pressure at 5 mm by edge angle. Mean of B plus mean of A x depth, because the paper does not pair them."""
+    q = {}
+    for r in table("federolf2005_fits.csv"):
+        if r["what"] in "AB":
+            q.setdefault((r["what"], int(r["edge_deg"])), []).append(float(r["value"]) * 1e6)
+    e = sorted({x[1] for x in q})
+    p = np.array([np.mean(q["B", x]) + np.mean(q["A", x]) * depth * 1e3 for x in e])
+    a, D = np.radians(np.array(e, float)), np.full(len(e), depth)
+    return a, D, p * PLATE_L * D / np.sin(a)
+
+
+def one_factor(model, F):
+    """The k that minimises the relative error of k x model."""
+    r = model / F
+    return float(r.sum() / (r * r).sum())
+
+
+def fig5_fixed(H, S, name):
+    """Fig 5 at 45 deg with nothing fitted: RMSE in N over all 7 loads, side free and held."""
+    e, F = fig5(45)
+    S0 = {"race_plate": ceiling(S, math.pi / 4), "0.40 MPa, as the cores": 0.40e6, "no ceiling": OFF}.get(name, S)
+    law = next(iter(laws().values()))
+    return S0, [rmse(press_load(law, e, 45, H, S0, held) - F) for held in (False, True)]
+
+
+def ceiling_table():
+    """Rows of dicts: every published pressing test against the filed preset and its rivals. Protocol: docs/streams/b2-val-snow.md, section 1."""
+    law, rows = next(iter(laws().values())), []
+    sets = {"C second hard piste, 30 and 55 deg": plate_runs("40")[1:], "D slope, 19 runs, 15 to 70 deg": slope_19(), "D typical average piste": typical("average"), "E indoor hall": typical("neuss")}
+    for name, (form, H, S) in rival_numbers().items():
+        row = {"law": name, "H": H, "S": S}
+        _, a, D, F = plate_runs("68")
+        row["A racing piste"] = rmse(plate_force(FORMS[form], a, D, H, S) / F - 1)
+        left = []
+        for x in np.unique(a):
+            k = a == x
+            h, s, _ = fit_plate(form, a[~k], D[~k], F[~k])
+            left.append(rmse(plate_force(FORMS[form], a[k], D[k], h, s) / F[k] - 1))
+        row["A angle left out"] = rmse(left)
+        S0, fixed = fig5_fixed(H, S, name)
+        row["B H fitted, worse side, N"] = max(x[3] for x in press(law, 45, S0))
+        row["B nothing fitted, free / held, N"] = tuple(fixed)
+        for n, (a, D, F) in sets.items():
+            m = plate_force(FORMS[form], a, D, H, S)
+            k = one_factor(m, F)
+            row[n] = (rmse(m / F - 1), k, rmse(k * m / F - 1))
+        rows.append(row)
+    return rows
+
+
 if __name__ == "__main__":
     for r in run(IDS):
         print(f"{r.id:20s} {r.core or 'law'}  {r.value:.3g}  {r.fitted}  dumb {({k: round(v, 2) for k, v in r.baselines.items()})}  {r.note}")
@@ -316,3 +401,6 @@ if __name__ == "__main__":
     print("\n  run: mean pressure at 5 mm (MPa), rise (MPa/mm), deepest (mm)")
     for x in plateau_levels():
         print("  fig %s %-5s %d deg  %.2f  %+.3f  %.0f" % x)
+    print("\nFiled preset and rivals, all fitted on the racing piste. (nothing fitted, k, with one factor k)")
+    for r in ceiling_table():
+        print("  " + "  ".join(f"{k}: " + (f"{v:.3g}" if isinstance(v, float) else v if isinstance(v, str) else " / ".join(f"{x:.3g}" for x in v)) for k, v in r.items()))

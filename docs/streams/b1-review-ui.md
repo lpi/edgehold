@@ -1,5 +1,7 @@
 # Stream Write-Up: `b1-review-ui`
 
+> **Partly out of date.** The page was repaired after two reviews: see [b2-page.md](b2-page.md) and the top of `web/js/app.js` for the interface. The example day, delete, status and Day view described below are the old ones.
+
 **Agent:** `b1-review-ui` (Gemini Neon)  
 **Owned paths:** `web/`, `docs/streams/b1-review-ui.md`  
 **Scope:** Offline, zero-build, zero-network chairlift review UI (`HTML`, `CSS`, plain ES modules) for Edgehold.

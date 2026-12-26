@@ -7,7 +7,7 @@ from ...frames import G, qmatrix
 from ..api import SoleReaction
 from . import kernel as k
 from .beam import make_beam, shapes
-from .contact import MV, TRIM, snow_params
+from .contact import MV, NO, TRIM, snow_params
 
 GRAVITY = np.array([0.0, 0.0, -G])
 ZERO = np.zeros(3)
@@ -30,7 +30,7 @@ class CoreA:
         n, live = 3 * nodes, int((ski.tip - ski.tail + 1.0) / self.ds) + 8
         self.sp = k.snowpack(2 * live)
         self.lo = self.hi = 0
-        self.tol = 1e-13 / (self.sn[4] * ski.waist * (ski.tip - ski.tail))
+        self.tol = 1e-11 / (self.sn[4] * ski.waist * (ski.tip - ski.tail))
         self.trim = TRIM * snow.S0 / self.sn[4] if snow.S0 < 1e9 else 1e-9
         self.d, self.dd, self.d2 = np.zeros(n), np.zeros(n), np.zeros(n)
         self.under = np.zeros(n)  # height of the centre line under the boot from the beam unknowns
@@ -44,12 +44,12 @@ class CoreA:
         self.left = np.zeros(4)  # work left in the snow behind the ski: base, wall, friction across (J), length of track (m)
         self.book = np.zeros(3)  # J lost so far: cut, pack, glide
         f = np.zeros
-        self.wk = (f(16 * k.NSEED), f(k.NOUT), f(16 * k.NOUT), f(13), f(20), f(12))
+        self.wk = (f(16 * k.NSEED), f(k.NOUT), f(16 * k.NOUT), f(NO), f(NO), f(NO), f(12), f(6), f(2 * live), f((2 * live, 6)))
         self.big = (f((n, 11)), f(n), f(n), f((n, 4)), f(n), f((6, n)), f((n, 12)), f((n, 21)), f((2, n)), f(n), f(n))
         self.diag, self.FX, self.res = f((2 * live, k.NDIAG)), f((6, 18)), f(15)
         self.ty, self.tz = f(4 * MV), f(4 * MV)
         self.last = None
-        self.rounds = 0
+        self.rounds = self.shown = 0
 
     def _hang(self, R, a, dw):
         """Shape of the ski held still in the air."""
@@ -98,6 +98,7 @@ class CoreA:
                                self.d, self.dd, dm, ddm, d, dd, d2, self.tol, self.res, self.FX, self.diag, self.wk, self.big, J, out, power, hot)
         self.guess, self.moved = d, (p, R, move)
         info = self._info(p, R, out, power, d, dt)
+        self.shown = hi - lo
         self.last = (lo, hi, d, dd, d2, p, X, dt, power, info)
         return SoleReaction(out[:3], out[3:6], J[:, :6], J[:, 6:12], J[:, 12:], out[6:9], info)
 
@@ -123,6 +124,9 @@ class CoreA:
         R, v = self.moved[1], self.S @ self.moved[2][0]
         lo, hi = k.accept(self.beam, self.sn, self.sp, lo, hi, self.ds, dt, self.diag, p, X, 0.2, self.trim, self.ty, self.tz, self.left,
                           self.d, self.dd, *(self.where or (p, R, p)), d, dd, R, v, self.where is None)
+        lo, hi, new = k.relay(self.beam, self.sn, self.sp, lo, hi, self.ds, d, p, R, self.trim, self.ty, self.tz, self.left, 0.2)
+        if new and self.terrain.bump is not None:
+            self._bumps(lo, hi)
         self.lo, self.hi, self.pose, self.where = lo, hi, (p, X), (p, R, v)
         self.old = (self.d, self.dd) if self.dt_old else None
         self.d, self.dd, self.d2, self.dt_old = d, dd, d2, dt
@@ -145,6 +149,5 @@ class CoreA:
 
     def strips(self):
         """Per station of the last trial: base force, wall force, friction across and along (N/m), v_out, v_sink, v_t, v_along, v_cut (m/s), depth, sideways position,
-        signed edge, x, power into the snow (W/m), and the length each station stands for."""
-        lo, hi = self.last[:2] if self.last else (self.lo, self.hi)
-        return self.diag[: hi - lo].copy()
+        signed edge, x, power into the snow (W/m), and the length of edge each station stands for (longer than its share of the ski axis on the shovel); all per metre of edge."""
+        return self.diag[: self.shown].copy()

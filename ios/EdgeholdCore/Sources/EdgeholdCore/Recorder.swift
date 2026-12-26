@@ -17,11 +17,15 @@ public final class Recorder: SensorSink {
     public private(set) var recording = false
     public private(set) var failure: String?
     public var onStatus: (String, String) -> Void = { _, _ in }          // source name, text
+    public var onDetail: (String) -> Void = { _ in }                      // the system's own words for an error: for a log, not for the skier
     public var onFinished: () -> Void = {}                                // a part was finished, or a finished one grew
     var files: [Open] = []
     private var sources: [SensorSource] = [], streams: [StreamHead] = [], session = "", now: () -> Int64
     private var offset: [Epoch: Int64] = [:]  // smallest arrival minus device time: device clock to host clock, never early
     private var mounts: [Event] = [], stillSince: Int64?
+    private var examples = Set<UInt8>()  // streams of a played example: they never share a file with real ones
+    private var playing: Bool { sources.contains { $0.isExample } }
+    private var current: [StreamHead] { streams.filter { examples.contains($0.id) == playing } }
     private var grew = false
     static let softNs: Int64 = 600_000_000_000, hardNs: Int64 = 1_800_000_000_000, stillNs: Int64 = 30_000_000_000, waitNs: Int64 = 900_000_000_000
 
@@ -36,15 +40,29 @@ public final class Recorder: SensorSink {
 
     // MARK: start and stop
 
-    public func add(_ s: SensorSource) { sources.append(s); s.start(self) }
-    public func remove(_ s: SensorSource) { s.stop(); sources.removeAll { $0 === s } }
+    /// A real sensor ends a played example, and an example does not start beside a real sensor. Either way a new file begins, so that `source: example` is true for all of a file.
+    public func add(_ s: SensorSource) {
+        if s.isExample, sources.contains(where: { !$0.isExample }) { onStatus(s.name, "Not played while a real sensor is on"); return }
+        if !s.isExample { for e in sources where e.isExample { remove(e); onStatus(e.name, "Ended, a real sensor is on") } }
+        let was = playing
+        sources.append(s)
+        if recording && playing != was { rotate() }
+        s.start(self)
+    }
+    public func remove(_ s: SensorSource) {
+        guard sources.contains(where: { $0 === s }) else { return }
+        s.stop()
+        let was = playing
+        sources.removeAll { $0 === s }
+        if recording && playing != was { rotate() }
+    }
 
     public func startDay() throws {
         guard !recording else { return }
         session = Recorder.day(now())
-        streams = []; mounts = []; stillSince = nil
+        streams = []; mounts = []; stillSince = nil; examples = []
         for f in files where f.head.session == session {  // the app was restarted: go on with the same day
-            streams = f.head.streams
+            for s in f.head.streams where !streams.contains(s) { streams.append(s); if f.head.source == "example" { examples.insert(s.id) } }
             for c in (try? SkrFile(Data(contentsOf: f.part.url)))?.chunks ?? [] {
                 switch c {
                 case .event(let e): if e.kind == .mountChanged && !mounts.contains(e) { mounts.append(e) }
@@ -58,7 +76,7 @@ public final class Recorder: SensorSink {
         do { try newPart() } catch { recording = false; throw error }
     }
 
-    public func stopDay() { if recording { sync(); close(); recording = false; onFinished() } }
+    public func stopDay() { if recording { flush(last: true); sync(); close(); recording = false; onFinished() } }
 
     /// The skier tapped Review: finish this part so that it can be analysed. Recording goes on in the next one.
     public func review() { if recording { rotate() } }
@@ -67,9 +85,10 @@ public final class Recorder: SensorSink {
 
     public func attach(_ h: StreamHead, from: SensorSource) -> UInt8 {
         var h = h
-        for s in streams { h.id = s.id; if s == h { return s.id } }
+        for s in streams where examples.contains(s.id) == from.isExample { h.id = s.id; if s == h { return s.id } }
         h.id = (streams.map(\.id).max()).map { $0 + 1 } ?? 0
         streams.append(h)
+        if from.isExample { examples.insert(h.id) }
         if recording { widen() }  // the header stands at the start of a file, so a new sensor needs a new file
         return h.id
     }
@@ -111,7 +130,7 @@ public final class Recorder: SensorSink {
         guard recording else { return }
         if sync() { for s in sources { s.persisted() } }
         let t = now(), age = t - (files.last?.part.startNs ?? t)
-        if files.last?.head.streams != streams || age > Recorder.hardNs || (age > Recorder.softNs && t - (stillSince ?? t) > Recorder.stillNs) { rotate() }
+        if files.last?.head.streams != current || age > Recorder.hardNs || (age > Recorder.softNs && t - (stillSince ?? t) > Recorder.stillNs) { rotate() }
         if grew { grew = false; onFinished() }
     }
 
@@ -150,8 +169,8 @@ public final class Recorder: SensorSink {
 
     private func failed(_ e: Error) {
         let first = failure == nil
-        failure = "This phone cannot save data. Is it full? The boot sensors keep their own copy."
-        if first { onStatus("Phone", failure! + " (\(e))") }
+        failure = "This phone cannot save data. Is it full? What the bands send now is lost."
+        if first { onStatus("Phone", failure!); onDetail("\(e)") }
     }
 
     /// The part a block belongs to: the last one that has this stream and began before the block was measured.
@@ -175,12 +194,15 @@ public final class Recorder: SensorSink {
 
     /// The new part comes first: if it cannot be made, the old one goes on, and `tick()` tries again.
     private func rotate() {
+        flush(last: false)
         sync()
         let old = files.last { $0.part.endNs == nil }
         do { try newPart() } catch { failed(error); return }
         if let old { finish(old) }
         onFinished()
     }
+
+    private func flush(last: Bool) { for s in sources { s.flush(last: last) } }
 
     private func close() { if let f = files.last, f.part.endNs == nil { finish(f) } }
 
@@ -195,7 +217,7 @@ public final class Recorder: SensorSink {
     private func newPart(carrying: [Chunk] = [], from old: [Epoch: Int64]? = nil, startNs: Int64? = nil) throws {
         let t = now(), stamp = Recorder.utc(t), n = (files.last { $0.head.session == session }.flatMap { Int($0.part.name.dropLast(4).suffix(3)) } ?? 0) + 1
         let u = folder.appendingPathComponent("\(session)_\(String(format: "%03d", n)).skr")
-        let head = FileHead(session: session, createdUtc: stamp, source: "device", app: "edgehold-ios", streams: streams)
+        let head = FileHead(session: session, createdUtc: stamp, source: playing ? "example" : "device", app: "edgehold-ios", streams: current)
         // Where each sensor's own clock stands now. Kept in the file, so that late data finds its part even after the app was killed.
         let from = old ?? offset.mapValues { t - $0 }
         let marks = Json.object(Dictionary(uniqueKeysWithValues: from.map { ("\($0.key.stream)/\($0.key.epoch)", .int($0.value)) }))

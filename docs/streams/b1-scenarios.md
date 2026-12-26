@@ -1,11 +1,14 @@
 # b1-scenarios: labelled runs from three sources
 
+*Corrected on 26 December 2026 (b2-scoring): the edited source is no longer unseen. Constants of the metrics and of the attitude estimate were chosen on it, so results on it are development results. Fresh faults come from skiers D and E, once
+([CRITERIA.md](../../validation/CRITERIA.md), section 8). Gentle edited runs, wedges among them, now lie on a slope of 6 to 11° instead of the race hill's 17°; files made before that in `derived/runs` are out of date.*
+
 Everybody needs runs whose answer is known. If they all came from one generator, code would learn that generator. So there are three sources, and the split is by source.
 
 | Source | What it is | Use | What it cannot show |
 |---|---|---|---|
 | `drawn` | Smooth curves with exact derivatives, 80 made-up skiers | **tune** | Anything about real skiing. No snow, no dynamics, no vibration |
-| `edited` | Real giant slalom of instructors A, B and C with one thing changed | **test** | More than three people. The change itself is ours, not a learner's |
+| `edited` | Real giant slalom of instructors A, B and C with one thing changed | **test**, in fact development since round 1 | More than three people. The change itself is ours, not a learner's |
 | `simulated` | b1-skier-sim's skier on two skis in snow | **test** | No library: the simulator still falls, see the end |
 
 Drawn and edited runs share my definitions of the faults. A detector that finds "my" stem in both has not been shown to find a real one.
@@ -127,4 +130,4 @@ Each measured run is split into path, boot offsets, heading, pitch, roll, cuff f
 - Wedges and stems made on either core will brake a little too little, at most about 0.02 of the load: the trench law does not charge a tail that swings inward while loaded (#497, #499).
 - The simulator's branch has five wash-out causes. Its load cause is split into weight too far ahead and weight on the inside ski, and it has no icy patch. The adapter does not know these yet.
 
-So tests on role `test` mean three instructors in giant slalom, edited. No source here contains a real learner.
+So tests on role `test` mean three instructors in giant slalom, edited, and by now tuned on. No source here contains a real learner.

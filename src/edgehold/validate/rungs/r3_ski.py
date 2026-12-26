@@ -1,6 +1,6 @@
 """Rung 3: ski bending, turn radius and track depth.
 
-r3a.bend          no data: needs a bend test of a real ski
+r3a.bend          bench test of one real ski (Thorwartl 2021), five loads. Any linear beam passes, so it can only read WEAK
 r3b.radius_skill  measured arcs of P. Federolf's thesis (ETH 2005): one skier, two turns, edge, load and path of both skis
 r3b.reid_spread   direction only, against summary numbers of Reid 2020: below 45 deg edge a slalom ski leaves sidecut x cos(edge) far more than above it
 r3c.track_depth   no data: predictions are filed in validation/predictions before the first ski day
@@ -9,17 +9,19 @@ Protocols, written before the numbers: docs/streams/b1-val-snow.md. `Glider` ste
 from __future__ import annotations
 
 import math
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.optimize import least_squares
 
 from ...frames import G, X, Y, Z, qaxis, qmatrix, qmul, qrot
-from ...sim.api import SNOWS, Ski, Snow, Terrain, make_core
+from ...sim.api import CORES, SNOWS, Ski, Snow, Terrain, make_core
 from ...sim.guided import GAMMA
 from ..api import NotInThisCopy, Result
-from .r2_snow import laws, rmse, sha, table
+from .r2_snow import laws, plate_snow, rmse, sha, table
 
 IDS = ("r3a.bend", "r3b.radius_skill", "r3b.reid_spread", "r3c.track_depth")
 OFF = 1e12
@@ -140,14 +142,13 @@ LOW, HIGH = (20, 30, 40), (50, 60, 70)
 REID_SNOWS = {"race 0.40": SNOWS["race"], "recreational 0.086": SNOWS["recreational"], "recreational 0.04": Snow(S0=0.04e6)}
 
 
+PLATE_K = {"race_plate": 1.0, "average": 0.27, "hall": 0.068}  # the filed ceiling times the one factor each of Federolf's snows needs (r2_snow.ceiling_table)
+
 STEER, STEER_K = math.radians(4), 6000.0  # the skier turns the ski back when its attack passes 4 deg, 105 N m per further degree
 
 
-def free_ski(core, deg, snow, T=4.0, dt=1 / 416, nodes=41, V=REID["V"], N=REID["N"], ski=None, steer=True):
-    """One ski at a held edge under a point mass that is free sideways, held at speed V. Returns the steady state over the last quarter.
-    steer=False leaves yaw to the snow alone: a ski that must slip then turns broadside."""
-    ski = ski or Ski(sidecut=REID["sidecut"])
-    e, m = math.radians(deg), N / G
+def tow(ski, m, V, steer=True):
+    """What acts on a ski carrying a point mass m besides gravity and snow: speed held at V and, with steer, attack held near 4 deg."""
 
     def pull(s, u):
         """Keeps the speed with a force along the path and the attack near 5 deg or less with a yaw moment. The ski's own weight is taken off, so that the snow carries N."""
@@ -163,6 +164,16 @@ def free_ski(core, deg, snow, T=4.0, dt=1 / 416, nodes=41, V=REID["V"], N=REID["
             ds[3, 3], du[3, :2] = -STEER_K, STEER_K * np.array([-u[1], u[0]]) / v**2
         return f, du, ds
 
+    return pull
+
+
+def free_ski(core, deg, snow, T=4.0, dt=1 / 416, nodes=41, V=REID["V"], N=REID["N"], ski=None, steer=True):
+    """One ski at a held edge under a point mass that is free sideways, held at speed V. Returns the steady state over the last quarter.
+    steer=False leaves yaw to the snow alone: a ski that must slip then turns broadside."""
+    ski = ski or Ski(sidecut=REID["sidecut"])
+    e, m = math.radians(deg), N / G
+
+    pull = tow(ski, m, V, steer)
     b = Glider([(make_core(core, ski, snow, Terrain(), nodes), (0, 0, 0), e)], Terrain(), m, free=(1, 1, 1, 1, 1, 0), pull=pull)
     z0 = ski.half_width(0) * math.sin(e)
     t, s, u, k = b.run([0, 0, z0, 0, 0, 0], [V, 0, 0, 0, 0, 0], T, dt)
@@ -205,17 +216,19 @@ def reid(core):
         return Result("r3b.reid_spread", None, note="no core with trial() yet")
     if (cost := cpu_cost(core)) > TOO_SLOW:
         return Result("r3b.reid_spread", None, "none", [], dumb, core=core, note=f"trial() of this core takes {cost:.0f} CPU s per simulated second and slows down along the track; 72 s are needed")
-    with ProcessPoolExecutor(4) as ex:
-        jobs = {(n, e): ex.submit(free_ski, core, e, s) for n, s in REID_SNOWS.items() for e in LOW + HIGH}
-        cases = {n: [jobs[n, e].result() for e in LOW + HIGH] for n in REID_SNOWS}
+    snows = {n: {e: s for e in LOW + HIGH} for n, s in REID_SNOWS.items()} | {f"NOT SCORED {n}": {e: plate_snow(math.radians(e), k) for e in LOW + HIGH} for n, k in PLATE_K.items() if n != "hall"} | {"NOT SCORED no ceiling": {e: Snow(S0=OFF) for e in LOW + HIGH}}
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as ex:
+        jobs = {(n, e): ex.submit(free_ski, core, e, s) for n, q in snows.items() for e, s in q.items()}
+        cases = {n: [jobs[n, e].result() for e in LOW + HIGH] for n in snows}
     out, say = {}, []
-    for name in REID_SNOWS:
+    for name in snows:
         c = cases[name]
         bad = [x["deg"] for x in c if not x["steady"]]
         turned = [x["deg"] for x in c if abs(x["attack"]) >= 5]
         ratio, lo, hi = spread_ratio({x["deg"]: x["R"] for x in c})
-        out[name] = ratio
-        say.append(f"{name}: {ratio:.1f} ({lo:.1f} / {hi:.1f} m), R " + " ".join(f"{x['R']:.1f}" for x in c) + (f", not steady at {bad}" if bad else "") + (f", attack 5 deg or more at {turned}" if turned else ""))
+        if name in REID_SNOWS:
+            out[name] = ratio
+        say.append(f"{name}: {ratio:.1f} ({lo:.1f} / {hi:.1f} m), R " + " ".join(f"{x['R']:.1f}" for x in c) + ", depth mm " + " ".join(f"{1e3 * x['depth']:.1f}" for x in c) + (f", not steady at {bad}" if bad else "") + (f", attack 5 deg or more at {turned}" if turned else ""))
     return Result("r3b.reid_spread", min(out.values()), "Reid 2020 (PMC7739813), published errors 42 and 71.5 m below 45 deg, 2.5 and 6.4 m above", [], dumb, core=core,
                   blind_to="the snow law", note="S0 in MPa. " + "; ".join(say) + ". Can break a law, cannot support one")
 
@@ -281,10 +294,12 @@ def skill(model, dumb, real, edge):
 
 
 def carve_radii(law, A, snow=FED_SNOW, ski=FED_SKI, de=0.0):
+    """snow: one Snow for all arcs, or a function of the edge angle in rad."""
     r = []
     for x in A:
         try:
-            r.append(float(law.steady_carve(math.radians(x["edge"] + de), x["load"], x["speed"], x["cop"], ski, snow, 41)["radius"]))
+            a = math.radians(x["edge"] + de)
+            r.append(float(law.steady_carve(a, x["load"], x["speed"], x["cop"], ski, snow(a) if callable(snow) else snow, 41)["radius"]))
         except Exception:  # a case the core cannot carry; it must show, not vanish
             r.append(math.nan)
     return np.array(r)
@@ -305,14 +320,17 @@ def radius_skill(core, law):
     s = skill(R, howe, real, edge)
     o = np.array([x["outer"] for x in A])
     so = skill(R[o], howe[o], real[o], edge[o])
-    note = (f"{n}. Skill {s['high']:.2f} above and {s['low']:.2f} below 45 deg; loaded outside ski only {so['high']:.2f} and {so['low']:.2f}. RMSE model {rmse(R - real):.1f} m, sidecut x cos(edge) {rmse(howe - real):.1f} m. "
+    beside = {k: skill(carve_radii(law, A, q), howe, real, edge) for k, q in (("filed ceiling x 0.068", lambda a: plate_snow(a, PLATE_K["hall"])), ("no ceiling", Snow(S0=OFF)))}
+    note = ("".join(f"NOT SCORED, {k}: skill {q['high']:.2f} above and {q['low']:.2f} below 45 deg. " for k, q in beside.items()) + f"{n}. Skill {s['high']:.2f} above and {s['low']:.2f} below 45 deg; loaded outside ski only {so['high']:.2f} and {so['low']:.2f}. RMSE model {rmse(R - real):.1f} m, sidecut x cos(edge) {rmse(howe - real):.1f} m. "
             + "Heading change per ski and turn, measured / core / sidecut x cos(edge), deg: " + ", ".join(f"{a[2]:.0f} / {a[3]:.0f} / {b[3]:.0f}" for a, b in zip(turned(A, R), turned(A, howe))) + ". "
             "criteria.json calls this row no_data; the data were found on 25 December 2026")
     return Result("r3b.radius_skill", None if not np.isfinite(R).all() else min(s.values()), sha("federolf2005_run.csv"), [], dumb, spread="one skier, one run, one snow", blind_to="grip: steady_carve cannot slip", note=note, core=core)
 
 
 def run(ids):
-    out = [Result(i, None, "none", note=n) for i, n in (("r3a.bend", "no bend test of a real ski"), ("r3c.track_depth", "first ski day; predictions are in validation/predictions")) if i in ids]
+    out = [Result("r3c.track_depth", None, "none", note="first ski day; predictions are in validation/predictions")] if "r3c.track_depth" in ids else []
+    if "r3a.bend" in ids:
+        out.append(bend())
     for core, law in laws().items():
         if "r3b.radius_skill" in ids:
             try:
@@ -346,43 +364,197 @@ def reid_direct(core=None):
 
 
 
+# ---------------------------------------------------------------- r3a.bend: the bench test of an Atomic Redster G7 with its binding, Thorwartl 2021
+
+SPAN, PRESS_AT = 1.65, 0.725  # m: supports apart, force from the rear support (middle of the binding)
+
+
+def bench(what):
+    return np.array([(float(r["load_N"]), float(r["x_mm"] or "nan") * 1e-3, float(r["value"])) for r in table("thorwartl2021_bench.csv") if r["what"] == what])
+
+
+def bench_moment(x):
+    """Bending moment per newton at x from the rear support."""
+    return np.where(x < PRESS_AT, x * (SPAN - PRESS_AT), PRESS_AT * (SPAN - x)) / SPAN
+
+
+def bench_stiffness():
+    """x from the middle of the binding and EI = change of moment / change of curvature between 100 and 230 N, which removes the rest shape. The point next to each support is left out: the laser did not reach it."""
+    q = bench("curvature")
+    hi, lo = (q[q[:, 0] == f][:, 1:] for f in (230, 100))
+    return hi[1:-1, 0] - PRESS_AT, (130 * bench_moment(hi[:, 0]) / (hi[:, 1] - lo[:, 1]))[1:-1]
+
+
+def peak_deflection(EI):
+    """Largest deflection per newton on the bench, m; EI as a function of x from the middle of the binding."""
+    x = np.linspace(0, SPAN, 1651)
+    k = bench_moment(x) / EI(x - PRESS_AT)
+    w = np.cumsum(np.cumsum(k)) * (x[1] - x[0]) ** 2
+    return float((x / SPAN * w[-1] - w).max())
+
+
+@dataclass(frozen=True)
+class BenchSki(Ski):
+    """The G7 with its measured stiffness, 60 N m^2 assumed at both ends, and its ends where the bench test shows them."""
+    tail: float = -0.741
+    tip: float = 1.079
+    sidecut: float = 19.6
+
+    def EI(self, x):
+        xs, EI = bench_stiffness()
+        return np.interp(np.asarray(x, float), np.r_[self.tail, xs, self.tip], np.r_[60.0, EI, 60.0])
+
+
+def bend():
+    q = bench("peak")
+    F, d = q[:, 0], q[:, 2] * 1e-3
+    ours = peak_deflection(G7.EI)
+    worst = lambda per_N: max(abs(per_N[i] * F[j] / d[j] - 1) for i in range(len(F)) for j in range(len(F)) if i != j)
+    fit = d / F  # one number: a factor on our whole stiffness, so that the load it is fitted on is met exactly
+    xs, EI = bench_stiffness()
+    return Result("r3a.bend", worst(fit), sha("thorwartl2021_bench.csv"), ["one factor on EI(x) from one load; the worst choice of that load counts"], {"deflection in proportion to the load, no ski in it": worst(fit)},
+                  spread="read off a figure, 0.3 mm of 26 to 58", blind_to="the shape of EI(x): any linear beam passes",
+                  note=f"Atomic Redster G7 with binding, 100 to 230 N. Seen data: our EI was fitted to three numbers of this test. Without the factor our ski, at this ski's length, sags {1e3 * ours * 230:.0f} mm at 230 N, measured {1e3 * d[-1]:.0f}. Measured EI in the middle {EI[np.abs(xs) < 0.1].mean():.0f} N m^2, ours {Ski().EI_mid:.0f}. "
+                       "criteria.json calls this row no_data; the paper's figures were read on 26 December 2026")
+
+
+# ---------------------------------------------------------------- why the real ski bends more: causes one at a time, not a criterion. Protocol: docs/streams/b2-val-snow.md, section 2
+
 G7 = Ski(tail=-0.85, tip=0.97, sidecut=19.6)
-BEND_SNOWS = {"ceiling 0.086 MPa": SNOWS["recreational"], "ceiling 0.30 MPa": Snow(S0=0.30e6), "no ceiling": Snow(S0=OFF)}
+SKETCH = np.array([-0.56, -0.44, -0.32, 0.32, 0.44, 0.56])  # sensor places of round 1, from a cartoon in the snow paper
+PLACES = np.array([0.072, 0.192, 0.311, 1.178, 1.298, 1.418]) - PRESS_AT  # the same foils on the scale of the bench paper
+STATES = {"outer": (56.0, 1340.0), "inner": (53.0, 647.0), "steered": (42.0, 831.0)}
 
 
-def bending(law, snow, ski=G7, load=1340.0, deg=56.0, attack=0.0):
-    """Mean bending curvature over each 100 mm sensor of Thorwartl 2023, from the shape a core returns. attack (deg, negative on the right edge): a ski that slips a little."""
+def bend_snow(name, deg):
+    """recreational | average (filed ceiling x 0.27) | weak F: every strength of recreational snow times F | none"""
+    if name.startswith("weak"):
+        f, s = float(name.split()[1]), SNOWS["recreational"]
+        return replace(s, S0=f * s.S0, S90=f * s.S90)
+    return {"recreational": SNOWS["recreational"], "average": plate_snow(math.radians(deg), PLATE_K["average"]), "none": Snow(S0=OFF)}[name]
+
+
+def measured_bending():
+    out = {r["state"].split("_")[1] if r["state"] != "inner_carve" else "inner": np.array([float(r[f"L{i}"]) for i in range(1, 7)]) for r in table("thorwartl2023_states.csv")}
+    return {"outer": np.array([float(q["curvature_per_m"]) for q in table("thorwartl2023_curvature.csv")])} | out
+
+
+def sensor_curvature(x, w, places):
+    """Mean bending curvature over each 100 mm sensor."""
+    slope = lambda s: np.interp(s, (x[1:] + x[:-1]) / 2, np.diff(w) / np.diff(x))
+    return (slope(places + 0.05) - slope(places - 0.05)) / 0.10
+
+
+def bending(law, snow, ski=G7, load=1340.0, deg=56.0, attack=0.0, places=SKETCH):
+    """load: along the base normal. attack (deg): a ski that slips, 0 for a clean carve. Returns curvatures and depth under the boot."""
     if attack:
-        d = math.degrees(max(np.interp(deg, *np.transpose(snow.tilt_deg)) * math.pi / 180, math.atan(snow.mu)))
-        r = law.steady_skid(math.radians(deg), math.radians(attack), load * math.cos(math.radians(deg + d)) / math.cos(math.radians(d)), 10.0, ski, snow, 81)
+        d = max(np.interp(deg, *np.transpose(snow.tilt_deg)) * math.pi / 180, math.atan(snow.mu))
+        r = law.steady_skid(math.radians(deg), -math.radians(attack), load * math.cos(math.radians(deg) + d) / math.cos(d), 10.0, ski, snow, 81)
     else:
         r = law.steady_carve(math.radians(deg), load, 10.0, 0.0, ski, snow, 81)
-    x, w = np.asarray(r["x"], float), np.asarray(r["w"], float)
-    slope = lambda s: np.interp(s, (x[1:] + x[:-1]) / 2, np.diff(w) / np.diff(x))
-    c = np.array([float(q["x_m"]) for q in table("thorwartl2023_curvature.csv")])
-    return (slope(c + 0.05) - slope(c - 0.05)) / 0.10
+    return sensor_curvature(np.asarray(r["x"], float), np.asarray(r["w"], float), places), float(r["depth"])
 
 
-def bending_table(law):
-    real = np.array([float(q["curvature_per_m"]) for q in table("thorwartl2023_curvature.csv")])
-    err = lambda k: rmse(k - real) / rmse(real)
-    soft, stiff = (Ski(tail=G7.tail, tip=G7.tip, sidecut=G7.sidecut, EI_mid=G7.EI_mid * f, EI_end=G7.EI_end * f) for f in (0.5, 2.0))
-    out = {"measured": (real, 0.0), "tan(edge) / sidecut": (np.full(6, math.tan(math.radians(56)) / 19.6), None)}
-    for n, s in BEND_SNOWS.items():
-        out[n] = (bending(law, s), None)
-    mid = BEND_SNOWS["ceiling 0.30 MPa"]
-    out |= {"0.30, load x1.2": (bending(law, mid, load=1.2 * 1340), None), "0.30, stiffness x0.5": (bending(law, mid, soft), None), "0.30, stiffness x2": (bending(law, mid, stiff), None)}
-    out |= {f"{n}, attack 4 deg": (bending(law, s, attack=-4.0), None) for n, s in BEND_SNOWS.items()}  # added after seeing that a clean carve bends far too little
-    return {n: (k, err(k)) for n, (k, _) in out.items()}
+def bumps(rms, seed, waves=60):
+    """Rough piste: plane waves 0.15 to 2 m long in all directions, slope alike at all lengths."""
+    g = np.random.default_rng(seed)
+    k, way, ph = 2 * math.pi / np.exp(g.uniform(math.log(0.15), math.log(2), waves)), g.uniform(-math.pi, math.pi, waves), g.uniform(0, 2 * math.pi, waves)
+    A = (1 / k) * rms / math.sqrt((1 / k**2).sum() / 2)
+
+    def height(x, y):
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+        return (A * np.cos(x[..., None] * k * np.cos(way) + y[..., None] * k * np.sin(way) + ph)).sum(-1)
+
+    return height
+
+
+def bending_moving(snow, ski=G7, places=SKETCH, rate=0, rms=0.0, seed=0, load=1340.0, deg=56.0, V=10.0, dt=1 / 832):
+    """Core A only: curvature while the edge rolls through `deg` at `rate` deg/s (from 30 deg, or 75 if falling; 190 starts on the other edge), or the mean over 1.5 s on bumps."""
+    e0 = math.radians(deg if not rate else {190: -deg}.get(rate, 30.0 if rate > 0 else 75.0))
+    ter, m = Terrain(bump=bumps(rms, seed) if rms else None), load * math.cos(math.radians(deg)) / G
+    core = make_core("a", ski, snow, ter, 81)
+    b = Glider([(core, (0, 0, 0), 0.0)], ter, m, free=(1, 1, 1, 1, 1, 0), pull=tow(ski, m, V))
+    _, s, u, _ = b.run([0, 0, ski.half_width(0) * abs(math.sin(e0)) + 3 * rms, 0, 0, e0], [V, 0, 0, 0, 0, 0], 0.5 if rms else 1.0, dt)
+    s, u, got = s[-1], u[-1].copy(), []
+    u[5] = math.radians(rate)
+    x = np.linspace(ski.tail, ski.tip, 81)
+    for _ in range(round((1.5 if not rate else abs(math.radians(deg) + math.copysign(0.06, rate) - e0) / abs(u[5])) / dt)):
+        _, S, U, _ = b.run(s, u, dt, dt)
+        s, u = S[-1], U[-1]
+        if not rate or abs(math.degrees(s[5]) - deg) < 3:
+            got.append(sensor_curvature(x, core.d[0::3].copy(), places))
+    return np.mean(got, 0), math.nan
+
+
+def even_load(ski, load, places):
+    """Bending if the snow pressed evenly along the ski, one level behind the boot and one in front, so that the load balances at the boot."""
+    b, f = -ski.tail, ski.tip - ski.shovel
+    back = load / (b + b * b / f)
+    M = np.where(places < 0, back * (places + b) ** 2 / 2, back * (b / f) ** 2 * (f - places) ** 2 / 2)
+    return M / ski.EI(places)
+
+
+def bending_cases():
+    """name -> (state, factor on the measured values, function name, keywords)"""
+    soft, shift = BenchSki(tail=G7.tail, tip=G7.tip), replace(G7, tail=-0.741, tip=1.079)
+    real = dict(ski=BenchSki(), places=PLACES)
+    out = {}
+    for s in ("recreational", "average"):
+        q = dict(snow=s)
+        out |= {f"0 round 1 case, {s}": ("outer", 1, q), f"1 sole 0.05 m, {s}": ("outer", 1, q | dict(ski=replace(G7, sole=0.05))), f"4 measured x 0.78, {s}": ("outer", 0.78, q),
+                f"5 bench stiffness, {s}": ("outer", 1, q | dict(ski=soft)), f"6 bench places, {s}": ("outer", 1, q | dict(ski=shift, places=PLACES)), f"7 edge 66 deg, {s}": ("outer", 1, q | dict(deg=66.0)),
+                f"10 load x 1.5, {s}": ("outer", 1, q | dict(load=2010.0))}
+        out |= {f"2 attack {a} deg, {s}": ("outer", 1, q | dict(attack=a)) for a in (2, 4, 8, 15)}
+        out |= {f"3 edge rolling {r} deg/s, {s}": ("outer", 1, q | dict(rate=r)) for r in (100, 200, -100, -200, 190)}
+        out |= {f"9 bumps {1e3 * b:.0f} mm, {s}": ("outer", 1, q | dict(rms=b, seed=1)) for b in (0.003, 0.006)}
+        out |= {f"5+6, attack {a} deg, {s}, {n}": (n, 1, q | real | dict(attack=a)) for n in STATES for a in (0, 4, 8, 15)}
+    out |= {f"0 round 1 case, attack {a} deg, no ceiling": ("outer", 1, dict(snow="none", attack=a)) for a in (0, 8)}
+    out |= {f"8 strengths x {f}, attack {a} deg": ("outer", 1, dict(snow=f"weak {f}", attack=a)) for f in (0.5, 0.25) for a in (0, 8)}
+    out |= {f"5+6+8 x {f}, attack {a} deg, measured x {c}, {n}": (n, c, real | dict(snow=f"weak {f}", attack=a)) for f in (0.5, 0.25) for a in (0, 8) for c in (1, 0.78) for n in STATES}
+    return out
+
+
+def _bend(job):
+    import importlib
+
+    core, (state, factor, q) = job
+    deg, load = STATES[state]
+    q = dict(q)
+    d = q.get("deg", deg)
+    q |= dict(snow=bend_snow(q["snow"], d), deg=d, load=q.get("load", load))
+    try:
+        if "rate" in q or "rms" in q:
+            return bending_moving(**q)
+        return bending(importlib.import_module(CORES[core]), **q)
+    except Exception as e:  # a state the core cannot find; it must show
+        return np.full(6, math.nan), f"{type(e).__name__}: {e}"
+
+
+def bending_table(core="a"):
+    """Rows name -> (curvatures, error relative to the RMS measured value, depth under the boot in m)."""
+    real, cases = measured_bending(), bending_cases()
+    if core != "a":  # core B: only clean carves of a plain Ski. It has the stiffness formula of sim.api compiled in and silently ignores a measured EI(x)
+        cases = {n: c for n, c in cases.items() if not c[2].get("attack") and "rate" not in c[2] and "rms" not in c[2] and not isinstance(c[2].get("ski"), BenchSki)}
+    err = lambda k, m: rmse(k - m) / rmse(m)
+    out = {f"measured, {n}": (k, 0.0, math.nan) for n, k in real.items()}
+    out |= {f"no snow: {t}, {n}": (k, err(k, real[n]), math.nan) for n, (deg, N) in STATES.items() for t, k in (("tan(edge) / sidecut", np.full(6, math.tan(math.radians(deg)) / 19.6)), ("evenly loaded ski", even_load(BenchSki(), N, PLACES)))}
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as ex:
+        for (n, c), (k, d) in zip(cases.items(), ex.map(_bend, [(core, c) for c in cases.values()])):
+            out[n] = (k, err(k, c[1] * real[c[0]]), d)
+    return out
 
 
 if __name__ == "__main__":
+    import sys
+
     for core, law in laws().items():
-        M, rows = reid_direct(core)
-        print("Reid 2020, median radius at", *M[:, 0], "deg:", "10 m course", M[:, 1], " 13 m course", M[:, 2])
-        for n, (r, a, b) in rows.items():
-            print(f"  {n:32s} {np.round(r, 1)}  off by {100 * a:.0f} % and {100 * b:.0f} %")
-        if core:
-            print(f"core {core}: bending on snow, 1/m at L1 to L6, RMS error / RMS measured")
-            for n, (k, e) in bending_table(law).items():
-                print(f"  {n:24s} {np.round(k, 3)}  {100 * e:.0f} %")
+        if not core:
+            continue
+        if "bending" not in sys.argv:
+            M, rows = reid_direct(core)
+            print("Reid 2020, median radius at", *M[:, 0], "deg:", "10 m course", M[:, 1], " 13 m course", M[:, 2])
+            for n, (r, a, b) in rows.items():
+                print(f"  {n:32s} {np.round(r, 1)}  off by {100 * a:.0f} % and {100 * b:.0f} %")
+        print(f"core {core}: bending on snow, 1/m at L1 to L6, RMS error / RMS measured, depth under the boot")
+        for n, (k, e, d) in bending_table(core).items():
+            print(f"  {n:64s} {np.round(k, 3)}  {100 * e:4.0f} %  {d if isinstance(d, str) else f'{1e3 * d:.1f} mm'}", flush=True)

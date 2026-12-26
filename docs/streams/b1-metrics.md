@@ -1,5 +1,7 @@
 # b1-metrics: from tilt and turns to numbers a skier can trust
 
+*Changed since by [b2-metrics](b2-metrics.md): short holes are carried by the analysis, rhythm is judged by ratio, waits do not split a run, a level needs the present run too, limits of the boot lag in slow turns, and all numbers on faults found.*
+
 Owns `analysis/metrics.py`, `analysis/pipeline.py`, `tests/metrics`, and during the build stage the shared data interface (branch `iface-data`).
 
 ## Use

@@ -1,5 +1,7 @@
 # b1-skid: can boot sensors tell a carve from a skid or a wedge?
 
+*Changed since by [b2-metrics](b2-metrics.md): the skid part uses `align.to_host` like everybody else, and the washing tail was rerun after the axis repair of b2-attitude.*
+
 **Short answer: not well enough to tell a skier, yet.** On the only real turns with style labels, a frozen score separated carved from skidded recordings with AUC 0.73 (0.5 is chance, 1 is perfect).
 I had predicted 0.93 and set the miss line at 0.80, so this is a miss. The score measures something real, but one turn at a time it is too noisy, and those labels do not show that it works inside one skier.
 Everything here stays **research, never shown**. The first ski day can settle it.

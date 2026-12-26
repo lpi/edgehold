@@ -1,20 +1,29 @@
 {
  "id": "r1.plough",
- "value": 0.7592766017205176,
+ "value": 0.05731673207836474,
  "data": "none",
  "fitted": [],
  "baselines": {},
  "spread": "",
  "blind_to": "whether the physics is right",
- "note": "recreational flat glide: 0.27 J/m in, 0.28 left (-4.7%); recreational glide on a 10 deg edge: 3.84 J/m in, 9.23 left (-58.4%); recreational 45 deg carve: 7.17 J/m in, 7.59 left (-5.6%); race flat glide: 0.22 J/m in, 0.22 left (+1.8%); race glide on a 10 deg edge: 3.37 J/m in, 14.02 left (-75.9%); race 45 deg carve: 5.31 J/m in, 5.56 left (-4.4%); memory OFF, recreational flat glide: 0.01 J/m in, 0.15 left (-90.0%); memory OFF, recreational glide on a 10 deg edge: 1.39 J/m in, 2.68 left (-48.1%); memory OFF, recreational 45 deg carve: -0.28 J/m in, 12.94 left (-102.2%); memory OFF, race flat glide: 0.01 J/m in, 0.12 left (-87.9%); memory OFF, race glide on a 10 deg edge: 1.25 J/m in, 2.16 left (-42.2%); memory OFF, race 45 deg carve: 0.54 J/m in, 2.54 left (-78.8%); the straight glide on edge misses because of the law: SPEC 4.3 keeps one wall point per place, so the inward-swinging tail cuts snow for nothing (board #497, #499)",
+ "note": "recreational flat glide: 0.27 J/m in, 0.28 left (-5.2%); recreational glide on a 10 deg edge: 9.07 J/m in, 9.09 left (-0.2%); recreational 45 deg carve: 7.94 J/m in, 8.05 left (-1.4%); race flat glide: 0.22 J/m in, 0.22 left (-0.6%); race glide on a 10 deg edge: 15.15 J/m in, 15.23 left (-0.6%); race 45 deg carve: 5.42 J/m in, 5.75 left (-5.7%); memory OFF, recreational flat glide: 0.01 J/m in, 0.15 left (-90.0%); memory OFF, recreational glide on a 10 deg edge: 1.39 J/m in, 2.69 left (-48.3%); memory OFF, recreational 45 deg carve: 1.62 J/m in, 14.09 left (-88.5%); memory OFF, race flat glide: 0.01 J/m in, 0.12 left (-87.9%); memory OFF, race glide on a 10 deg edge: 1.25 J/m in, 2.22 left (-43.9%); memory OFF, race 45 deg carve: 1.57 J/m in, 3.16 left (-50.5%)",
  "core": "a",
  "split": "none",
  "crashed": false,
  "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.05,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.plough",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.7592766017205176,
+   "verdict": "MISS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

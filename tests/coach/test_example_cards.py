@@ -21,7 +21,9 @@ def build_twelve_example_cards() -> list[tuple[str, ReviewCard]]:
     r1 = _rep("beg-1", n_turns=10, dur_s=3.2, speed_mps=4.5, slope_deg=7.0, reference="flat", wedge_deg=14.0, mount_id="beg/0")
     examples.append(("1. Nervous beginner — first run warm-up", cards.card(r1, [])))
 
-    # 2. Nervous beginner — steady wedge on easy green slope with flat reference
+    # 2. Nervous beginner — steady wedge on easy green slope with flat reference across 3 gentle runs
+    bg2 = _rep("beg-2", n_turns=12, dur_s=3.1, speed_mps=4.8, slope_deg=7.5, reference="flat", wedge_deg=13.0, mount_id="beg/0")
+    bg3 = _rep("beg-3", n_turns=12, dur_s=3.1, speed_mps=4.8, slope_deg=7.5, reference="flat", wedge_deg=13.0, mount_id="beg/0")
     r2 = _rep(
         "beg-4",
         n_turns=12,
@@ -33,7 +35,7 @@ def build_twelve_example_cards() -> list[tuple[str, ReviewCard]]:
         mount_id="beg/0",
         levels={"wedge_deg": Level("present", 13.0, 5.0, ["beg-2", "beg-3", "beg-4"])},
     )
-    examples.append(("2. Nervous beginner — steady wedge on easy slope (flat ref)", cards.card(r2, [h1, h2])))
+    examples.append(("2. Nervous beginner — steady wedge on easy slope (flat ref)", cards.card(r2, [bg2, bg3])))
 
     # 3. Cautious beginner — safety wedge while slowing on steeper blue/red pitch
     slowing = [7.2 - 0.25 * i for i in range(12)]

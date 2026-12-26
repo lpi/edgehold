@@ -1,16 +1,16 @@
 {
  "id": "r4a.sledge_skill",
- "value": 0.40596208349593654,
+ "value": 0.537201600055405,
  "data": "moessner2006_fig3_WC.csv 571570fcce4a, moessner2006_fig3_XT.csv c250d710bdc3",
  "fitted": [],
  "baselines": {
   "circle, nothing fitted": 0.0,
   "straight line": -43.59267959868213,
-  "no trench memory": -13.201730762797826
+  "no trench memory": -15.066807693090905
  },
- "spread": "deviation in m, WC / XT. mass 50: 1.32 / 1.30; mass 150: 1.68 / 2.06; EI x0.5: 2.81 / 1.93; EI x2: 1.37 / 1.25",
+ "spread": "deviation in m, WC / XT. mass 50: 1.20 / 1.26; mass 150: 1.58 / 1.87; EI x0.5: 2.93 / 2.15; EI x2: 1.24 / 1.27. Not scored, other ceilings on the pressure: filed ceiling: 0.78 / 1.73; filed ceiling, mass 50: 0.70 / 1.46; filed ceiling, mass 150: 1.18 / 1.96; filed ceiling, EI x0.5: 1.35 / 2.50; filed ceiling, EI x2: 0.70 / 1.35; none ceiling: 0.86 / 1.73",
  "blind_to": "depth, time",
- "note": "WC: model 1.58 m, circle 1.98 m (0.70 if its radius is fitted), run time 9.4 s against 9.6 s; XT: model 1.69 m, circle 2.14 m (0.54 if its radius is fitted), run time 8.0 s against 8.0 s. Worse track counts. Measured H and p*, nothing fitted. Assumed, not in the paper: 100 kg, skis 0.40 m apart, default ski stiffness and length, and roll held, because with a centred mass this sledge tips over",
+ "note": "WC: model 1.36 m, circle 1.98 m (0.70 if its radius is fitted), run time 9.4 s against 9.6 s; XT: model 1.61 m, circle 2.14 m (0.54 if its radius is fitted), run time 8.0 s against 8.0 s. Worse track counts. Measured H and p*, nothing fitted. Assumed, not in the paper: 100 kg, skis 0.40 m apart, default ski stiffness and length, and roll held, because with a centred mass this sledge tips over",
  "core": "a",
  "split": "none",
  "crashed": false,
@@ -18,7 +18,7 @@
  "limit": 0.1,
  "op": ">=",
  "kind": "seen",
- "commit": "f1c7226fe9dd",
+ "commit": "3950ae8",
  "command": "python -m edgehold validate r4a.sledge_skill",
- "seconds": 421.6
+ "seconds": 1062.0
 }

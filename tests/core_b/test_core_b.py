@@ -266,3 +266,15 @@ def test_tangent_derivatives():
         num = np.stack([(put(eps * k) - put(-eps * k)) / (2 * eps) for k in np.eye(6)], 1)
         rel = float(np.abs(J - num).max() / np.abs(num).max())
         assert rel <= 0.001, (at, rel)
+
+
+@pytest.mark.slow
+def test_steady_carve_beam_refinement():
+    """The 61-node beam used to silently change the spacing of the snow strips."""
+    depths = []
+    for n in (41, 61, 81):
+        r = core_b.steady_carve(math.radians(50), 600, 10, snow=SNOWS["race"], nodes=n)
+        assert r["residual"] < 1e-4
+        depths.append(r["depth"])
+    assert min(depths) > 0
+    assert max(depths) / min(depths) - 1 < 0.03

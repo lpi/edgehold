@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Find the login key of your own Xiaomi Smart Band in a copy of the Mi Fitness folder from your iPhone. Runs on your Mac, sends nothing anywhere.
 
-    python3 ios/band_key.py "Mi Fitness.zip"        or the unpacked folder, or manifest.sqlite itself
+    python3 ios/band_key.py VirtualDevice_registerList.zip        or the unpacked folder, or manifest.sqlite itself
 
-On the iPhone: Files app, On My iPhone, hold the Mi Fitness folder, Compress, then AirDrop the .zip to the Mac. The folder also holds health data:
-delete the .zip on both devices afterwards. Whoever has the key can read your band, so treat it like a password.
+On the iPhone: Files, Browse, On My iPhone, Mi Fitness, MHWCahe (spelled like that), the folder with a long number. Hold VirtualDevice_registerList, Compress, then AirDrop
+the .zip to the Mac. The folders beside it hold health data: leave them. Delete the .zip on both devices afterwards. Whoever has the key can read your band, so treat it like a password.
 Where the key is stored was published by freeband (MIT) and xiaomi-band-ios-export; not yet tried here on a real folder.
 """
 import json
@@ -93,7 +93,7 @@ def main(argv):
         sys.exit("No key found. Open Mi Fitness once with the band connected, then copy the folder again.")
     for k, (name, mac) in found.items():
         print(f"{name}  {mac[-5:]}  {k}")
-    print("Copy the 32 characters into the app: Sensors, Set up and test the bands.")
+    print("Copy the 32 characters into the app: tab Band test, Add a band, Login key.")
 
 
 if __name__ == "__main__":

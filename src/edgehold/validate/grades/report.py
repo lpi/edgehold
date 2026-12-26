@@ -269,7 +269,7 @@ def plots(done, real, out):
         axs[0].set_xlim(0.3, 1)
         axs[0].legend(frameon=False, loc="upper left", fontsize=8, bbox_to_anchor=(0, 0.98))
         d = real.get("hrasko bez-izolacie", {})
-        for ax, m, t in ((axs[1], "edge_travel_deg", "Ski sensors: change of edge travel, deg (90 %)"), (axs[2], "boot_lag_s", "Ski sensors: change of boot lag, s (90 %)")):
+        for ax, m, t in ((axs[1], "edge_travel_deg", "Ski sensors: change of edge travel, deg (90 %)"), (axs[2], "turn_duration_s", "Ski sensors: change of turn time, s (90 %)")):
             v = [np.percentile(np.abs(d[n]["diff"][m]), 90) if n in d and d[n]["diff"][m] else np.nan for n in names]
             ax.barh(y, v, height=0.55, color=BLUE)
             for q, x, n in zip(y, v, names):
@@ -277,13 +277,13 @@ def plots(done, real, out):
                 ax.text(1.02, q, f"{'no value' if np.isnan(x) else num(x, m)}, {got}", va="center", fontsize=8, color=GREY, transform=ax.get_yaxis_transform())
             ax.axvline(LIMIT[m], color=GREY, lw=1, ls=(0, (4, 3)))
             ax.set_title(t)
-            ax.set_xlim(0, 5 if m == "edge_travel_deg" else 0.2)
+            ax.set_xlim(0, 5 if m == "edge_travel_deg" else 1.0)
         axs[0].set_yticks(y, label)
         for ax in axs:
             _axes(ax)
             ax.grid(axis="y", visible=False)
             ax.grid(axis="x", color=GRID, lw=0.7)
-        fig.suptitle("Real recordings, 100 a second, made worse on purpose. Dashed: smallest change that means something", x=0.01, ha="left", fontsize=11)
+        fig.suptitle("Real recordings of 100 a second, which hold nothing above 50 Hz, made worse on purpose. Dashed: smallest change that means something", x=0.01, ha="left", fontsize=11)
         fig.subplots_adjust(left=0.1, right=0.92, top=0.86, bottom=0.07)
         fig.savefig(out / "real.png", dpi=120)
         plt.close(fig)
@@ -301,7 +301,9 @@ def real_md(real):
     for k in real:
         if k in legs:
             continue
-        ms = ("turn_duration_s", "rhythm_cv", "edge_travel_deg", "boot_lag_s", "inside_ski_slope")
+        ms = [m for m in ("turn_duration_s", "rhythm_cv", "edge_travel_deg", "boot_lag_s", "inside_ski_slope") if all(m in d["diff"] for d in real[k].values())]
+        if "boot_lag_s" not in ms:
+            out += ["No boot lag here: the clocks of the two units are not tied (data/SOURCES.md), so a lag between them, and any change of it, is no evidence.", ""]
         out += [f"### {k}: difference from its own answer as recorded (90 % of runs below; runs with a value)", "", "| | clean turns kept | " + " | ".join(SAY[m] for m in ms) + " |", "|---|---|" + "---|" * len(ms)]
         for n, d in real[k].items():
             f = lambda m: f"{np.percentile(np.abs(d['diff'][m]), 90):.3g} ({len(d['diff'][m])}/{d['full'][m]})" if d["diff"][m] else f"none (0/{d['full'][m]})"

@@ -5,7 +5,11 @@ A run is described by: path of the middle between the boots, each boot's offset 
 
 What a seed does. seed % 3 picks the instructor, (seed // 3) % 2 the mirror image, seed // 6 the variant; run picks one of that instructor's real runs.
 Variant 0 is the measured run itself. Other variants are the same run made slower or smaller: length times m, time times s. Turning force then changes by m / s^2, and the roll of
-both skis follows it (tan(roll) times m / s^2), as balance demands. Segments called "unlabelled" (start and stop) hold real turns nobody has marked: do not score there. Three people and six runs stay three people and six runs, however many files are made."""
+both skis follows it (tan(roll) times m / s^2), as balance demands. In "gentle" conditions the finished motion is also turned to a slope of 6 to 11 deg (hill="race" keeps the real 17 deg): a wedge on a race hill is
+no case for coaching. Segments called "unlabelled" (start and stop) hold real turns nobody has marked: do not score there. Three people and six runs stay three people and six runs, however many files are made.
+
+people="DE" takes skiers D and E instead, seed % 2 and (seed // 2) % 2: the fresh source of faults (CRITERIA.md section 8). It opens only while the set `faults` is unlocked.
+D2 and D3 have no usable right leg; ask for them with one_leg=True and use only the boot named in meta["usable_boots"]."""
 from __future__ import annotations
 
 import functools
@@ -24,7 +28,8 @@ from .truth import label
 from .wash import Wash
 
 SOURCE = "edited"
-RUNS = dict(A=("A1", "A2", "A3"), B=("B1", "B2"), C=("C1",))
+RUNS = dict(A=("A1", "A2", "A3"), B=("B1", "B2"), C=("C1",), D=("D1",), E=("E1", "E2", "E3"))
+ONE_LEG = dict(D=("D2", "D3"))
 PADS = 4
 
 
@@ -44,11 +49,21 @@ class Signal:
         return tau.f(*(lambda x, k=k: self.s[order + k](np.clip(x, self.lo, self.hi)) for k in range(3)))
 
 
-@functools.lru_cache(maxsize=8)
 def parts(name, mirror):
+    """Check scope on every request, including cache hits after a seen-data replay."""
+    from ...data import gs
+    if name in gs.LOCKED:
+        from ...validate.api import require_unlocked
+        require_unlocked("faults")
+    return _parts(name, mirror)
+
+
+@functools.lru_cache(maxsize=8)
+def _parts(name, mirror):
     """Signals of one measured run. The mirror image swaps the boots and left with right."""
     from ...data import gs
-    m = gs.load_run(name)
+    m = gs.load_run(name, seen=name in gs.LOCKED)
+    usable = [("left", "right").index(b) for b in m.meta.get("usable_boots", ("left", "right"))]
     t, fs = m.t, 1 / (m.t[1] - m.t[0])
     sg = -1.0 if mirror else 1.0
     n = lowpass(m.n[:, 0], 0.5, fs)  # it is a 4 s average already; this only rounds its two corners
@@ -61,6 +76,8 @@ def parts(name, mirror):
         x, y, z = (qrot(q, np.broadcast_to(e, (len(t), 3))) for e in (X, Y, Z))
         ang.append((np.unwrap(np.arctan2(x[:, 1], x[:, 0])), -np.arcsin(np.clip(x[:, 2], -1, 1)), np.arctan2(y[:, 2], z[:, 2])))
         foot.append(m.p[:, b] - qrot(m.q[:, b], np.broadcast_to(HINGE_IN_SKI, (len(t), 3))))
+    if len(usable) == 1:  # the other foot of the suit is nonsense: give it the angles of this one. Its boot is taken out of the recording later
+        ang = [ang[usable[0]]] * 2
     c = (foot[0] + foot[1]) / 2
     flip = np.array([1, sg, 1])
     out["path"] = [Signal(t, c[:, i] * flip[i]) for i in range(3)]
@@ -69,16 +86,25 @@ def parts(name, mirror):
         psi, pit, rol = ang[b]
         out["boots"][k] = dict(off=[Signal(t, (foot[b] - c)[:, i] * flip[i]) for i in range(3)], yaw=Signal(t, sg * psi), pitch=Signal(t, pit), roll=Signal(t, sg * rol),
                                phi=Signal(t, m.phi[:, b]), lam=Signal(t, sg * m.lam[:, b]))
-    lean = (ang[0][2] + ang[1][2]) / 2 * sg
+    lean = np.mean([ang[b][2] for b in usable], 0) * sg
+    out["usable"] = [("left", "right")[1 - b if mirror else b] for b in usable]
     out["lean"] = Signal(t, lean)
     out["body"] = [Signal(t, (m.com - c)[:, i] * flip[i]) for i in range(3)]
     tr = m.turns
-    out["switch"] = np.array([x["t0"] for x in tr] + [tr[-1]["t1"]])
+    out["switch"] = run_out(np.array([x["t0"] for x in tr] + [tr[-1]["t1"]]))
     out["first"] = (1 if tr[0]["dir"] == "right" else -1) * int(sg)
     i = (t > out["switch"][0]) & (t < out["switch"][-1])
     out["speed"] = float(np.linalg.norm(m.v[i].mean(1), axis=1).mean())
     out["peak"] = float(np.percentile(np.abs(lean[i]), 90))
     return out
+
+
+def run_out(switch):
+    """A flick of the skis shorter than half a turn among the last three belongs to the stop, and so does what follows. The last turn, in which nothing is edited, then ends with
+    the run. Happens in E2 only (0.55 s after turns of 2 s)."""
+    T = np.diff(switch)
+    short = [i for i in range(max(1, len(T) - 3), len(T) - 1) if T[i] < .5 * np.median(T)]
+    return np.r_[switch[:short[0]], switch[-1]] if short else switch
 
 
 def variant(seed, conditions, base):
@@ -95,15 +121,16 @@ def variant(seed, conditions, base):
     return float(V / base["speed"] * s), float(s), float(r.uniform(.3, .5)) if conditions == "steep_slowing" else 0.0
 
 
-def make(case, strength=0.5, seed=0, run=0, rate=104.0, conditions=None):
+def make(case, strength=0.5, seed=0, run=0, rate=104.0, conditions=None, people="ABC", one_leg=False, hill=None):
     """One edited run. The same seed, run and conditions with case 'healthy' is its partner."""
     if case not in CASES:
         raise ValueError(f"{case!r} cannot be made from giant slalom motion; use the drawn source")
-    x = strength_of(strength)
+    x, race_hill = strength_of(strength), hill == "race"
     conditions = conditions or CASES[case][5]
-    skier = "ABC"[seed % 3]
-    names = RUNS[skier]
-    P = parts(names[run % len(names)], bool(seed // 3 % 2))
+    k = len(people)
+    skier, mirror = people[seed % k], bool(seed // k % 2)
+    names = (ONE_LEG if one_leg else RUNS)[skier]
+    P = parts(names[run % len(names)], mirror)
     m_, s_, slowing = variant(seed, conditions, P)
     r = rng_for(12, seed, run, same_person(conditions))
     named, val = CASES[case][0], amount(case, x)
@@ -228,7 +255,10 @@ def make(case, strength=0.5, seed=0, run=0, rate=104.0, conditions=None):
     com = path + com
     nrm = qrot(hill.q, np.broadcast_to(Z, (len(t), 3)))
     tip = steeper(seed) if conditions == "steep" else 0.0
-    if tip:  # the same motion on a steeper hill: everything turned about the horizontal across the slope, gravity left where it is
+    if conditions == "gentle" and not race_hill:
+        on_hill = (t >= t_on) & (t <= t_off)
+        tip = float(rng_for(15, seed).uniform(6, 11)) * D - float(np.median(np.arccos(nrm[on_hill, 2])))
+    if tip:  # the same motion on a steeper or an easier hill: everything turned about the horizontal across the slope, gravity left where it is
         turn = lambda x: qrot(np.broadcast_to(qaxis(Y, tip), x.shape[:-1] + (4,)), x)
         out = {q: [qmul(np.broadcast_to(qaxis(Y, tip), x.shape), x) if q == "q" else turn(x) for x in y] for q, y in out.items()}
         com, nrm = VJet(turn(com.x), turn(com.d), turn(com.dd)), turn(nrm)
@@ -238,8 +268,8 @@ def make(case, strength=0.5, seed=0, run=0, rate=104.0, conditions=None):
              for i, (a, c) in enumerate(zip(sw[:-1], sw[1:]))]
     if wash:
         wash.mark(turns, turns)
-    meta = dict(kind="measured", source=SOURCE, base=P["name"] + (" mirrored" if seed // 3 % 2 else ""), skier=skier, mass_kg=P["mass"], case=case, is_fault=is_fault(case), strength=x, seed=seed, run=run, named=named,
-                amount=(factor if named == "speed_factor" else val) if named else None, conditions=conditions, flat_reference=False, attempt=0, sidecut_m=None,
+    meta = dict(kind="measured", source=SOURCE, base=P["name"] + (" mirrored" if mirror else ""), skier=skier, mass_kg=P["mass"], case=case, is_fault=is_fault(case), strength=x, seed=seed, run=run, named=named,
+                amount=(factor if named == "speed_factor" else val) if named else None, conditions=conditions, flat_reference=False, attempt=0, sidecut_m=None, usable_boots=P["usable"],
                 params=dict(length_scale=m_, time_scale=s_, steeper=tip, slowing=slowing, wedge_edge=we * val if named == "toe" else 0.0),
                 segments=[dict(kind="unlabelled", t0=0.0, t1=float(sw[0])), dict(kind="turns", t0=float(sw[0]), t1=float(sw[-1])), dict(kind="unlabelled", t0=float(sw[-1]), t1=float(t[-1]))],
                 not_truth=["absolute edge, attack, wedge and left/right difference of the BASE run: edgehold.data.gs sets them by symmetry", "snow force and moment: shared by a stated rule",

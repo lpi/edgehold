@@ -11,20 +11,14 @@
 
 namespace core_b {
 
-// World-space 2-D bilinear spatial-hash grid of exact cross-section trench profiles.
-// Nodes sit at (ix * h_c, iy * h_c) in Snow frame S.
-// Each node stores TrenchProfile1D in GLOBAL cross-track coordinate u = px * ex + py * ey
-// so bilinear interpolation across the 4 surrounding world nodes is 100% C0-continuous
-// in (x_S, y_S) with ZERO lateral blurring and ZERO cell-boundary sawtooth!
+// World-space 2-D bilinear spatial-hash grid of exact cross-section trench & per-depth wall profiles.
+// Nodes sit at (ix * h_c, iy * h_c) in Snow frame S, stamped across the actual wetted snow footprint
+// [r_e, r_top] (padded by 1.01 * h_c) so every snow point reads its own world cell with zero lateral smearing.
 struct TrenchLayer {
     double ex = 0.0, ey = 1.0; // unit lateral vector in snow plane
     TrenchProfile1D profile;   // z_max(u) where u = x_s * ex + y_s * ey (GLOBAL)
-};
-
-struct CellWallMem {
-    bool active = false;
-    double wx = 0.0, wy = 0.0; // global snow-plane coords of remembered edge
-    double e = 0.0;            // remembered depth
+    WallProfile1D wall_pos;    // y_in(z) for outward direction +(ex, ey), coord +(x_s*ex + y_s*ey)
+    WallProfile1D wall_neg;    // y_in(z) for outward direction -(ex, ey), coord -(x_s*ex + y_s*ey)
 };
 
 // Zero-heap-allocation node for single-direction tracks (99.99% of nodes),
@@ -33,8 +27,6 @@ struct TrenchNode {
     bool has_layer0 = false;
     TrenchLayer layer0;
     std::vector<TrenchLayer> extra_layers;
-    CellWallMem wall_r; // s = +1 (right edge)
-    CellWallMem wall_l; // s = -1 (left edge)
 };
 
 struct NodeQuad {
@@ -43,15 +35,45 @@ struct NodeQuad {
     bool valid = false;
 };
 
+// Per-strip swept-path data inside the current substep (SPEC 4.3, Law 2.3):
+// base_r: z_max_swept(r) for r in [0, w] along the current base
+// wall_z: y_in_swept(z) in local outward y_rel coords (current loaded edge at y_rel = 0)
+inline void sort_small(double* a, int n) {
+    for (int i = 1; i < n; ++i) {
+        double v = a[i];
+        int j = i - 1;
+        while (j >= 0 && a[j] > v) {
+            a[j + 1] = a[j];
+            --j;
+        }
+        a[j + 1] = v;
+    }
+}
+
+struct SweptStripData {
+    bool has_base = false;
+    bool has_wall = false;
+    TrenchProfile1D base_r;
+    WallProfile1D wall_z;
+    SweptStripData() : has_base(false), has_wall(false) {}
+};
+
 inline int64_t pack_node_key(int32_t ix, int32_t iy) {
     uint64_t hi = static_cast<uint64_t>(static_cast<uint32_t>(ix)) << 32;
     uint64_t lo = static_cast<uint64_t>(static_cast<uint32_t>(iy));
     return static_cast<int64_t>(hi | lo);
 }
 
+inline void unpack_node_key(int64_t key, int32_t& ix, int32_t& iy) {
+    uint64_t u = static_cast<uint64_t>(key);
+    ix = static_cast<int32_t>(static_cast<uint32_t>(u >> 32));
+    iy = static_cast<int32_t>(static_cast<uint32_t>(u & 0xFFFFFFFFULL));
+}
+
 struct WorldTrench {
     double cell_size = 0.008;
     bool memory = true;
+    uint32_t commit_count = 0;
     std::unordered_map<int64_t, TrenchNode> committed;
     std::unordered_map<int64_t, TrenchNode> overlay;
     const std::unordered_map<int64_t, TrenchNode>* read_overlay = nullptr;
@@ -59,6 +81,7 @@ struct WorldTrench {
     void reset(double cell_size_, bool memory_) {
         cell_size = cell_size_;
         memory = memory_;
+        commit_count = 0;
         committed.clear();
         overlay.clear();
         read_overlay = nullptr;
@@ -68,11 +91,26 @@ struct WorldTrench {
         overlay.clear();
     }
 
-    void commit_overlay() {
+    void commit_overlay(double cur_x = 0.0, double cur_y = 0.0, bool allow_prune = false, double keep_radius = 4.5) {
         for (auto& kv : overlay) {
             committed[kv.first] = std::move(kv.second);
         }
         overlay.clear();
+        ++commit_count;
+        if (allow_prune && (commit_count & 31u) == 0u && committed.size() > 3500) {
+            double r2_lim = keep_radius * keep_radius;
+            for (auto it = committed.begin(); it != committed.end(); ) {
+                int32_t ix, iy;
+                unpack_node_key(it->first, ix, iy);
+                double dx = ix * cell_size - cur_x;
+                double dy = iy * cell_size - cur_y;
+                if (dx * dx + dy * dy > r2_lim) {
+                    it = committed.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
     }
 
     const TrenchNode* find_node(int32_t ix, int32_t iy) const {
@@ -126,10 +164,55 @@ struct WorldTrench {
         return zm;
     }
 
+    // Check if ANY snow under the wetted base segment (ex0, ey0) -> (ex0 + w*bx, ey0 + w*by)
+    // has been pressed before in `node` (SPEC 4.3 Law 2.3 wall restart rule).
+    static bool node_has_pressed_in(const TrenchNode* node, double ex0, double ey0,
+                                    double bx, double by, double w) {
+        if (!node || !node->has_layer0 || w <= 1e-15) return false;
+        auto check_layer = [&](const TrenchLayer& lay) -> bool {
+            double u0 = ex0 * lay.ex + ey0 * lay.ey;
+            double u1 = (ex0 + w * bx) * lay.ex + (ey0 + w * by) * lay.ey;
+            if (std::abs(u1 - u0) < 1e-14) {
+                return lay.profile.eval(u0) > 1e-15;
+            }
+            if (u0 < u1) return lay.profile.has_pressed_in(u0, u1);
+            return lay.profile.has_pressed_in(u1, u0);
+        };
+        if (check_layer(node->layer0)) return true;
+        for (const auto& lay : node->extra_layers) {
+            if (check_layer(lay)) return true;
+        }
+        return false;
+    }
+
+    // Find matching per-depth WallProfile1D in `node` for outward direction (ux, uy),
+    // returning pointer and global outward shift Y_out_shift = ex0*w_ex + ey0*w_ey.
+    static const WallProfile1D* find_node_wall(const TrenchNode* node, double ex0, double ey0,
+                                               double ux, double uy, double& out_shift) {
+        if (!node || !node->has_layer0) return nullptr;
+        const WallProfile1D* best_wp = nullptr;
+        double best_dot = 0.985;
+        auto test_lay = [&](const TrenchLayer& lay) {
+            double d = ux * lay.ex + uy * lay.ey;
+            if (d > best_dot) {
+                best_dot = d;
+                best_wp = &lay.wall_pos;
+                out_shift = ex0 * lay.ex + ey0 * lay.ey;
+            } else if (-d > best_dot) {
+                best_dot = -d;
+                best_wp = &lay.wall_neg;
+                out_shift = -(ex0 * lay.ex + ey0 * lay.ey);
+            }
+        };
+        test_lay(node->layer0);
+        for (const auto& lay : node->extra_layers) test_lay(lay);
+        if (best_wp && best_wp->empty()) return nullptr;
+        return best_wp;
+    }
+
     // Bilinearly interpolated z_max at world snow-plane point (px, py)
     double eval_zmax_point(double px, double py) const { return eval_zmax_from(px, py, px, py); }
 
-    // Same point, read from the nodes around (nx, ny). A track is stored in the nodes under the ski's centre line, as a profile that reaches out to the edges.
     double eval_zmax_from(double nx, double ny, double px, double py) const {
         if (!memory) return 0.0;
         double fx = nx / cell_size;
@@ -173,58 +256,20 @@ struct WorldTrench {
         }
     }
 
-    static void query_node_base(const TrenchNode* node, double ex0, double ey0,
-                                double bx, double by, double e, double a, double w,
-                                double S, const SnowParams& snow, const FreshBaseResult& fresh,
-                                double& out_F, double& out_M) {
-        if (!node || !node->has_layer0) {
-            out_F = fresh.Fb;
-            out_M = fresh.Mb;
-            return;
-        }
-        double sa = std::sin(a);
-        double z1 = std::max(0.0, e - w * sa);
-        double K = snow.K_unload();
-        if (node->extra_layers.empty()) {
-            const auto& lay = node->layer0;
-            double u0 = ex0 * lay.ex + ey0 * lay.ey;
-            double sl = bx * lay.ex + by * lay.ey;
-            if (std::abs(sl) > 1e-10) {
-                double ua = u0;
-                double ub = u0 + sl * w;
-                double inv_sl = 1.0 / std::abs(sl);
-                if (ua < ub) {
-                    lay.profile.integrate_base(ua, ub, e, z1, 0.0, w, inv_sl,
-                                               snow.H, S, snow.S0, K, out_F, out_M);
-                } else {
-                    lay.profile.integrate_base(ub, ua, z1, e, w, 0.0, inv_sl,
-                                               snow.H, S, snow.S0, K, out_F, out_M);
-                }
-                return;
-            }
-        }
-        TrenchProfile1D local_prof;
-        add_layer_to_r(node->layer0, ex0, ey0, bx, by, w, local_prof);
-        for (const auto& lay : node->extra_layers) {
-            add_layer_to_r(lay, ex0, ey0, bx, by, w, local_prof);
-        }
-        local_prof.integrate_base(0.0, w, e, z1, 0.0, w, 1.0,
-                                  snow.H, S, snow.S0, K, out_F, out_M);
-    }
-
-    // Combined 2-D bilinear query of BOTH base and wall contact in a single 4-node lookup
-    // (zero hash lookups when `cached` matches the grid cell!).
+    // Combined 2-D bilinear query of BOTH base and per-depth wall contact (Snow Law 2.3 + exact M1-M2),
+    // including the current substep's analytical swept path `swept` before evaluating forces!
     void query_contact(double lx, double ly, double ex0, double ey0, double ux, double uy,
-                       double e, double a, double W, double S, double s_sign, bool was_in_air,
-                       double v_t, const SnowParams& snow,
+                       double e, double a, double n_dot_nb, double tan_eff,
+                       double W, double S, bool was_in_air, double v_t, const SnowParams& snow,
                        double& out_Fb, double& out_Mb, double& out_wetted,
-                       double& out_Fw, double& out_wcop,
-                       const NodeQuad* cached = nullptr) const {
+                       double& out_Fw, double& out_Mw,
+                       const NodeQuad* cached = nullptr,
+                       const SweptStripData* swept = nullptr) const {
         out_Fb = 0.0;
         out_Mb = 0.0;
         out_wetted = 0.0;
         out_Fw = 0.0;
-        out_wcop = 0.0;
+        out_Mw = 0.0;
         if (e <= 0.0 || W <= 0.0) return;
 
         double sa = std::sin(a);
@@ -233,17 +278,17 @@ struct WorldTrench {
         out_wetted = w;
 
         FreshBaseResult fresh = fresh_base(e, a, W, snow.H, S);
-        FreshWallResult wr = fresh_wall(e, a, snow.sidewall, snow.H, snow.S0);
         double e2 = std::max(0.0, e - W * sa);
-        double Fw_other = (e2 > 0.0) ? fresh_wall(e2, a, snow.sidewall, snow.H, snow.S0).Fw : 0.0;
-        double Fw_net = std::max(0.0, wr.Fw - Fw_other);
-        out_wcop = wr.cop;
+        FreshWallResult wr2 = (e2 > 0.0) ? fresh_wall_nb(e2, n_dot_nb, snow.sidewall, snow.H, snow.S0) : FreshWallResult{};
 
         if (!memory) {
             out_Fb = fresh.Fb;
             out_Mb = fresh.Mb;
-            if (Fw_net > 0.0) {
-                out_Fw = Fw_net * std::tanh(std::max(0.0, -v_t) / kV0);
+            FreshWallResult wr1 = fresh_wall_nb(e, n_dot_nb, snow.sidewall, snow.H, snow.S0);
+            if (wr1.Fw > wr2.Fw) {
+                double th = std::tanh(std::max(0.0, -v_t) / kV0);
+                out_Fw = (wr1.Fw - wr2.Fw) * th;
+                out_Mw = std::max(0.0, wr1.Mw - wr2.Mw) * th;
             }
             return;
         }
@@ -278,12 +323,13 @@ struct WorldTrench {
             nodes[3] = (weights[3] > 0.0) ? find_node(ix + 1, iy + 1) : nullptr;
         }
 
-        // Fast path: all 4 surrounding nodes are untouched fresh snow
-        bool any_base_hist = false;
-        for (int k = 0; k < 4; ++k) {
-            if (weights[k] > 0.0 && nodes[k] && nodes[k]->has_layer0) {
-                any_base_hist = true;
-                break;
+        bool any_base_hist = (swept && swept->has_base && swept->base_r.n_segs > 0);
+        if (!any_base_hist) {
+            for (int k = 0; k < 4; ++k) {
+                if (weights[k] > 0.0 && nodes[k] && nodes[k]->has_layer0) {
+                    any_base_hist = true;
+                    break;
+                }
             }
         }
 
@@ -291,17 +337,15 @@ struct WorldTrench {
             out_Fb = fresh.Fb;
             out_Mb = fresh.Mb;
         } else {
-            // Bilinearly interpolate the trench depth profile z_max(r) = sum_k w_k * z_max_k(r)
-            // BEFORE applying the nonlinear unloading cliff (eliminates O(h_c) Jensen force loss!).
             struct NodeRView {
                 bool active = false;
                 double w_node = 0.0;
                 const TrenchProfile1D* prof = nullptr;
-                double u0 = 0.0, sl = 1.0; // u(r) = u0 + sl * r
-                TrenchProfile1D fallback;
+                double u0 = 0.0, sl = 1.0;
             };
             NodeRView views[4];
-            double r_pts[256];
+            TrenchProfile1D fallback[4];
+            double r_pts[144];
             int n_pts = 0;
             r_pts[n_pts++] = 0.0;
             r_pts[n_pts++] = w;
@@ -322,11 +366,11 @@ struct WorldTrench {
                     }
                 }
                 if (!vw.prof) {
-                    add_layer_to_r(node->layer0, ex0, ey0, bx, by, w, vw.fallback);
+                    add_layer_to_r(node->layer0, ex0, ey0, bx, by, w, fallback[k]);
                     for (const auto& lay : node->extra_layers) {
-                        add_layer_to_r(lay, ex0, ey0, bx, by, w, vw.fallback);
+                        add_layer_to_r(lay, ex0, ey0, bx, by, w, fallback[k]);
                     }
-                    vw.prof = &vw.fallback;
+                    vw.prof = &fallback[k];
                     vw.u0 = 0.0;
                     vw.sl = 1.0;
                 }
@@ -335,20 +379,36 @@ struct WorldTrench {
                     const auto& sg = vw.prof->segs[si];
                     double ra = (sg.y0 - vw.u0) * inv_sl;
                     double rb = (sg.y1 - vw.u0) * inv_sl;
-                    if (ra > 1e-13 && ra < w - 1e-13 && n_pts < 256) r_pts[n_pts++] = ra;
-                    if (rb > 1e-13 && rb < w - 1e-13 && n_pts < 256) r_pts[n_pts++] = rb;
+                    if (ra > 1e-12 && ra < w - 1e-12 && n_pts < 144) r_pts[n_pts++] = ra;
+                    if (rb > 1e-12 && rb < w - 1e-12 && n_pts < 144) r_pts[n_pts++] = rb;
+                }
+            }
+            const TrenchProfile1D* sw_b = (swept && swept->has_base) ? &swept->base_r : nullptr;
+            if (sw_b) {
+                for (int si = 0; si < sw_b->n_segs; ++si) {
+                    double ra = sw_b->segs[si].y0;
+                    double rb = sw_b->segs[si].y1;
+                    if (ra > 1e-12 && ra < w - 1e-12 && n_pts < 144) r_pts[n_pts++] = ra;
+                    if (rb > 1e-12 && rb < w - 1e-12 && n_pts < 144) r_pts[n_pts++] = rb;
                 }
             }
 
-            std::sort(r_pts, r_pts + n_pts);
+            sort_small(r_pts, n_pts);
             int u_pts = 0;
             for (int i = 0; i < n_pts; ++i) {
-                if (u_pts == 0 || r_pts[i] > r_pts[u_pts - 1] + 1e-13) {
+                if (u_pts == 0 || r_pts[i] > r_pts[u_pts - 1] + 1e-11) {
                     r_pts[u_pts++] = r_pts[i];
                 }
             }
 
-            // Integrate p(z(r), z_max_interp(r)) exactly on each elementary linear interval [ra, rb]
+            // O(u_pts) monotonic cursor sweep across all 4 nodes + swept base!
+            int cur_si[4];
+            for (int k = 0; k < 4; ++k) {
+                if (!views[k].active) { cur_si[k] = 0; continue; }
+                cur_si[k] = (views[k].sl >= 0.0) ? 0 : (views[k].prof->n_segs - 1);
+            }
+            int sw_si = 0;
+
             for (int i = 0; i + 1 < u_pts; ++i) {
                 double ra = r_pts[i];
                 double rb = r_pts[i + 1];
@@ -359,66 +419,232 @@ struct WorldTrench {
                     if (!vw.active) continue;
                     double umid = vw.u0 + vw.sl * rmid;
                     const auto& pr = *vw.prof;
-                    for (int si = 0; si < pr.n_segs; ++si) {
-                        const auto& sg = pr.segs[si];
-                        if (umid < sg.y0) break;
-                        if (umid <= sg.y1) {
-                            double ua = vw.u0 + vw.sl * ra;
-                            double ub = vw.u0 + vw.sl * rb;
-                            zma += vw.w_node * sg.eval(ua);
-                            zmb += vw.w_node * sg.eval(ub);
-                            break;
+                    int& si = cur_si[k];
+                    if (vw.sl >= 0.0) {
+                        while (si < pr.n_segs && pr.segs[si].y1 < umid) ++si;
+                        if (si < pr.n_segs && umid >= pr.segs[si].y0) {
+                            const auto& sg = pr.segs[si];
+                            zma += vw.w_node * sg.eval(vw.u0 + vw.sl * ra);
+                            zmb += vw.w_node * sg.eval(vw.u0 + vw.sl * rb);
                         }
+                    } else {
+                        while (si >= 0 && pr.segs[si].y0 > umid) --si;
+                        if (si >= 0 && umid <= pr.segs[si].y1) {
+                            const auto& sg = pr.segs[si];
+                            zma += vw.w_node * sg.eval(vw.u0 + vw.sl * ra);
+                            zmb += vw.w_node * sg.eval(vw.u0 + vw.sl * rb);
+                        }
+                    }
+                }
+                double swa = 0.0, swb = 0.0;
+                if (sw_b) {
+                    while (sw_si < sw_b->n_segs && sw_b->segs[sw_si].y1 < rmid) ++sw_si;
+                    if (sw_si < sw_b->n_segs && rmid >= sw_b->segs[sw_si].y0) {
+                        swa = sw_b->segs[sw_si].eval(ra);
+                        swb = sw_b->segs[sw_si].eval(rb);
                     }
                 }
                 double za = e - ra * sa;
                 double zb = std::max(0.0, e - rb * sa);
-                integrate_piece_r(ra, rb, za, zb, zma, zmb, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                // Exact piecewise-linear max(z_tr, z_swept) on [ra, rb]
+                double d0 = swa - zma;
+                double d1 = swb - zmb;
+                if (d0 <= 0.0 && d1 <= 0.0) {
+                    integrate_piece_r(ra, rb, za, zb, zma, zmb, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                } else if (d0 >= 0.0 && d1 >= 0.0) {
+                    integrate_piece_r(ra, rb, za, zb, swa, swb, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                } else {
+                    double t = d0 / (d0 - d1);
+                    double rc = ra + t * (rb - ra);
+                    double zc = za + t * (zb - za);
+                    double mc = zma + t * (zmb - zma);
+                    if (d0 > 0.0) {
+                        integrate_piece_r(ra, rc, za, zc, swa, mc, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                        integrate_piece_r(rc, rb, zc, zb, mc, zmb, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                    } else {
+                        integrate_piece_r(ra, rc, za, zc, zma, mc, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                        integrate_piece_r(rc, rb, zc, zb, mc, swb, snow.H, S, snow.S0, K, out_Fb, out_Mb);
+                    }
+                }
             }
         }
 
-        // Wall contact: bilinearly interpolate signed wall gap across active nodes (cancels O(h_c) phase error!)
-        if (Fw_net > 0.0) {
-            double w_fresh = 0.0;
-            double w_act = 0.0;
-            double gap_sum = 0.0;
+        // Per-depth Wall contact (Snow Law 2.3): exact integration of y_in(z) + swept wall + exact M1 - M2!
+        if (snow.sidewall > 0.0) {
+            const WallProfile1D* wps[4] = {nullptr, nullptr, nullptr, nullptr};
+            double w_shifts[4] = {0.0, 0.0, 0.0, 0.0};
+            bool any_wall_hist = (swept && swept->has_wall && !swept->wall_z.empty());
+
             for (int k = 0; k < 4; ++k) {
-                double wk = weights[k];
-                if (wk <= 0.0) continue;
-                const TrenchNode* node = nodes[k];
-                if (!node) {
-                    w_fresh += wk;
-                    continue;
+                if (weights[k] <= 0.0 || !nodes[k]) continue;
+                if (was_in_air && !node_has_pressed_in(nodes[k], ex0, ey0, bx, by, w)) {
+                    continue; // Wall memory restarts when coming from air onto unpressed base!
                 }
-                if (was_in_air && eval_node_zmax(node, ex0 + 1e-7 * ux, ey0 + 1e-7 * uy) <= 1e-15) {
-                    w_fresh += wk;
-                    continue;
-                }
-                const CellWallMem& wm = (s_sign > 0.0) ? node->wall_r : node->wall_l;
-                if (!wm.active) {
-                    w_fresh += wk;
-                    continue;
-                }
-                double dy_out = (ex0 - wm.wx) * ux + (ey0 - wm.wy) * uy;
-                double gap = dy_out * ca - (e - wm.e) * sa;
-                w_act += wk;
-                gap_sum += wk * gap;
+                wps[k] = find_node_wall(nodes[k], ex0, ey0, ux, uy, w_shifts[k]);
+                if (wps[k]) any_wall_hist = true;
             }
-            out_Fw = w_fresh * Fw_net;
-            if (w_act > 0.0) {
-                double gap_interp = gap_sum / w_act;
-                if (gap_interp <= 0.0) {
-                    out_Fw += w_act * Fw_net;
-                } else {
-                    out_Fw += w_act * std::max(0.0, Fw_net - K * wr.wetted * gap_interp);
+
+            double Fw1 = 0.0, Mw1 = 0.0;
+            if (!any_wall_hist) {
+                FreshWallResult wr1 = fresh_wall_nb(e, n_dot_nb, snow.sidewall, snow.H, snow.S0);
+                Fw1 = wr1.Fw;
+                Mw1 = wr1.Mw;
+            } else if (n_dot_nb < kFlatTol) {
+                double p_fresh = std::min(snow.H * e, snow.S0);
+                double sw_y = 0.0;
+                bool has_sw = (swept && swept->has_wall && swept->wall_z.eval(e, sw_y));
+                double w_act = 0.0, y_sum = 0.0;
+                for (int k = 0; k < 4; ++k) {
+                    if (!wps[k]) continue;
+                    double yk = 0.0;
+                    if (wps[k]->eval(e, yk)) {
+                        w_act += weights[k];
+                        y_sum += weights[k] * (yk - w_shifts[k]);
+                    }
                 }
+                double w_fresh = std::max(0.0, 1.0 - w_act);
+                double p_tot = 0.0;
+                if (w_fresh > 0.0) {
+                    double pf = p_fresh;
+                    if (has_sw && sw_y < 0.0) pf = std::max(0.0, p_fresh - K * (-sw_y) * ca);
+                    p_tot += w_fresh * pf;
+                }
+                if (w_act > 0.0) {
+                    double ym = y_sum / w_act;
+                    if (has_sw) ym = std::min(ym, sw_y);
+                    double pa = (ym < 0.0) ? std::max(0.0, p_fresh - K * (-ym) * ca) : p_fresh;
+                    p_tot += w_act * pa;
+                }
+                Fw1 = p_tot * snow.sidewall;
+                Mw1 = 0.5 * p_tot * snow.sidewall * snow.sidewall;
+            } else {
+                double inv_nb = 1.0 / n_dot_nb;
+                double l = std::min(snow.sidewall, e * inv_nb);
+                double z_top = std::max(0.0, e - l * n_dot_nb);
+                double z_pts[144];
+                int n_z = 0;
+                z_pts[n_z++] = z_top;
+                z_pts[n_z++] = e;
+
+                for (int k = 0; k < 4; ++k) {
+                    if (!wps[k]) continue;
+                    for (int si = 0; si < wps[k]->n_segs; ++si) {
+                        double za = wps[k]->segs[si].z0;
+                        double zb = wps[k]->segs[si].z1;
+                        if (za > z_top + 1e-13 && za < e - 1e-13 && n_z < 144) z_pts[n_z++] = za;
+                        if (zb > z_top + 1e-13 && zb < e - 1e-13 && n_z < 144) z_pts[n_z++] = zb;
+                    }
+                }
+                const WallProfile1D* sw_w = (swept && swept->has_wall) ? &swept->wall_z : nullptr;
+                if (sw_w) {
+                    for (int si = 0; si < sw_w->n_segs; ++si) {
+                        double za = sw_w->segs[si].z0;
+                        double zb = sw_w->segs[si].z1;
+                        if (za > z_top + 1e-13 && za < e - 1e-13 && n_z < 144) z_pts[n_z++] = za;
+                        if (zb > z_top + 1e-13 && zb < e - 1e-13 && n_z < 144) z_pts[n_z++] = zb;
+                    }
+                }
+                sort_small(z_pts, n_z);
+                int u_z = 0;
+                for (int i = 0; i < n_z; ++i) {
+                    if (u_z == 0 || z_pts[i] > z_pts[u_z - 1] + 1e-11) z_pts[u_z++] = z_pts[i];
+                }
+
+                auto y_wall = [&](double z) { return -(e - z) * tan_eff; };
+                int cur_zi[4] = {0, 0, 0, 0};
+                int sw_zi = 0;
+
+                for (int i = 0; i + 1 < u_z; ++i) {
+                    double za = z_pts[i], zb = z_pts[i + 1];
+                    double zmid = 0.5 * (za + zb);
+                    double ya = y_wall(za), yb = y_wall(zb);
+
+                    double w_act = 0.0, ma_sum = 0.0, mb_sum = 0.0;
+                    for (int k = 0; k < 4; ++k) {
+                        if (!wps[k]) continue;
+                        const auto& pr = *wps[k];
+                        int& si = cur_zi[k];
+                        while (si < pr.n_segs && pr.segs[si].z1 < zmid) ++si;
+                        if (si < pr.n_segs && zmid >= pr.segs[si].z0) {
+                            const auto& sg = pr.segs[si];
+                            w_act += weights[k];
+                            ma_sum += weights[k] * (sg.eval(za) - w_shifts[k]);
+                            mb_sum += weights[k] * (sg.eval(zb) - w_shifts[k]);
+                        }
+                    }
+
+                    bool has_sw = false;
+                    double swa = 0.0, swb = 0.0;
+                    if (sw_w) {
+                        while (sw_zi < sw_w->n_segs && sw_w->segs[sw_zi].z1 < zmid) ++sw_zi;
+                        if (sw_zi < sw_w->n_segs && zmid >= sw_w->segs[sw_zi].z0) {
+                            has_sw = true;
+                            swa = sw_w->segs[sw_zi].eval(za);
+                            swb = sw_w->segs[sw_zi].eval(zb);
+                        }
+                    }
+
+                    double w_fresh = std::max(0.0, 1.0 - w_act);
+                    if (w_fresh > 1e-15) {
+                        double f_tmp = 0.0, m_tmp = 0.0;
+                        integrate_wall_piece_z(za, zb, e, inv_nb, ya, yb, has_sw, swa, swb,
+                                               ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                        Fw1 += w_fresh * f_tmp;
+                        Mw1 += w_fresh * m_tmp;
+                    }
+                    if (w_act > 1e-15) {
+                        double ma = ma_sum / w_act;
+                        double mb = mb_sum / w_act;
+                        double f_tmp = 0.0, m_tmp = 0.0;
+                        if (!has_sw) {
+                            integrate_wall_piece_z(za, zb, e, inv_nb, ya, yb, true, ma, mb,
+                                                   ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                        } else {
+                            // Exact min(m_tr(z), m_sw(z)) on [za, zb]
+                            double d0 = swa - ma;
+                            double d1 = swb - mb;
+                            if (d0 >= 0.0 && d1 >= 0.0) {
+                                integrate_wall_piece_z(za, zb, e, inv_nb, ya, yb, true, ma, mb,
+                                                       ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                            } else if (d0 <= 0.0 && d1 <= 0.0) {
+                                integrate_wall_piece_z(za, zb, e, inv_nb, ya, yb, true, swa, swb,
+                                                       ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                            } else {
+                                double t = d0 / (d0 - d1);
+                                double zc = za + t * (zb - za);
+                                double yc = ya + t * (yb - ya);
+                                double mc = ma + t * (mb - ma);
+                                if (d0 < 0.0) {
+                                    integrate_wall_piece_z(za, zc, e, inv_nb, ya, yc, true, swa, mc,
+                                                           ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                                    integrate_wall_piece_z(zc, zb, e, inv_nb, yc, yb, true, mc, mb,
+                                                           ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                                } else {
+                                    integrate_wall_piece_z(za, zc, e, inv_nb, ya, yc, true, ma, mc,
+                                                           ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                                    integrate_wall_piece_z(zc, zb, e, inv_nb, yc, yb, true, mc, swb,
+                                                           ca, snow.H, snow.S0, K, f_tmp, m_tmp);
+                                }
+                            }
+                        }
+                        Fw1 += w_act * f_tmp;
+                        Mw1 += w_act * m_tmp;
+                    }
+                }
+            }
+
+            if (Fw1 > wr2.Fw) {
+                out_Fw = Fw1 - wr2.Fw;
+                out_Mw = std::max(0.0, Mw1 - wr2.Mw);
             }
         }
     }
 
-    // Stamp a single world node (ix, iy) with the cross-section evaluated at its exact longitudinal position
+    // Stamp a single world node (ix, iy) with the cross-section and optional swept path
     void stamp_node(int32_t ix, int32_t iy, double ex0, double ey0, double ux, double uy,
-                    double e, double a, double W, double s_sign, bool was_in_air) {
+                    double e, double a, double n_dot_nb, double tan_eff,
+                    double W, double sidewall, bool was_in_air,
+                    const SweptStripData* swept = nullptr) {
         if (!memory || e <= 0.0 || W <= 0.0) return;
         double sa = std::sin(a);
         double ca = std::cos(a);
@@ -427,7 +653,7 @@ struct WorldTrench {
         double by = ca * uy;
 
         TrenchNode& node = get_mut_node(ix, iy);
-        bool undisturbed = (eval_node_zmax(&node, ex0 + 1e-7 * ux, ey0 + 1e-7 * uy) <= 1e-15);
+        bool undisturbed = !node_has_pressed_in(&node, ex0, ey0, bx, by, w);
 
         TrenchLayer* target = nullptr;
         if (!node.has_layer0) {
@@ -435,6 +661,8 @@ struct WorldTrench {
             node.layer0.ex = ux;
             node.layer0.ey = uy;
             node.layer0.profile.clear();
+            node.layer0.wall_pos.clear();
+            node.layer0.wall_neg.clear();
             target = &node.layer0;
         } else {
             double best_dot = 0.985;
@@ -459,60 +687,48 @@ struct WorldTrench {
             }
         }
 
-        double u0 = ex0 * target->ex + ey0 * target->ey;
-        double u1 = (ex0 + w * bx) * target->ex + (ey0 + w * by) * target->ey;
-        double z1 = std::max(0.0, e - w * sa);
-        if (u0 <= u1) {
-            target->profile.stamp_segment(u0, u1, e, z1);
-        } else {
-            target->profile.stamp_segment(u1, u0, z1, e);
-        }
-
-        // Update wall memory
-        CellWallMem& wm = (s_sign > 0.0) ? node.wall_r : node.wall_l;
-        if (!wm.active || (was_in_air && undisturbed)) {
-            wm.active = true;
-            wm.wx = ex0;
-            wm.wy = ey0;
-            wm.e = e;
-        } else {
-            double dy_out = (ex0 - wm.wx) * ux + (ey0 - wm.wy) * uy;
-            double gap = dy_out * ca - (e - wm.e) * sa;
-            if (gap <= 0.0) {
-                wm.wx = ex0;
-                wm.wy = ey0;
-                wm.e = e;
+        // Stamp swept base segments (if provided) + current end base
+        double u_edge = ex0 * target->ex + ey0 * target->ey;
+        double sl_r = bx * target->ex + by * target->ey;
+        if (swept && swept->has_base) {
+            for (int si = 0; si < swept->base_r.n_segs; ++si) {
+                const auto& sg = swept->base_r.segs[si];
+                double ua = u_edge + sl_r * sg.y0;
+                double ub = u_edge + sl_r * sg.y1;
+                if (ua <= ub) target->profile.stamp_segment(ua, ub, sg.z0, sg.z1);
+                else target->profile.stamp_segment(ub, ua, sg.z1, sg.z0);
             }
+        }
+        double u1 = u_edge + sl_r * w;
+        double z1 = std::max(0.0, e - w * sa);
+        if (u_edge <= u1) target->profile.stamp_segment(u_edge, u1, e, z1);
+        else target->profile.stamp_segment(u1, u_edge, z1, e);
+
+        // Update per-depth wall memory (restarting ONLY if coming from air onto completely unpressed base)
+        double dot_dir = ux * target->ex + uy * target->ey;
+        WallProfile1D& wp = (dot_dir >= 0.0) ? target->wall_pos : target->wall_neg;
+        double y_shift = (dot_dir >= 0.0) ? u_edge : -u_edge;
+        if (was_in_air && undisturbed) {
+            wp.clear();
+        }
+        if (swept && swept->has_wall) {
+            for (int si = 0; si < swept->wall_z.n_segs; ++si) {
+                const auto& sg = swept->wall_z.segs[si];
+                wp.stamp_segment(sg.z0, sg.z1, sg.y0 + y_shift, sg.y1 + y_shift);
+            }
+        }
+        if (sidewall > 0.0 && n_dot_nb >= kFlatTol) {
+            double l = std::min(sidewall, e / n_dot_nb);
+            double z_top = std::max(0.0, e - l * n_dot_nb);
+            double y_top = y_shift - (e - z_top) * tan_eff;
+            wp.stamp_segment(z_top, e, y_top, y_shift);
         }
     }
 
     // Compute compaction work along a cross-section line from (x0,y0) to (x1,y1) in snow plane (J per m of track).
-    // Uses the bilinear world nodes at the slice midpoint (which sits on the stamped ski axis) to evaluate
-    // the full cross-track trench profile z_max(u) across the entire slice width.
     double cross_section_compaction_J_per_m(double x0, double y0, double x1, double y1,
                                             int n_samples, double H, double S0) const {
         if (n_samples < 2 || !memory) return 0.0;
-        double xm = 0.5 * (x0 + x1);
-        double ym = 0.5 * (y0 + y1);
-        double fx = xm / cell_size;
-        double fy = ym / cell_size;
-        int32_t ix = static_cast<int32_t>(std::floor(fx));
-        int32_t iy = static_cast<int32_t>(std::floor(fy));
-        double wx = fx - ix;
-        double wy = fy - iy;
-        const double weights[4] = {
-            (1.0 - wx) * (1.0 - wy),
-            wx * (1.0 - wy),
-            (1.0 - wx) * wy,
-            wx * wy
-        };
-        const TrenchNode* nodes[4] = {
-            find_node(ix, iy),
-            find_node(ix + 1, iy),
-            find_node(ix, iy + 1),
-            find_node(ix + 1, iy + 1)
-        };
-
         double len = std::hypot(x1 - x0, y1 - y0);
         double ds = len / n_samples;
         double zs = (H > 0.0) ? (S0 / H) : 1e30;
@@ -526,12 +742,7 @@ struct WorldTrench {
             double t = (i + 0.5) / n_samples;
             double px = x0 + t * (x1 - x0);
             double py = y0 + t * (y1 - y0);
-            double z = 0.0;
-            for (int k = 0; k < 4; ++k) {
-                if (weights[k] > 0.0 && nodes[k]) {
-                    z += weights[k] * eval_node_zmax(nodes[k], px, py);
-                }
-            }
+            double z = eval_zmax_point(px, py);
             total += ds * I0_fn(z);
         }
         return total;

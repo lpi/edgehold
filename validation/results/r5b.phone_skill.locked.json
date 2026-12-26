@@ -7,19 +7,31 @@
  ],
  "baselines": {
   "metronome": 0.018342986887464253,
-  "shuffled": 0.003925758485532268
+  "shuffled": 0.003925758485532268,
+  "yaw rate changes sign (12 lines)": 0.5900059571784
  },
  "spread": "11 skiers, F1 0.51 to 0.98",
  "blind_to": "skiers: the same people are in both halves; false turns outside runs, because recordings are cut to the turns",
- "note": "carving: 271 turns, 276 found, F1 0.72, recall 0.73, chance 0.26, skill 0.63; quick: 21 turns, 19 found, F1 0.95, recall 0.90, chance 0.42, skill 0.91; skidded: 496 turns, 519 found, F1 0.83, recall 0.85, chance 0.19, skill 0.79; snowplow: 54 turns, 62 found, F1 0.66, recall 0.70, chance 0.10, skill 0.61; all: 842 turns, 876 found, F1 0.79, recall 0.80, chance 0.21, skill 0.73. Worst skier: no. 2, F1 0.51. Damaged input, F1: right 0.79, quarter_cycle 0.08, swapped 0.01, rate_1_percent 0.78, rate_5_percent 0.34, late_150_ms 0.84",
+ "note": "carving: 271 turns, 276 found, F1 0.72, recall 0.73, chance 0.26, skill 0.63; quick: 21 turns, 19 found, F1 0.95, recall 0.90, chance 0.42, skill 0.91; skidded: 496 turns, 519 found, F1 0.83, recall 0.85, chance 0.19, skill 0.79; snowplow: 54 turns, 62 found, F1 0.66, recall 0.70, chance 0.10, skill 0.61; all: 842 turns, 876 found, F1 0.79, recall 0.80, chance 0.21, skill 0.73. Worst skier: no. 2, F1 0.51. Damaged input, F1: right 0.79, quarter_cycle 0.08, swapped 0.01, rate_1_percent 0.78, rate_5_percent 0.34, late_150_ms 0.84. The 12-line rival was added on 26 December 2026 (CRITERIA.md section 8); the value is the one held-out score, unchanged",
  "core": "",
  "split": "locked",
  "crashed": false,
- "verdict": "PASS",
+ "verdict": "WEAK",
  "limit": 0.5,
  "op": ">=",
  "kind": "held_out",
  "commit": "c98cf9cdb18f",
  "command": "python -m edgehold validate --locked phone # r5b.phone_skill",
- "seconds": 70.8
+ "seconds": 70.8,
+ "passed_too": [
+  "yaw rate changes sign (12 lines)"
+ ],
+ "history": [
+  {
+   "value": 0.7289194345612988,
+   "verdict": "PASS",
+   "commit": "c98cf9cdb18f",
+   "spread": "11 skiers, F1 0.51 to 0.98"
+  }
+ ]
 }

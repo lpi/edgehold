@@ -159,11 +159,21 @@ class Sensor:
     gyro_bias: tuple = (0.004, -0.002, 0.003)
     seed: int = 1
     tilt: tuple = (0.02, -0.03, 1.0)
+    stamp_jitter_ms: float = 0.0  # every stamp off by itself, 1 sigma
+    landing: float = 0.008  # s, how long a dropped band takes to stop: newspaper 5 to 12 ms, towel 12 to 25
+    message_jitter_ms: float = 0.0  # all stamps of one message off together, 1 sigma
+    motion: object = None  # instead of the scenes: a function of the true times giving (acc, gyro)
 
     def __post_init__(self):
         self.rng = np.random.default_rng(self.seed)
         self.acc_lsb, self.gyro_lsb = self.acc_range * G / 32768, math.radians(self.gyro_range) / 32768
         self.tail = {}
+        self.clockwork = np.random.default_rng(self.seed + 1000)  # its own dice, so that jitter does not change the noise
+
+    def stamps(self, true, boot_ns, unit_ns):
+        """The band's own stamps, in whole units."""
+        late = self.clockwork.normal(0, self.stamp_jitter_ms * 1e6, len(true)) + self.clockwork.normal(0, self.message_jitter_ms * 1e6)
+        return ((boot_ns + true * 1e9 * (1 + self.clock_ppm * 1e-6) + late) / unit_ns).astype(np.int64)
 
     def _noise(self, what, n, sd):
         e = self.rng.normal(0, sd, (n + 4, 3))
@@ -175,8 +185,33 @@ class Sensor:
         self.tail[what] = e[-4:].copy()
         return np.stack([np.convolve(e[:, i], k, "valid") for i in range(3)], 1)
 
+    def _drops(self, s):
+        """Dropped 3 mm onto newspaper every 3 s, 25 times: falls, lands within about 8 ms, bounces once, rests. filtered: the mean since the last sample; otherwise the value at
+        that instant. Speed is zero before and after, so the mean adds up and the snapshots do not."""
+        if not hasattr(self, "_speed"):
+            dice, fine = np.random.default_rng(self.seed + 2000), 1e-4
+            a = np.zeros(int(80 / fine))
+            for n in range(25):
+                k = int((2 + 3 * n + dice.uniform(0, 0.5)) / fine)
+                v, land, back = math.sqrt(2 * G * dice.uniform(0.002, 0.0035)), int(self.landing * dice.uniform(0.7, 1.4) / fine), dice.uniform(0.05, 0.4)
+                fall, up = int(v / G / fine), int(back * v / G / fine)
+                a[k:k + fall] = -G
+                k += fall
+                p = np.sin(np.pi * (np.arange(land) + 0.5) / land)
+                a[k:k + land] = p / p.sum() * G * (fall + up)
+                k += land
+                a[k:k + 2 * up] = -G
+                k += 2 * up
+                p = np.sin(np.pi * (np.arange(land) + 0.5) / land)
+                a[k:k + land] = p / p.sum() * G * up
+            self._fine, self._pull, self._speed = np.arange(len(a)) * fine, a, np.r_[0, np.cumsum(a)[:-1]] * fine
+        if self.filtered:
+            v = lambda x: np.interp(x, self._fine, self._speed, right=0.0)
+            return (v(s) - v(s - 1 / self.rate)) * self.rate
+        return np.interp(s, self._fine, self._pull, right=0.0)
+
     def feel(self, t, scene, t0):
-        """scene: still, turns, knock, buzz. t: true times; t0: when the scene began."""
+        """scene: still, turns, knock, drops, buzz. t: true times; t0: when the scene began."""
         up = np.array(self.tilt) / np.linalg.norm(self.tilt)
         a, w = np.tile(up * G, (len(t), 1)), np.zeros((len(t), 3))
         s = t - t0
@@ -192,6 +227,8 @@ class Sensor:
                 p = 60 * G * np.cos(np.clip(to / 0.003, -0.5, 0.5) * math.pi)
             ring = 3 * G * np.exp(-np.clip(to, 0, None) / 0.03) * np.sin(2 * math.pi * 180 * to) * (to > 0) * (0.02 if self.filtered else 1)
             a += ((p + ring) * on)[:, None] * np.array([0.2, 0.35, 0.91])
+        elif scene == "drops":
+            a = up * (G + self._drops(s))[:, None]
         elif scene == "buzz":
             a += (3.0 * (0.01 if self.filtered else 1) * np.sin(2 * math.pi * 131.0 * s))[:, None] * np.array([0.6, 0.8, 0])
         a += self._noise("a", len(t), self.acc_noise)
@@ -206,6 +243,9 @@ class Sensor:
 class Trouble:
     lose_piece: float = 0.0  # chance that one radio piece is lost
     lose_frame: float = 0.0
+    lose_sample: float = 0.0  # chance that a sample is missing inside a message
+    lose_quietly: float = 0.0  # chance that a whole motion message is never sent, so that the running numbers show nothing
+    late_message: float = 0.0  # chance that a message arrives up to 0.4 s late, and all behind it with it
     repeat_frame: float = 0.0
     spoil_byte: float = 0.0  # chance that a piece has one wrong byte
     drop_link_at: tuple = ()  # seconds after switch-on
@@ -239,6 +279,7 @@ class FakeBand:
         self.finish_ok_after = 0.0
         self.expires = 1e9
         self.made = 0
+        self.gone = 0  # samples lost on purpose inside messages or with quiet ones
         self.links = 0
         self.connected = False
         self.drops = sorted(self.trouble.drop_link_at)
@@ -373,6 +414,8 @@ class FakeBand:
 
     def _say(self, data, t):
         at = t + 0.012 + self.dice.expovariate(1 / 0.006)
+        if self.trouble.late_message and self.dice.random() < self.trouble.late_message:
+            at += self.dice.random() * 0.4
         for i in range(0, len(data), self.piece):
             part = data[i:i + self.piece]
             if self.dice.random() < self.trouble.lose_piece:
@@ -412,10 +455,15 @@ class FakeBand:
             if quiet or self.silence > 32:  # the window both sides agreed on: an unconfirmed band stops talking
                 continue
             true = n / s.rate
-            acc, gyr = s.feel(true, self.scene, self.scene_t0)
-            own = ((self.boot_ns + true * 1e9 * (1 + s.clock_ppm * 1e-6)) / self.stamp_unit_ns).astype(np.int64)
+            acc, gyr = s.motion(true) if s.motion else s.feel(true, self.scene, self.scene_t0)
+            own = s.stamps(true, self.boot_ns, self.stamp_unit_ns)
             if self.stamp_per_batch:
                 own[:] = own[-1]
             row = lambda k, v: entry(1, int(own[k])) + b"".join(entry(i + 2, float(v[k, i])) for i in range(3))
-            batch = b"".join(entry(5, row(k, acc)) for k in range(10)) + b"".join(entry(6, row(k, gyr)) for k in range(10))
+            here = [k for k in range(10) if not self.trouble.lose_sample or self.dice.random() >= self.trouble.lose_sample]
+            if not here or self.trouble.lose_quietly and self.dice.random() < self.trouble.lose_quietly:
+                self.gone += 10
+                continue
+            self.gone += 10 - len(here)
+            batch = b"".join(entry(5, row(k, acc)) for k in here) + b"".join(entry(6, row(k, gyr)) for k in here)
             self._tell(entry(1, 8) + entry(2, 53) + nest(batch, 10, 15), true[-1])

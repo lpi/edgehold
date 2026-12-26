@@ -1,6 +1,6 @@
 {
  "id": "r3b.reid_spread",
- "value": 5.250272124376494,
+ "value": 5.262277998754383,
  "data": "Reid 2020 (PMC7739813), published errors 42 and 71.5 m below 45 deg, 2.5 and 6.4 m above",
  "fitted": [],
  "baselines": {
@@ -9,7 +9,7 @@
  },
  "spread": "",
  "blind_to": "the snow law",
- "note": "S0 in MPa. race 0.40: 5.4 (11.1 / 2.1 m), R 27.9 20.0 14.5 10.9 8.1 5.3; recreational 0.086: 5.8 (11.5 / 2.0 m), R 28.6 20.1 14.7 10.6 8.3 5.2, not steady at [50]; recreational 0.04: 5.3 (11.4 / 2.2 m), R 28.3 20.4 14.3 11.1 8.2 5.3, not steady at [40]. Can break a law, cannot support one",
+ "note": "S0 in MPa. race 0.40: 5.3 (11.1 / 2.1 m), R 28.1 19.8 14.4 11.0 8.1 5.3, depth mm 2.0 2.5 3.0 3.5 4.3 5.6; recreational 0.086: 5.7 (11.5 / 2.0 m), R 28.7 20.1 14.7 10.6 8.3 5.3, depth mm 4.0 5.8 7.7 10.5 12.6 18.7, not steady at [50]; recreational 0.04: 5.3 (11.4 / 2.2 m), R 28.4 20.4 14.3 11.1 8.2 5.3, depth mm 5.6 7.7 10.6 13.0 18.1 28.5, not steady at [40]; NOT SCORED race_plate: 5.3 (11.2 / 2.1 m), R 28.1 19.9 14.7 11.1 8.1 5.2, depth mm 1.0 1.2 1.4 1.6 1.9 2.6; NOT SCORED average: 5.1 (11.2 / 2.2 m), R 28.1 19.9 14.9 11.1 8.2 5.4, depth mm 1.8 2.3 2.7 3.5 4.5 6.6; NOT SCORED no ceiling: 5.5 (11.5 / 2.1 m), R 28.6 20.0 14.6 11.1 8.0 5.2, depth mm 2.2 2.7 3.2 3.6 4.2 5.1. Can break a law, cannot support one",
  "core": "a",
  "split": "none",
  "crashed": false,
@@ -17,7 +17,7 @@
  "limit": 5.0,
  "op": ">=",
  "kind": "summary",
- "commit": "f1c7226fe9dd",
+ "commit": "3950ae8",
  "command": "python -m edgehold validate r3b.reid_spread",
- "seconds": 473.8
+ "seconds": 1941.4
 }

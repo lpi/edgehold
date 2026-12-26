@@ -1,6 +1,6 @@
 {
  "id": "r2a.press45_free",
- "value": 28.03767718785636,
+ "value": 28.037677187826393,
  "data": "moessner2013_fig5.csv 00473840b85f",
  "fitted": [
   "H (side free) = 1.49e+09 Pa/m on the first 4 loads of the 45 deg series",
@@ -20,7 +20,7 @@
  "limit": 75.0,
  "op": "<=",
  "kind": "seen",
- "commit": "f1c7226fe9dd",
+ "commit": "0d412237c945",
  "command": "python -m edgehold validate r2a.press45_free",
- "seconds": 4.0
+ "seconds": 6.0
 }

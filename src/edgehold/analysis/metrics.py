@@ -8,15 +8,17 @@ import math
 
 import numpy as np
 
-from ..report import METRICS, Change, Level, Metric, Turn
+from ..report import METRICS, Change, Check, Level, Metric, Turn, number_turns
 from .filters import lowpass
 
 DT = 0.02  # s, grid step
 SMOOTH_HZ = 3.0  # turns live below 1.5 Hz; chatter must not raise the peaks
 FULL = 0.9  # share of a turn that must have data
+HALF = 0.45  # the same where one side of the turn is enough: from its middle to a switch
 CLOCK_S = 0.15  # the two boots may be this far apart in time; a constant error below it drops out of boot lag and inside-ski slope
 SWITCH = 0.6  # a late boot shows within this share of a turn on either side of the switch, fading as cos^2 (chosen on drawn stems, docs/streams/b1-metrics.md)
 BUMP = -0.05  # ... around this point, in shares of a turn after both boots together pass the middle: a late boot moves that moment back
+NEAR_END = 3  # turns
 LINK_S = 0.3  # two turns are linked if the switch out of one is the switch into the next, within this
 
 # Fewest clean turns behind a run value. Below this it is withheld.
@@ -32,7 +34,14 @@ NO_TILT = "How far your skis tip could not be worked out for this run"
 GAP = "Part of the signal is missing here"
 NOT_LINKED = "Needs two linked turns in a row"
 NO_CLOCK = "The two sensors' clocks could not be matched well enough"
+SLIPPED = "A sensor seems to have moved during this run"
+SKIDDED = "Not measured well when the skis skid"
+OTHER_TURNS = "Not measured well in this kind of turn"
 NOT_BUILT = "Not worked out in this version"
+
+
+WANDER_V, WANDER_S = 1.1, 5.0  # m/s, s: error of a phone's speed and how long it lasts (PMC12349078: median 0.52, quartiles 0.78 apart)
+SAG = 8.0  # error of the bend of a track over a run, in units of the stated accuracy of a fix
 
 
 def no(reason, n=0):
@@ -81,6 +90,32 @@ class Track:
         if (self.t[i] - self.t[i - 1]).max() > 3.0 or a < self.t[0] - 1 or b > self.t[-1] + 1:
             return None
         return float(np.interp(x, self.t, self.v).mean()) * self.along
+
+    def change(self, a, b):
+        """(m/s gained from a to b, its error (1 sigma)) or None. A phone's speed wanders by about 1 m/s within seconds, so over a run of 20 s its trend is worth little: four of nine drawn
+        runs at constant speed looked as if the skier braked. Its position wanders by metres within half a minute, and how the ground covered bends over the run says it three times better."""
+        v0 = self.speed(a, b)
+        if v0 is None or b - a < 8:
+            return None
+        est, T = [], b - a
+        k = (self.t >= a) & (self.t <= b)
+        if k.sum() >= 5:
+            u = (self.t[k] - a) / T - 0.5
+            est.append((float((u @ self.v[k]) / (u @ u)) * self.along, WANDER_V * math.sqrt(12 * max(2 * WANDER_S, 1.0) / T)))
+        g = self.g[(self.g[:, 0] >= a) & (self.g[:, 0] <= b) & np.isfinite(self.g[:, 1:3]).all(1) & ~(self.g[:, 6] > 25.0)]
+        if len(g) >= 8 and g[-1, 0] - g[0, 0] > 0.8 * T:
+            r = 6.371e6 * np.radians(1)
+            xy = np.stack([(g[:, 2] - g[0, 2]) * r * math.cos(math.radians(g[0, 1])), (g[:, 1] - g[0, 1]) * r], 1)
+            u = (g[:, 0] - a) / T - 0.5
+            c = np.linalg.lstsq(np.stack([np.ones(len(u)), u, u * u / 2], 1), xy, rcond=None)[0]
+            far = float(np.hypot(*c[1]))  # m covered down the hill, and how much more in the second half
+            if far > 30:
+                acc = float(np.nanmedian(g[:, 6])) if np.isfinite(g[:, 6]).any() else 5.0
+                est.append((float(c[2] @ c[1]) / far**2 * v0, SAG * max(acc, 1.0) / far * v0))
+        if not est:
+            return None
+        w = np.array([1 / e**2 for _, e in est])
+        return float(w @ [x for x, _ in est] / w.sum()), float(1 / math.sqrt(w.sum()))
 
     def slope_deg(self):
         """Mean steepness along the line of descent: drop over distance, after smoothing the turns away (10 s). Slightly under the true fall line on a traverse."""
@@ -163,8 +198,8 @@ def extra_turning(tilt, heading, i, j, sg):
 
 
 def mark_ends(segs, tilt, grid):
-    """The first and last turns of a run, and those beside a hole, are often a run-in or a stop. Such a turn that tips less than 60 % of the usual, or lasts far longer
-    or shorter, is left out as 'entry' or 'exit'. Turns in the middle are never judged by their size. Changes segs."""
+    """The first and last turns of a run, and those beside a hole, are often a run-in or a stop. One of the NEAR_END turns there that tips less than 60 % of the usual, or lasts far longer or
+    shorter, is left out as 'entry' or 'exit' together with what lies beyond it. Turns in the middle are never judged by their size. Changes segs."""
     def size(s):
         i, j = np.searchsorted(grid, (s.t0, s.t1))
         v = [np.nanmax(x[i:j]) if s.dir == "right" else -np.nanmin(x[i:j]) for x in tilt.values() if np.isfinite(x[i:j]).any()]
@@ -174,16 +209,17 @@ def mark_ends(segs, tilt, grid):
         return
     usual = {d: np.median([size(s) for s in good if s.dir == d] or [np.nan]) for d in ("left", "right")}
     time = np.median([s.t1 - s.t0 for s in good])
-    odd = {id(s): size(s) < 0.6 * usual[s.dir] or not 0.5 < (s.t1 - s.t0) / time < 1.7 for s in good}
+    odd = {id(s): size(s) < 0.6 * usual[s.dir] or not 0.5 < (s.t1 - s.t0) / time < 1.5 for s in good}
     for order, word in ((segs, "entry"), (segs[::-1], "exit")):
-        edge = True
-        for s in order:
-            if s.excluded:
-                edge = True
-            elif edge and odd[id(s)]:
-                s.excluded = word
-            else:
-                edge = False
+        part = []  # turns since the end of the run or the last hole
+        for s in [*order, None]:
+            if s is not None and not s.excluded:
+                part.append(s)
+                continue
+            last = max((i for i, q in enumerate(part[:NEAR_END]) if odd[id(q)]), default=-1)
+            for q in part[:last + 1]:  # what lies beyond a run-out turn belongs to the stop, however ordinary it looks
+                q.excluded = word
+            part = []
 
 
 def linked(a, b):
@@ -238,11 +274,11 @@ def _pair(turns, tilt, grid, clock_err_s):
     lag = dict(zip(span, lag))
     for k, t in enumerate(turns):
         i = np.arange(*np.searchsorted(grid, (t.t0, t.t1)))
-        whole = len(i) and use[i].mean() >= FULL
-        i = i[ok[i]]
+        half = len(i) and use[i].mean() >= HALF
+        i = i[use[i]]
         if k in span:
             t.metrics["boot_lag_s"] = Metric(float(lag[k]))
-        if whole:  # this turn's own departure from the run's line
+        if half:  # this turn's own departure from the run's line
             x = A[i, 1]
             a = f[1] + float((r[i] - A[i, :2] @ f[:2]) @ x / (x @ x))
             t.metrics["inside_ski_slope"] = Metric(float(np.clip((2 - a) / (2 + max(a, -1.5)), -9, 9)))
@@ -280,7 +316,8 @@ def _balanced(x, right):
 def run_metrics(turns):
     """Run values from the turns that are not excluded. A withheld value takes the commonest reason of its turns."""
     good = [t for t in turns if not t.excluded]
-    m = dict(turn_count=Metric(len([t for t in turns if t.excluded not in ("entry", "exit", "low_confidence")]), n=len(turns)))
+    count = number_turns(turns)
+    m = dict(turn_count=Metric(count, n=count))
     for name in METRICS:
         if name in ("turn_count", "rhythm_cv"):
             continue
@@ -307,8 +344,11 @@ def run_metrics(turns):
         else:
             v, sd = x.mean(), x.std(ddof=1)
         m[name] = Metric(float(v), n=n, sd=float(sd))
-    if m["wedge_deg"].valid and m["boot_lag_s"].valid and m["boot_lag_s"].value > 0.1:  # a late inside boot is a short wedge at every switch: the two cannot be told apart then
-        m["wedge_deg"] = no("Your boots tip at different times, which hides this number", m["wedge_deg"].n)
+    if m["wedge_deg"].valid and m["boot_lag_s"].valid and m["boot_lag_s"].value > 0.1:
+        # A late inside boot is a short wedge at every switch. Over a whole turn it reads as up to 1.5 x lag x travel / turn time (drawn tilt); a wedge that is not clearly more may be nothing else
+        stem = 1.5 * m["boot_lag_s"].value * m["edge_travel_deg"].value / m["turn_duration_s"].value if m["edge_travel_deg"].valid and m["turn_duration_s"].valid else np.inf
+        if m["wedge_deg"].value < stem + LEVELS["wedge_deg"][0]:
+            m["wedge_deg"] = no("Your boots tip at different times, which hides this number", m["wedge_deg"].n)
     d = np.array([t.t1 - t.t0 for t in good])
     m["rhythm_cv"] = Metric(float(d.std(ddof=1) / d.mean()), n=len(d)) if len(d) >= MIN_TURNS["rhythm_cv"] else no(few(len(d), MIN_TURNS["rhythm_cv"]), len(d))
     return m
@@ -321,7 +361,15 @@ def by_kind_of_turn(m):
     if c is not None and c.valid and c.value == "wedge":
         for name in ("boot_lag_s", "inside_ski_slope", "edge_travel_deg"):
             if m[name].valid:
-                m[name] = no("Not measured well in this kind of turn", m[name].n)
+                m[name] = no(OTHER_TURNS, m[name].n)
+
+
+def withhold(m, turns, names, why):
+    """Take back values of a run and of its turns that turned out not to hold."""
+    for q in (m, *(t.metrics for t in turns)):
+        for name in names:
+            if name in q and q[name].valid:
+                q[name] = no(why, q[name].n)
 
 
 def few(n, need):
@@ -337,12 +385,15 @@ TILT = {"edge_travel_deg", "boot_lag_s", "inside_ski_slope", "wedge_deg", "lr_ed
 ZERO = {"wedge_deg", "lr_edge_diff_deg", "peak_edge_deg", "edge_build_frac", "extra_turning_deg"}  # these also depend on where zero is; the others do not
 SHARED = 0.09  # variance between runs of the same skier, as a share of the variance between turns: upper end of 3 to 9 % (docs/background.md)
 SHARED_BY = dict(edge_travel_deg=0.2)  # measured on the averaged peaks used here (tests/metrics/spread_real.py)
+APART = 6.0  # deg, see lag_limit. With LAG_CAP it takes false stems of skiers A to C from 6 to 2 of 204 quiet days, costs none of 70 edited stems and 3 of 24 drawn ones
+RUN_LOG = 0.2  # SD between ordinary runs of one skier of log(rhythm spread), beyond chance. Giant slalom skiers A to C: about 0.3, 0.2, 0.0; chosen on real video-timed leg turns so that few pairs change
 RUN_ERROR = dict(boot_lag_s=0.036, inside_ski_slope=0.093)  # SD of the error a whole run shares, which its turns do not show: measured through the band model (docs/streams/b1-metrics.md)
 SE = dict(edge_travel_deg=math.sqrt(2), lr_edge_diff_deg=math.sqrt(2), boot_lag_s=1.25, inside_ski_slope=1.25, wedge_deg=1.25)  # neighbours share a peak: sqrt 2. Medians: 1.25
 LEVELS = dict(boot_lag_s=(0.06, 1), inside_ski_slope=(0.70, -1), wedge_deg=(5.0, 1))  # limit, side on which it counts
+HEALTHY = dict(boot_lag_s=0.0, inside_ski_slope=1.0, wedge_deg=0.0)
 LEVEL_RUNS, BASE_RUNS = 3, 5
-LAG_SHARE = 0.05  # a boot lag must also exceed this share of the turn time: instructors read 0 to 80 ms in 1.8 s turns, and the same movement done twice as slowly reads twice that
-LAG_CAP = 0.15  # s; beyond this a lag counts however slow the turns are
+LAG_SHARE = 0.06  # a boot lag must also exceed this share of the turn time: instructors read 0 to 80 ms in 1.8 s turns, and the same movement done twice as slowly reads twice that
+LAG_CAP = 0.18  # s; beyond this a lag counts however slow the turns are
 
 
 def _val(r, name):
@@ -368,6 +419,16 @@ def unlike(a, b, name=None, limits=ALIKE):
     return why
 
 
+def one_per_descent(now, runs, most):
+    """The last reports, at most one from each descent and none from the descent of `now`: three pieces of one descent are not three runs."""
+    seen, out = {now.descent} - {""}, []
+    for r in reversed(runs):
+        if r.descent not in seen and len(out) < most:
+            out.append(r)
+            seen |= {r.descent} - {""}
+    return out[::-1]
+
+
 def _t975(nu):
     return 1.96 + 2.5 / nu + 2.0 / nu**2  # within 6 % of Student's t from 3 degrees of freedom
 
@@ -375,16 +436,25 @@ def _t975(nu):
 def _err(name, m):
     """Variance of a run value from turn-to-turn spread alone, and the part that belongs to the run as a whole."""
     n = max(m.n, 1)  # reports saved before 25 December 2026 may hold a valid skid_index with n = 0
-    if name == "rhythm_cv":
-        within, sd2 = m.value**2 * (0.5 + m.value**2) / n, m.value**2 / 2
-    else:
-        sd2 = (m.sd or 0.0) ** 2
-        within = SE.get(name, 1.0) ** 2 * sd2 / n
+    sd2 = (m.sd or 0.0) ** 2
+    within = SE.get(name, 1.0) ** 2 * sd2 / n
     return within, SHARED_BY.get(name, SHARED) * sd2 + RUN_ERROR.get(name, 0.0) ** 2
+
+
+def _spread_ratio(m, old):
+    """A spread is judged by its RATIO to the earlier ones, because its chance error grows with it: the logarithm of a spread over n turns is off by sqrt(1/2n). Judged by the difference,
+    an uneven run had to beat its own large error, and half of them did not. Returns the spread that chance allows."""
+    var = lambda o: (0.5 + o.value**2) / max(o.n, 1) + RUN_LOG**2
+    nu = max(m.n - 1, 1) + sum(max(o.n - 1, 1) for o in old)
+    base = float(np.exp(np.mean([math.log(max(o.value, 1e-3)) for o in old])))
+    r = math.exp(_t975(nu) * math.sqrt(var(m) + sum(var(o) for o in old) / len(old) ** 2))
+    return base * (r - 1) if m.value > base else base * (1 - 1 / r)
 
 
 def _difference(name, m, old, limit):
     """This value minus the mean of the old ones, and what it must exceed: the smallest meaningful change AND what the turn-to-turn spread allows."""
+    if name == "rhythm_cv":
+        return m.value - float(np.mean([o.value for o in old])), max(limit, _spread_ratio(m, old))
     w0, s0 = _err(name, m)
     var = w0 + s0 + sum(sum(_err(name, o)) for o in old) / len(old) ** 2
     nu = max(m.n - 1, 1) + sum(max(o.n - 1, 1) for o in old)
@@ -400,9 +470,9 @@ def change(name, now, history):
     have = [r for r in history if _val(r, name) is not None]
     if not have:
         return Change("unknown", reason="This is the first run to compare with")
-    base = [r for r in have if not unlike(now, r, name)][-BASE_RUNS:]
+    base = one_per_descent(now, [r for r in have if not unlike(now, r, name)], BASE_RUNS)
     if not base:
-        return Change("unknown", reason="No similar earlier run: " + unlike(now, have[-1], name)[0])
+        return Change("unknown", reason="No similar earlier run: " + next(iter(unlike(now, have[-1], name)), "only this same descent"))
     ids = [r.run_id for r in base]
     if policy == "trend" and len(base) < LEVEL_RUNS - 1:
         return Change("unknown", runs=ids, reason=f"Needs {LEVEL_RUNS} similar runs")
@@ -410,19 +480,52 @@ def change(name, now, history):
     return Change("same" if abs(d) <= lim else "up" if d > 0 else "down", d, lim, ids, "No clear difference" if abs(d) <= lim else "")
 
 
+PAIR = ("boot_lag_s", "inside_ski_slope", "wedge_deg", "lr_edge_diff_deg")  # what turns round if the sensors sit on the wrong boots
+SURE_LAG = 1.5  # times the limit of a stem. Exchanged strong stems are then noticed on 91 % (edited real motion) and 78 % (drawn) of days, and 0 and 6 % of skiers with a flat inside ski are asked for nothing
+SWAP = "The two sensors may be swapped. Check left and right"
+
+
+def lag_limit(runs):
+    """The lag that counts as a stem: 60 ms, more in slow turns, and at least so much that the two boots stand APART deg from each other at the switch. The boot tips by about pi x travel / turn
+    time there; in slow, flat turns a few degrees of cuff bend read as a quarter of a second."""
+    T = [_val(r, "turn_duration_s") or 0.0 for r in runs]
+    rate = [math.pi * a / t for r, t in zip(runs, T) if t and (a := _val(r, "edge_travel_deg"))]
+    return max(min(max(LEVELS["boot_lag_s"][0], LAG_SHARE * float(np.mean(T))), LAG_CAP), APART / float(np.mean(rate)) if rate else 0.0)
+
+
+def swapped(now, history):
+    """True if the numbers look like the sensors sit on the wrong boots: the new OUTSIDE boot steadily tips later, or the inside ski steadily tips far more than the outside one. Nobody was seen
+    to ski like that, while a late or flat inside ski reads exactly so with left and right exchanged. A skier without either fault cannot be told from an exchanged one, and then it hardly
+    matters. The accelerometers know no better: docs/streams/b2-metrics.md."""
+    use = one_per_descent(now, [r for r in history if r.mount_id == now.mount_id and not unlike(now, r, None, ALIKE_LEVEL)], LEVEL_RUNS - 1) + [now]
+    known = any(c.code == "left_right" for r in use[:-1] for c in r.checks)
+    lim = lag_limit(use)
+    # A flat inside ski by itself can read a lag of up to about -0.2 s, so a negative lag must be clearer than a positive one
+    for name, edge, healthy in (("boot_lag_s", -SURE_LAG * lim, 0.0), ("inside_ski_slope", 1 / LEVELS["inside_ski_slope"][0], 1.0)):
+        v = [_val(r, name) for r in use]
+        if v[-1] is None or name == "inside_ski_slope" and (_val(now, "boot_lag_s") or 0.0) > lim / 2:  # a clear stem holds the inside ski on its edge longer and reads 2 to 3 by itself
+            continue
+        over = [(x - healthy) / (edge - healthy) for x in v if x is not None]  # 1 = at the limit
+        err = math.sqrt(sum(_err(name, now.metrics[name]))) / abs(edge - healthy)
+        if over[-1] > 0.5 and (known or len(over) > 1 and np.mean(over) > 1 and min(over) > 0.5) or over[-1] > max(2.0, 3 * err):
+            return True
+    return False
+
+
 def level(name, now, history):
     limit, side = LEVELS[name]
     m = now.metrics.get(name)
     if m is None or not m.valid:
         return Level("unknown", limit=limit, reason=m.reason if m else NOT_BUILT)
-    use = [r for r in history if _val(r, name) is not None and not unlike(now, r, name, ALIKE_LEVEL)][-(LEVEL_RUNS - 1):] + [now]
+    use = one_per_descent(now, [r for r in history if _val(r, name) is not None and not unlike(now, r, name, ALIKE_LEVEL)], LEVEL_RUNS - 1) + [now]
     ids = [r.run_id for r in use]
     if len(use) < LEVEL_RUNS:
         return Level("unknown", None, limit, ids, f"Needs {LEVEL_RUNS} similar runs")
     v = float(np.mean([_val(r, name) for r in use]))
     if name == "boot_lag_s":
-        limit = min(max(limit, LAG_SHARE * float(np.mean([_val(r, "turn_duration_s") or 0.0 for r in use]))), LAG_CAP)
-    return Level("present" if side * (v - limit) > 0 else "absent", v, limit, ids)
+        limit = lag_limit(use)
+    here = side * (m.value - (limit + HEALTHY[name]) / 2) > 0  # nearer to health than to the limit in this run: then the fault is not there "always", whatever the mean of three says
+    return Level("present" if here and side * (v - limit) > 0 else "absent", v, limit, ids)
 
 
 GENTLER = (4.0, 15.0)  # deg: how much less steep an earlier run must be to serve as the skier's own reference
@@ -436,8 +539,8 @@ def steeper(name, now, history):
         return Change("unknown", reason=m.reason if m else NOT_BUILT)
     if now.slope_deg is None:
         return Change("unknown", reason="Slope unknown for this run")
-    base = [r for r in history if _val(r, name) is not None and r.slope_deg is not None and GENTLER[0] <= now.slope_deg - r.slope_deg <= GENTLER[1]
-            and not (name in TILT and r.mount_id != now.mount_id or name in ZERO and r.reference != now.reference)][-BASE_RUNS:]
+    base = one_per_descent(now, [r for r in history if _val(r, name) is not None and r.slope_deg is not None and GENTLER[0] <= now.slope_deg - r.slope_deg <= GENTLER[1]
+            and not (name in TILT and r.mount_id != now.mount_id or name in ZERO and r.reference != now.reference)], BASE_RUNS)
     if not base:
         return Change("unknown", reason="No earlier run on gentler ground")
     if name == "edge_travel_deg":
@@ -453,7 +556,10 @@ def steeper(name, now, history):
 
 
 def against(now, history):
-    """Fill now.changes, now.levels and now.steeper from the skier's earlier runs, oldest first."""
+    """Fill now.changes, now.levels and now.steeper from the skier's earlier runs, oldest first, and look whether left and right are exchanged."""
+    if not any(c.code == "left_right" for c in now.checks) and swapped(now, history):
+        now.checks = [*now.checks, Check("left_right", text=SWAP)]
+        withhold(now.metrics, now.turns, PAIR, SWAP)
     now.steeper = {n: steeper(n, now, history) for n in STEEPER}
     now.changes = {n: change(n, now, history) for n, (_, lim, policy, _) in METRICS.items() if lim is not None and policy != "research"}
     now.levels = {n: level(n, now, history) for n in LEVELS}

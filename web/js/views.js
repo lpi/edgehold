@@ -11,7 +11,10 @@ import {
   describeTurnPairText,
   frameTurnPair,
   mergeGaps,
+  pairTitle,
+  pickLag,
   reduceTrace,
+  tiltRange,
 } from './trace.js';
 import { buildRunMetrics } from './metrics.js';
 
@@ -50,10 +53,29 @@ function svgEl(tag, attrs = {}, children = []) {
   return node;
 }
 
-export function formatUtcClock(iso) {
-  if (!iso) return '';
-  const m = String(iso).match(/T(\d{2}:\d{2})/);
-  return m ? m[1] : '';
+const two = (n) => String(n).padStart(2, '0');
+
+/** Date and time where the phone is, not in UTC. */
+export function localTime(iso) {
+  const d = new Date(iso || NaN);
+  if (Number.isNaN(d.getTime())) return { day: '', heading: S.day.unknownDate, short: '', clock: '' };
+  const weekday = S.day.weekdays[d.getDay()], month = S.day.months[d.getMonth()]; // written out here, because browsers put commas in different places
+  return {
+    day: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
+    heading: `${weekday} ${d.getDate()} ${month} ${d.getFullYear()}`,
+    short: `${weekday.slice(0, 3)} ${d.getDate()} ${month.slice(0, 3)}`,
+    clock: `${two(d.getHours())}:${two(d.getMinutes())}`,
+  };
+}
+
+/** Where each run stands in its own day: "Run 2 of 5". Reports come sorted by time. */
+export function placeRuns(reports) {
+  const when = reports.map((r) => localTime(r.t0_utc)), total = {}, seen = {};
+  for (const w of when) total[w.day] = (total[w.day] || 0) + 1;
+  return when.map((w) => {
+    seen[w.day] = (seen[w.day] || 0) + 1;
+    return { ...w, run: S.review.runOf(seen[w.day], total[w.day]) };
+  });
 }
 
 function stateMeta(state) {
@@ -85,7 +107,7 @@ export function renderReviewView(state, actions) {
             className: 'btn',
             type: 'button',
             text: S.review.loadExampleCta,
-            onClick: actions.loadExampleDay,
+            onClick: () => actions.loadExampleDay(),
           }),
         ]),
       ])
@@ -97,8 +119,8 @@ export function renderReviewView(state, actions) {
   const report = state.reports[idx];
   const card = actions.getDisplayedCard(idx);
   const meta = stateMeta(card.state);
-  const clock = formatUtcClock(report.t0_utc);
-  const runLabel = S.review.runOf(idx + 1, total) + (clock ? ` · ${clock}` : '');
+  const place = placeRuns(state.reports)[idx];
+  const runLabel = [place.short, place.run, place.clock].filter(Boolean).join(' · ');
 
   const cardChildren = [
     el('div', { className: 'meta-row' }, [
@@ -129,26 +151,8 @@ export function renderReviewView(state, actions) {
     );
   }
 
-  // Waiting state progress bar
-  if (card.state === 'waiting') {
-    const pct = Math.max(0, Math.min(100, Math.round((Number(report.received) || 0) * 100)));
-    cardChildren.push(
-      el('div', { className: 'progress-wrap' }, [
-        el('div', {
-          className: 'progress-track',
-          role: 'progressbar',
-          'aria-label': S.review.receivedPct(pct),
-          'aria-valuemin': 0,
-          'aria-valuemax': 100,
-          'aria-valuenow': pct,
-        }, [
-          el('div', { className: 'progress-fill', style: `width:${pct}%` }),
-        ]),
-        el('span', { className: 'progress-label', text: S.review.receivedPct(pct) }),
-        el('p', { className: 'subtext', text: S.review.waitingHint }),
-      ])
-    );
-  }
+  // No percentage: report.received describes the part that is here, and nobody knows how much is still to come
+  if (card.state === 'waiting') cardChildren.push(el('p', { className: 'subtext', text: S.review.waitingHint }));
 
   // Optional win (shown only when present, never for context)
   if (card.win) {
@@ -171,22 +175,9 @@ export function renderReviewView(state, actions) {
     );
   }
 
-  // Footer provenance
-  const footerParts = [];
-  if (card.footer) footerParts.push(card.footer);
-  else {
-    const refNote = !report.gyro
-      ? S.review.noGyroNote
-      : report.reference === 'flat'
-        ? S.review.flatRefNote
-        : report.reference === 'boot'
-          ? S.review.bootRefNote
-          : S.review.noneRefNote;
-    footerParts.push(refNote);
-  }
-  cardChildren.push(
-    el('p', { id: 'review-footer', className: 'footer-note', text: footerParts.join(' ') })
-  );
+  // Footer: what the card says about its own basis, or else what zero means. Half a run has neither
+  const basis = !report.gyro ? S.review.noGyroNote : report.reference === 'flat' ? S.review.flatRefNote : report.reference === 'boot' ? S.review.bootRefNote : S.review.noneRefNote;
+  if (card.state !== 'waiting') cardChildren.push(el('p', { id: 'review-footer', className: 'footer-note', text: card.footer || basis }));
 
   root.appendChild(
     el('section', {
@@ -245,7 +236,8 @@ function buildTraceSvg({
   rightReduced,
   leftReduced,
   visibleGaps,
-  lagBrackets,
+  lag,
+  range,
   bootFilter,
   anglesWithheld,
   ariaLabel,
@@ -351,12 +343,7 @@ function buildTraceSvg({
   const padT = 26;
   const padB = 34;
   const ph = H - padT - padB;
-  const yMax = 60;
-  const yMin = -60;
-  const yOf = (deg) => {
-    const clamped = Math.max(yMin, Math.min(yMax, deg));
-    return padT + ((yMax - clamped) / (yMax - yMin)) * ph;
-  };
+  const yOf = (deg) => padT + ((range - deg) / (2 * range)) * ph;
 
   const svg = svgEl('svg', {
     class: 'trace-svg',
@@ -389,8 +376,7 @@ function buildTraceSvg({
     })
   );
 
-  // Horizontal fixed signed grid (+45°, 0°, -45°)
-  for (const deg of [45, 0, -45]) {
+  for (const deg of [90, 45, 0, -45, -90].filter((d) => Math.abs(d) < range)) {
     const y = yOf(deg);
     svg.appendChild(
       svgEl('line', {
@@ -402,7 +388,7 @@ function buildTraceSvg({
         'stroke-width': deg === 0 ? 2 : 1,
       })
     );
-    const label = deg > 0 ? `+${deg}°` : deg < 0 ? `−${Math.abs(deg)}°` : S.turns.axisZero;
+    const label = deg > 0 ? `+${deg}°` : deg < 0 ? `−${Math.abs(deg)}°` : report.reference === 'flat' ? S.turns.axisZero : S.turns.axisMiddle;
     svg.appendChild(
       svgEl('text', {
         x: padL - 6,
@@ -544,23 +530,15 @@ function buildTraceSvg({
   }
 
   // Boot-to-boot lag bracket drawn AFTER trace paths so the white-backed pill stays crisp and unobstructed.
-  const interiorBrackets = lagBrackets.filter(
-    (br) => xOf(br.startSec) >= padL + 16 && xOf(br.endSec) <= W - padR - 24
-  );
-  if (bootFilter === 'both' && interiorBrackets.length) {
-    const midSec = (windowFrame.startSec + windowFrame.endSec) / 2;
-    const chosen = [
-      ...interiorBrackets.sort((a, b) => Math.abs((a.startSec + a.endSec) / 2 - midSec) - Math.abs((b.startSec + b.endSec) / 2 - midSec)),
-    ].slice(0, 1);
-
-    for (const br of chosen) {
+  if (bootFilter === 'both' && lag) {
+    for (const br of [lag]) {
       const x0 = xOf(br.startSec);
       const x1 = xOf(br.endSec);
       const cx = Math.min(W - padR - 30, Math.max(padL + 30, (x0 + x1) / 2));
       const placeBelow = br.dir === 'L->R';
       const yTick = placeBelow ? yOf(0) + 18 : yOf(0) - 18;
       const pillY = placeBelow ? yTick + 6 : yTick - 22;
-      const label = `+${br.lagMs} ms`;
+      const label = `${br.lagMs} ms`;
       const pillW = 54;
       const g = svgEl('g', { class: 'lag-bracket', 'data-lag-ms': br.lagMs });
       g.appendChild(svgEl('line', { x1: x0.toFixed(1), y1: yOf(0).toFixed(1), x2: x0.toFixed(1), y2: yTick.toFixed(1), stroke: '#881313', 'stroke-width': 2 }));
@@ -678,20 +656,15 @@ export function renderTurnsView(state, actions) {
     return isExplicit || (!touchesStart && !touchesEnd) || (g1 - g0) > 0.35;
   });
 
-  const lagBrackets = anglesWithheld
-    ? []
-    : computeLagBrackets(
-        leftBuilt.samples,
-        rightBuilt.samples,
-        windowFrame.startSec,
-        windowFrame.endSec,
-        Math.max(leftBuilt.gapLimitSec, rightBuilt.gapLimitSec)
+  // Marked only when the analysis trusts the two clocks and the two boots enough to give a lag for the run
+  const lag = anglesWithheld || !report.metrics?.boot_lag_s?.valid
+    ? null
+    : pickLag(
+        computeLagBrackets(leftBuilt.samples, rightBuilt.samples, windowFrame.startSec, windowFrame.endSec, Math.max(leftBuilt.gapLimitSec, rightBuilt.gapLimitSec)),
+        windowFrame,
+        turns
       );
-
-  const dirs = pairIndices.map((i) => (turns[i].dir === 'right' ? S.turns.turnRight : S.turns.turnLeft));
-  const pairTitle = pairIndices.length
-    ? S.turns.pairSummary(pairIndices, turns.length, dirs)
-    : S.turns.noTurns;
+  const count = report.metrics?.turn_count;
 
   const refSub = anglesWithheld
     ? S.turns.refSubtitle.none
@@ -704,7 +677,7 @@ export function renderTurnsView(state, actions) {
     leftSamples: leftBuilt.samples,
     windowFrame,
     gaps: interiorGaps,
-    lagBrackets,
+    lag,
     anglesWithheld,
   });
 
@@ -715,10 +688,10 @@ export function renderTurnsView(state, actions) {
         className: 'section-title',
         text: anglesWithheld ? S.turns.headingTimingOnly : S.turns.heading,
       }),
-      el('span', { className: 'badge', text: S.review.runOf(state.activeIndex + 1, state.reports.length) }),
+      el('span', { className: 'badge', text: placeRuns(state.reports)[state.activeIndex].run }),
     ]),
     el('p', { id: 'turns-ref-sub', className: 'subtext', text: refSub }),
-    el('p', { id: 'turns-pair-label', className: 'subtext', text: pairTitle }),
+    el('p', { id: 'turns-pair-label', className: 'subtext', text: pairTitle(turns, pairIndices, count?.valid ? count.value : null) }),
   ];
 
   // Solid vs Dashed legend when angles are shown
@@ -754,7 +727,8 @@ export function renderTurnsView(state, actions) {
         rightReduced,
         leftReduced,
         visibleGaps: interiorGaps,
-        lagBrackets,
+        lag,
+        range: tiltRange(rightBuilt.samples, leftBuilt.samples),
         bootFilter,
         anglesWithheld,
         ariaLabel: `${anglesWithheld ? S.turns.headingTimingOnly : S.turns.heading}. ${textSummary}`,
@@ -833,7 +807,7 @@ export function renderTurnsView(state, actions) {
       className: 'btn',
       type: 'button',
       text: S.turns.backToReview,
-      onClick: () => actions.setView('review'),
+      onClick: () => actions.setView('review', { focus: 'heading' }),
     })
   );
 
@@ -861,54 +835,17 @@ export function renderDayView(state, actions) {
       ])
     );
   } else {
-    const list = el('ol', { className: 'run-list', 'aria-label': S.day.runsHeading });
-    // Show newest run first in the Day list for quick lift scanning, while comparing each against chronologically earlier runs
+    // Newest first, for a quick look on the lift; one heading per day
+    const places = placeRuns(state.reports);
+    let list;
     for (let i = state.reports.length - 1; i >= 0; i--) {
-      const report = state.reports[i];
-      const card = actions.getDisplayedCard(i);
-      const meta = stateMeta(card.state);
-      const earlier = state.reports.slice(0, i);
-      const metricRows = buildRunMetrics(report, earlier);
-      const clock = formatUtcClock(report.t0_utc);
-      const titleText = S.review.runOf(i + 1, state.reports.length) + (clock ? ` · ${clock}` : '');
-
-      const metricList = el('ul', { className: 'metric-list' });
-      for (const m of metricRows) {
-        metricList.appendChild(
-          el('li', { className: 'metric-row', 'data-metric': m.key }, [
-            el('div', { className: 'metric-top' }, [
-              el('span', { className: 'metric-name', text: m.label }),
-              el('span', {
-                className: m.valid ? 'metric-val' : 'metric-val-withheld',
-                text: m.displayValue,
-              }),
-            ]),
-            el('span', {
-              className: m.meaningful ? 'metric-cmp metric-cmp-change' : 'metric-cmp',
-              text: m.comparison,
-            }),
-          ])
-        );
+      if (!list || places[i].day !== places[i + 1].day) {
+        list = el('ol', { className: 'run-list', 'aria-label': `${S.day.runsHeading}, ${places[i].heading}` });
+        root.appendChild(el('h2', { className: 'day-heading', text: places[i].heading }));
+        root.appendChild(list);
       }
-
-      list.appendChild(
-        el('li', { className: `run-item${i === state.activeIndex ? ' is-active' : ''}`, 'data-run-id': report.run_id }, [
-          el('div', { className: 'meta-row' }, [
-            el('strong', { text: titleText }),
-            el('span', { className: `badge badge-${card.state}`, text: meta.badge }),
-          ]),
-          el('p', { className: 'run-headline', text: card.headline || meta.defaultHeadline }),
-          metricList,
-          el('button', {
-            className: 'btn',
-            type: 'button',
-            text: `${S.day.tapToReview}: ${S.review.runOf(i + 1, state.reports.length)}`,
-            onClick: () => actions.selectRun(i, 'review'),
-          }),
-        ])
-      );
+      list.appendChild(dayRun(state, actions, i, places[i]));
     }
-    root.appendChild(list);
   }
 
   // Honest list of what is NOT measured (SPEC section 8 & report.py NOT_MEASURED)
@@ -927,6 +864,33 @@ export function renderDayView(state, actions) {
   return root;
 }
 
+function dayRun(state, actions, i, place) {
+  const report = state.reports[i], card = actions.getDisplayedCard(i), meta = stateMeta(card.state);
+  const rows = card.state === 'waiting' ? [] : buildRunMetrics(report, state.reports.slice(0, i));
+  const groups = ['context', 'technique'].map((kind) => [kind, rows.filter((m) => m.kind === kind)]).filter(([, list]) => list.length);
+  return el('li', { className: `run-item${i === state.activeIndex ? ' is-active' : ''}`, 'data-run-id': report.run_id }, [
+    el('div', { className: 'meta-row' }, [
+      el('strong', { text: [place.run, place.clock].filter(Boolean).join(' · ') }),
+      el('span', { className: `badge badge-${card.state}`, text: meta.badge }),
+    ]),
+    el('p', { className: 'run-headline', text: card.headline || meta.defaultHeadline }),
+    !rows.length && card.state === 'waiting' && el('p', { className: 'subtext', text: S.day.waitingNote }),
+    ...groups.flatMap(([kind, list]) => [
+      el('h3', { className: 'metric-group', text: S.day.metricKindLabels[kind] }),
+      el('ul', { className: 'metric-list', 'data-kind': kind }, list.map((m) =>
+        el('li', { className: 'metric-row', 'data-metric': m.key }, [
+          el('div', { className: 'metric-top' }, [
+            el('span', { className: 'metric-name', text: m.label }),
+            el('span', { className: m.valid ? 'metric-val' : 'metric-val-withheld', text: m.displayValue }),
+          ]),
+          el('span', { className: m.meaningful ? 'metric-cmp metric-cmp-change' : 'metric-cmp', text: m.comparison }),
+        ])
+      )),
+    ]),
+    el('button', { className: 'btn', type: 'button', text: `${S.day.tapToReview}: ${place.run}`, onClick: () => actions.selectRun(i, 'review') }),
+  ]);
+}
+
 /**
  * 4. FILES VIEW: open a .skr or example day, export everything as a zip, delete.
  */
@@ -939,18 +903,6 @@ export function renderFilesView(state, actions) {
       el('p', { className: 'subtext', text: S.files.intro }),
     ])
   );
-
-  if (state.fileStatus.message) {
-    root.appendChild(
-      el('div', {
-        id: 'files-status',
-        className: `status-box${state.fileStatus.kind === 'error' ? ' status-box-error' : ''}`,
-        role: 'status',
-        'aria-live': 'polite',
-        text: state.fileStatus.message,
-      })
-    );
-  }
 
   // Open .skr / .json or Example Day
   root.appendChild(
@@ -969,7 +921,7 @@ export function renderFilesView(state, actions) {
         className: 'btn',
         type: 'button',
         text: S.files.exampleBtn,
-        onClick: actions.loadExampleDay,
+        onClick: () => actions.loadExampleDay(),
       }),
       el('p', { className: 'subtext', text: S.files.exampleHint }),
     ])
@@ -991,55 +943,33 @@ export function renderFilesView(state, actions) {
     ])
   );
 
-  // Delete current run or delete all (with calm inline confirmation)
-  const deleteChildren = [
-    el('h2', { id: 'files-delete-h', className: 'section-title', text: S.files.deleteHeading }),
-    el('button', {
-      id: 'btn-delete-current',
-      className: 'btn btn-danger',
-      type: 'button',
-      text: S.files.deleteCurrentBtn,
-      disabled: !state.reports.length,
-      onClick: actions.deleteCurrentRun,
-    }),
-  ];
-
-  if (state.confirmDeleteAll) {
-    deleteChildren.push(
-      el('div', { className: 'confirm-box', id: 'delete-confirm-box', role: 'alertdialog', 'aria-label': S.files.deleteConfirmPrompt }, [
-        el('p', { text: S.files.deleteConfirmPrompt }),
-        el('div', { className: 'btn-row' }, [
-          el('button', {
-            id: 'btn-confirm-delete-all',
-            className: 'btn btn-danger-solid',
-            type: 'button',
-            text: S.files.deleteConfirmYes,
-            onClick: actions.confirmDeleteAll,
-          }),
-          el('button', {
-            id: 'btn-cancel-delete-all',
-            className: 'btn',
-            type: 'button',
-            text: S.files.deleteConfirmCancel,
-            onClick: actions.cancelDeleteAll,
-          }),
-        ]),
-      ])
-    );
-  } else {
-    deleteChildren.push(
-      el('button', {
-        id: 'btn-delete-all',
-        className: 'btn btn-danger',
-        type: 'button',
-        text: S.files.deleteAllBtn,
-        disabled: !state.reports.length,
-        onClick: actions.askDeleteAll,
-      })
-    );
-  }
-
-  root.appendChild(el('section', { className: 'card', 'aria-labelledby': 'files-delete-h' }, deleteChildren));
-
+  root.appendChild(el('section', { className: 'card', 'aria-labelledby': 'files-delete-h' }, deleteSection(state, actions)));
   return root;
+}
+
+function deleteSection(state, actions) {
+  const button = (id, text, onClick, more = {}) => el('button', { id, className: 'btn btn-danger', type: 'button', text, onClick, ...more });
+  const heading = el('h2', { id: 'files-delete-h', className: 'section-title', text: S.files.deleteHeading });
+
+  if (state.isExample) {
+    return [heading, button('btn-delete-all', S.files.clearExampleBtn, actions.clearExample), el('p', { className: 'subtext', text: S.files.clearExampleHint })];
+  }
+  if (state.confirm) {
+    return [
+      heading,
+      el('div', { className: 'confirm-box', id: 'delete-confirm-box', role: 'alertdialog', 'aria-labelledby': 'delete-question' }, [
+        el('p', { id: 'delete-question', text: state.confirm.question }),
+        el('div', { className: 'btn-row' }, [
+          button('btn-confirm-delete', state.confirm.yes, actions.confirmDelete, { className: 'btn btn-danger-solid' }),
+          button('btn-cancel-delete', S.files.deleteCancel, actions.cancelDelete, { className: 'btn' }),
+        ]),
+      ]),
+    ];
+  }
+  const kept = state.kind === 'own' && state.stored;
+  return [
+    heading,
+    button('btn-delete-current', kept ? S.files.deleteCurrentBtn : S.files.removeCurrentBtn, () => actions.askDelete('one'), { disabled: !state.reports.length }),
+    button('btn-delete-all', kept ? S.files.deleteAllBtn : S.files.removeAllBtn, () => actions.askDelete('all'), { disabled: !state.reports.length && !state.recordingCount }),
+  ];
 }

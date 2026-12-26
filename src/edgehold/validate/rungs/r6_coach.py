@@ -5,13 +5,14 @@ Protocol (CRITERIA.md section 2, rung 6):
     and coach (edgehold.coach.cards.card), never straight into rules.
   - At least 200 runs per line (env R6_RUNS, default 200), sensor grades g2 to g5, Red perturbation ON,
     and at least two motion sources: drawn curves ("drawn") and edited real giant slalom ("edited").
-  - r6.fault_recall uses the unseen/test motion source ("edited", real GS motion with one edit) so the
-    estimator is never scored on its tuning generator. Strong stem, wedge (with flat reference & gentle
-    slope), flat_inside (3 runs each, level rules) and uneven_rhythm (following 3 healthy runs, change rule).
-    late_load, skidded_entry, and drawn-source fault_recall are reported in the note and not counted in the score.
+  - Each source is scored alone and the worse one counts (CRITERIA.md rule 7 and section 8). Until 26 December 2026 both were pooled, which halved the false cues.
+  - r6.fault_recall uses edited real motion (skiers A to C). It is development data: metrics and attitude were tuned on the same six runs, so read recall as too kind.
+    Strong stem, wedge (flat reference, slope 6 to 11 deg), flat_inside (3 runs each, level rules) and uneven_rhythm (following 3 healthy runs, change rule).
+    late_load, skidded_entry, the wedge on the real race hill, and drawn-source recall are reported in the note and not counted in the score.
+  - r6.fresh_*: the same faults made from skiers D and E, whom no estimator and no coach has met. Opened once (`validate --locked faults`); before that the rows are scored on A to C.
   - Rows r6.null .. r6.fault_recall are scored as one group (`r6.coach`) with two dumb baselines
     (`never advise` and `always advise`) scored by the exact same code.
-  - r6.parallel_null scores real parallel skier recordings (seen/dev data only; never touches locked sets).
+  - r6.parallel_null scores real parallel skiers (giant slalom A to C), only on runs that could have triggered the cue. See _eval_parallel_null.
 
 Usage:
     # Run shards (several processes or machines):
@@ -31,6 +32,7 @@ import os
 import pathlib
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 
 for _env in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_env, "1")
@@ -42,10 +44,11 @@ from ...data import gs as gs_data
 from ...data import manifest as data_manifest
 from ...frames import Y, Z, qaxis, qmul, qrot, slope_quat
 from ...motion import HINGE_IN_SKI, Motion
-from ...report import ReviewCard, RunReport
+from ...recording import Recording
+from ...report import Level, Metric, ReviewCard, RunReport
 from ...sim import scenarios
 from ...sim.render import RED_ITEMS, render
-from ..api import Result
+from ..api import CRITERIA, Result, unlocked
 
 IDS = (
     "r6.null",
@@ -56,14 +59,18 @@ IDS = (
     "r6.true_asymmetry",
     "r6.fault_recall",
     "r6.parallel_null",
+    "r6.fresh_recall",
+    "r6.fresh_false",
+    "r6.fresh_blame",
 )
+FRESH = IDS[8:]
 
 GRADES = ("g2", "g3", "g4", "g5")
 # All sensor/terrain Red items except true_asymmetry (which is S8 / r6.true_asymmetry specifically;
 # injecting an 8 deg skiing asymmetry fault onto a healthy skier with a flat reference would contradict the case).
 RED_SENSOR = tuple(x for x in RED_ITEMS if x != "asymmetry")
 FAULT_LIST = ("stem", "wedge", "flat_inside", "uneven_rhythm")
-UNSEEN_FAULTS = ("late_load", "skidded_entry")
+UNSCORED_FAULTS = ("late_load", "skidded_entry")
 
 
 # ---------------------------------------------------------------- coach & dumb baselines
@@ -122,7 +129,14 @@ def is_technique_cue(card: ReviewCard) -> bool:
 def is_no_clear_diff(card: ReviewCard) -> bool:
     """A card that says something may have changed does not say that nothing did. Until integrate-1 the coach said "no clear difference" even when a trend number had moved."""
     from ...coach.words import STEADY_MOVED_HEADLINES
-    return card.state == "steady" and not (card.win or "").strip() and card.headline not in STEADY_MOVED_HEADLINES
+    return card.state == "steady" and not (card.win or "").strip() and card.headline not in STEADY_MOVED_HEADLINES and not is_sensor_alarm(card)
+
+
+def is_sensor_alarm(card: ReviewCard, report: RunReport | None = None) -> bool:
+    """The card, or the report behind it, says that a sensor slipped, was moved or sits on the wrong boot. Never true in our runs, so it is a false alarm (CRITERIA.md section 8)."""
+    from ...coach import words
+    pool = [h for v in getattr(words, "SENSOR_NOTICE_HEADLINES", {}).values() for h in v]
+    return card.headline in pool or bool(report is not None and getattr(report, "checks", None))
 
 
 def is_criticised(card: ReviewCard) -> bool:
@@ -224,8 +238,8 @@ def flat_reference_motion(slope_deg: float = 0.0, rate: float = 104.0, hold_s: f
     )
 
 
-def _analyse_day(motions: list[Motion], grade: str, seed: int, red_cfg, give_flat_ref: bool = False) -> list[RunReport]:
-    """Render a multi-run ski day with ONE consistent day setup & session ID and analyse sequentially."""
+def _analyse_day(motions: list[Motion], grade: str, seed: int, red_cfg, give_flat_ref: bool = False, boots=None) -> tuple[list[RunReport], list[str]]:
+    """Render a multi-run ski day with ONE consistent day setup & session ID and analyse sequentially. boots: keep only these sides, e.g. ["left"]."""
     day_session = f"r6day-{seed}"
     rendered = []
     setup = None
@@ -252,8 +266,11 @@ def _analyse_day(motions: list[Motion], grade: str, seed: int, red_cfg, give_fla
     reports: list[RunReport] = []
     errors: list[str] = []
     for idx, r in enumerate(rendered):
+        rec = r.recording
+        if boots is not None:
+            rec = Recording(dict(rec.head, streams=[h for h in rec.head["streams"] if h["side"] in boots]), [x for x in rec.streams if x.side in boots], rec.gnss, rec.baro, rec.events)
         try:
-            reps = pipeline.analyse(r.recording, history=history, mount=mount if idx == 0 else None)
+            reps = pipeline.analyse(rec, history=history, mount=mount if idx == 0 else None)
         except Exception as e:
             errors.append(f"run{idx}:{type(e).__name__}:{e}")
             reps = []
@@ -279,12 +296,14 @@ def _make_motion(spec: dict) -> Motion:
     kw = dict(rate=104.0)
     if spec.get("conditions"):
         kw["conditions"] = spec["conditions"]
+    if spec.get("hill"):
+        kw["hill"] = spec["hill"]
     return scenarios.make(spec["source"], spec["case"], spec.get("strength", 0.0), spec["seed"], spec["run"], **kw)
 
 
 def _eval_one_outcome(kind: str, sub: str, rep: RunReport, hist: list[RunReport], coach_fn) -> tuple[float, dict]:
     card = coach_fn(rep, hist)
-    extra = dict(state=card.state, rule_id=card.rule_id)
+    extra = dict(state=card.state, rule_id=card.rule_id, alarm=is_sensor_alarm(card, rep))
     if kind == "r6.null":
         val = 1.0 if is_no_clear_diff(card) else 0.0
     elif kind in ("r6.speed_only", "r6.strap"):
@@ -297,9 +316,9 @@ def _eval_one_outcome(kind: str, sub: str, rep: RunReport, hist: list[RunReport]
         lr = rep.metrics.get("lr_edge_diff_deg")
         extra["lr_valid"] = bool(lr and lr.valid)
         extra["lr_val"] = float(lr.value) if (lr and lr.valid and lr.value is not None) else None
-    elif kind in ("r6.fault_recall", "r6.diag_drawn_recall"):
+    elif kind in ("r6.fault_recall", "r6.diag_drawn_recall", "r6.diag_race_hill"):
         val = 1.0 if matches_fault(card, sub) else 0.0
-    elif kind == "r6.diag_unseen":
+    elif kind == "r6.diag_unscored":
         val = 1.0 if is_technique_cue(card) else 0.0
     else:
         raise ValueError(f"unknown kind {kind}")
@@ -422,7 +441,7 @@ def build_jobs(n_per_line: int = 200) -> list[dict]:
             dict(source=src, case="healthy", conditions="normal", seed=sk, run=1),
         ], full_red=True)
 
-    # 7. r6.fault_recall: unseen/test generator ("edited" real GS motion!), >= n_per_line episodes across 4 faults
+    # 7. r6.fault_recall: edited real motion (development data, not unseen), >= n_per_line episodes across 4 faults
     per_fault = max(1, (n_per_line + len(FAULT_LIST) - 1) // len(FAULT_LIST))
     for f_idx, fault in enumerate(FAULT_LIST):
         for i in range(per_fault):
@@ -445,6 +464,10 @@ def build_jobs(n_per_line: int = 200) -> list[dict]:
             _add("r6.fault_recall", "edited", grade, rseed, specs, sub=fault, flat_ref=(fault == "wedge"))
 
     # Diagnostics (NOT counted in r6.fault_recall):
+    # (0) the wedge as it was scored until 26 December 2026: on the race hill, 17 deg, where the coach must keep quiet
+    for i in range(per_fault):
+        _add("r6.diag_race_hill", "edited", GRADES[i % len(GRADES)], 710000 + i, [dict(source="edited", case="wedge", strength=1.0, seed=i % 80, run=r, hill="race") for r in range(3)], sub="wedge", flat_ref=True)
+
     # (a) drawn-source fault recall (to contrast gentle-slope built-in flat ref vs edited GS hill)
     diag_d = min(40, max(4, per_fault // 2))
     for f_idx, fault in enumerate(FAULT_LIST):
@@ -467,9 +490,9 @@ def build_jobs(n_per_line: int = 200) -> list[dict]:
                 ]
             _add("r6.diag_drawn_recall", "drawn", grade, rseed, specs, sub=fault)
 
-    # (b) late_load and skidded_entry (unseen metrics, reported not counted)
+    # (b) late_load and skidded_entry (no metric for them may be shown; reported, not counted)
     diag_u = min(16, max(4, per_fault // 4))
-    for f_idx, fault in enumerate(UNSEEN_FAULTS):
+    for f_idx, fault in enumerate(UNSCORED_FAULTS):
         for i in range(diag_u):
             sk = i % 80
             grade = GRADES[i % len(GRADES)]
@@ -479,113 +502,92 @@ def build_jobs(n_per_line: int = 200) -> list[dict]:
                 dict(source="edited", case=fault, strength=1.0, seed=sk, run=1),
                 dict(source="edited", case=fault, strength=1.0, seed=sk, run=2),
             ]
-            _add("r6.diag_unseen", "edited", grade, rseed, specs, sub=fault)
+            _add("r6.diag_unscored", "edited", grade, rseed, specs, sub=fault)
 
     return jobs
 
 
 # ---------------------------------------------------------------- r6.parallel_null (real parallel skiers, local dev/seen)
 
+PARALLEL_RUNS = 5
+
+
 def _eval_gs_parallel_job(a):
     skier, rnames, grade, gi, s, gs_dir = a
-    ms = [Motion.load(gs_dir / f"{rn}.motion.npz") for rn in rnames if (gs_dir / f"{rn}.motion.npz").exists()]
-    if not ms:
-        return None
-    seq = (ms * 3)[:3]
-    reps, _ = _analyse_day(seq, grade=grade, seed=7000 + 100 * gi + 10 * s + ord(skier), red_cfg=dict(items=list(RED_SENSOR)))
+    ms = [Motion.load(gs_dir / f"{rn}.motion.npz") for rn in rnames]
+    seq = (ms * PARALLEL_RUNS)[:PARALLEL_RUNS]
+    reps, _ = _analyse_day(seq, grade=grade, seed=7000 + 100 * gi + 10 * s + ord(skier), red_cfg=dict(items=list(RED_SENSOR)), give_flat_ref=True)
     valid_reps = [r for r in reps if r is not None]
-    return (f"gs_{skier}_{grade}_s{s}", [(r, valid_reps[:i]) for i, r in enumerate(valid_reps)]) if valid_reps else None
+    return f"gs_{skier}_{grade}_s{s}", [(r, valid_reps[:i]) for i, r in enumerate(valid_reps)]
 
 
 def _parallel_null_reports(workers: int = 4) -> list[tuple[str, list]]:
-    """Collect real parallel skier days (dev/seen data ONLY, never locked sets)."""
-    days: list[tuple[str, list]] = []
-
-    try:
-        item = data_manifest.load("hrasko", locked=False)[0]
-        from .r5c_axis import BEFORE, cut
-        hist: list[RunReport] = []
-        reps_day = []
-        for a, b in item.meta["run_times"]:
-            part = cut(item.recording, a - BEFORE, b)
-            rs = pipeline.analyse(part, history=hist)
-            if rs:
-                reps_day.append((rs[-1], list(hist)))
-                hist = hist + rs
-        if reps_day:
-            days.append(("hrasko_dev", reps_day))
-    except Exception:
-        pass
-
-    try:
-        item = data_manifest.load("leg", only="run1")[0]
-        rs = pipeline.analyse(item.recording)
-        if rs:
-            days.append(("leg_run1", [(r, rs[:i]) for i, r in enumerate(rs)]))
-    except Exception:
-        pass
-
-    try:
-        items = data_manifest.load("boots")
-        hist = []
-        reps_day = []
-        for it in items:
-            rs = pipeline.analyse(it.recording, history=hist)
-            if rs:
-                reps_day.append((rs[-1], list(hist)))
-                hist = hist + rs
-        if reps_day:
-            days.append(("real_boots", reps_day))
-    except Exception:
-        pass
-
+    """Days of real parallel skiers: the measured runs of instructors A to C, each day five runs and a flat reference. Hrasko, the leg run and the boots are not here:
+    none of them has a flat reference, and boot lag means nothing there (left clock 0.13 s late; one run; two runs without satellite data)."""
     gs_dir = data_manifest.DATA / "derived/gs"
-    if gs_dir.exists():
-        gs_jobs = [
-            (skier, rnames, grade, gi, s, gs_dir)
-            for skier, rnames in (("A", ("A1", "A2", "A3")), ("B", ("B1", "B2")), ("C", ("C1",)))
-            for gi, grade in enumerate(GRADES)
-            for s in range(3)
-        ]
-        if workers <= 1:
-            res = [_eval_gs_parallel_job(j) for j in gs_jobs]
-        else:
-            with ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as ex:
-                res = list(ex.map(_eval_gs_parallel_job, gs_jobs))
-        days.extend([x for x in res if x is not None])
-    return days
+    jobs = [(skier, rnames, grade, gi, s, gs_dir) for skier, rnames in (("A", ("A1", "A2", "A3")), ("B", ("B1", "B2")), ("C", ("C1",))) for gi, grade in enumerate(GRADES) for s in range(3)]
+    if workers <= 1:
+        return [_eval_gs_parallel_job(j) for j in jobs]
+    with ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as ex:
+        return list(ex.map(_eval_gs_parallel_job, jobs))
 
 
-def _eval_parallel_null(days: list[tuple[str, list]], coach_fn) -> tuple[float, int, dict]:
-    triggered, total, per_set = 0, 0, {}
-    for name, pairs in days:
-        grp = name.split("_")[0]
+def _forced(rep: RunReport, name: str, value: float) -> RunReport:
+    """The same report with one finding made plain: could the coach have spoken here at all?"""
+    old = rep.levels[name]
+    return replace(rep, metrics={**rep.metrics, name: Metric(value, n=max(rep.metrics[name].n, 8))}, levels={**rep.levels, name: Level("present", value, old.limit, list(old.runs))}, changes={**rep.changes})
+
+
+def _known(rep: RunReport, name: str) -> bool:
+    m, lv = rep.metrics.get(name), rep.levels.get(name)
+    return m is not None and m.valid and lv is not None and lv.state in ("present", "absent")
+
+
+def _eval_parallel_null(days: list[tuple[str, list]], coach_fn, probe=None) -> tuple[float, dict]:
+    """Two shares, the worse one counts.
+    stem    runs with a boot-lag cue, among runs in which the coach (probe) does speak once the lag is forced to "present" at 0.2 s
+    wedge   runs in which the ANALYSIS says that a wedge is there, or the coach mentions one, among runs with a flat reference and a verdict on the wedge. The coach
+            never mentions a wedge on this hill, so counting cues alone would test nothing
+    nan if a rule could not be tested at all."""
+    probe = probe or coach_fn
+    n = dict(runs=0, stem=[0, 0], wedge=[0, 0])
+    for _, pairs in days:
         for rep, hist in pairs:
             if not hist:
                 continue
+            n["runs"] += 1
             card = coach_fn(rep, hist)
-            hit = int(is_wedge_or_stem_cue(card))
-            triggered += hit
-            total += 1
-            per_set.setdefault(grp, [0, 0])
-            per_set[grp][0] += hit
-            per_set[grp][1] += 1
-    return float(triggered / max(total, 1)), total, per_set
+            rid = (card.rule_id or "").lower() if card.state == "focus" else ""
+            if _known(rep, "boot_lag_s") and "lag" in (probe(_forced(rep, "boot_lag_s", 0.2), hist).rule_id or ""):
+                n["stem"][0] += int("lag" in rid or "stem" in rid)
+                n["stem"][1] += 1
+            if rep.reference == "flat" and _known(rep, "wedge_deg"):
+                n["wedge"][0] += int("wedge" in rid or (probe is coach_fn and rep.levels["wedge_deg"].state == "present"))
+                n["wedge"][1] += 1
+    shares = [a / b if b else float("nan") for a, b in (n["stem"], n["wedge"])]
+    return float("nan") if any(map(math.isnan, shares)) else max(shares), n
 
 
 # ---------------------------------------------------------------- aggregation from scored records
 
+def worse(id, shares):
+    """The share that is further from passing."""
+    return max(shares) if CRITERIA[id]["op"] == "<=" else min(shares)
+
+
 def aggregate_records(records: list[dict], coach_label: str = "edgehold.coach.cards") -> dict:
-    """Aggregate scored episode dicts (from live run or JSONL shards) into per-row numbers & breakdowns."""
+    """Aggregate scored episode dicts (from live run or JSONL shards) into per-row numbers & breakdowns. A share is taken per motion source; the worse source counts."""
     by_kind = {k: [] for k in IDS[:7]}
+    race_hill = [r["ours"] for r in records if r["kind"] == "r6.diag_race_hill" and not r.get("missing")]
     by_fault = {f: [] for f in FAULT_LIST}
     by_drawn_fault = {f: [] for f in FAULT_LIST}
-    by_diag = {f: [] for f in UNSEEN_FAULTS}
+    by_diag = {f: [] for f in UNSCORED_FAULTS}
     by_source = {}
     by_grade = {}
     missing = {k: 0 for k in IDS[:7]}
     crashes = {k: 0 for k in IDS[:7]}
     card_sym_count = 0
+    alarms = {k: 0 for k in IDS[:7]}
 
     for rec in records:
         k = rec["kind"]
@@ -596,6 +598,7 @@ def aggregate_records(records: list[dict], coach_label: str = "edgehold.coach.ca
                 missing[k] += 1
             continue
         if k in by_kind:
+            alarms[k] += int(bool(rec.get("extra", {}).get("alarm")))
             by_kind[k].append(rec)
             by_source.setdefault((k, rec["source"]), []).append(rec["ours"])
             by_grade.setdefault((k, rec["grade"]), []).append(rec["ours"])
@@ -605,17 +608,21 @@ def aggregate_records(records: list[dict], coach_label: str = "edgehold.coach.ca
             by_fault[rec["sub"]].append(rec)
         elif k == "r6.diag_drawn_recall":
             by_drawn_fault[rec["sub"]].append(rec)
-        elif k == "r6.diag_unseen":
+        elif k == "r6.diag_unscored":
             by_diag[rec["sub"]].append(rec["ours"])
 
     def _agg(who: str) -> dict:
         out = {}
         for k in IDS[:6]:
-            arr = [r[who] for r in by_kind[k]]
-            if k == "r6.true_asymmetry":
-                out[k] = float(sum(arr)) if arr else float("nan")
+            arr = {}
+            for r in by_kind[k]:
+                arr.setdefault(r["source"], []).append(r[who])
+            if not arr:
+                out[k] = float("nan")
+            elif k == "r6.true_asymmetry":  # a number of runs, over all sources: stricter than the worse one
+                out[k] = float(sum(map(sum, arr.values())))
             else:
-                out[k] = float(np.mean(arr)) if arr else float("nan")
+                out[k] = worse(k, [float(np.mean(v)) for v in arr.values()])
         fr = {f: (float(np.mean([r[who] for r in v])) if v else float("nan")) for f, v in by_fault.items()}
         out["r6.fault_recall"] = float(min(fr.values())) if fr and all(math.isfinite(x) for x in fr.values()) else float("nan")
         return out
@@ -636,6 +643,9 @@ def aggregate_records(records: list[dict], coach_label: str = "edgehold.coach.ca
         drawn_fault_rates={f: (float(np.mean([r["ours"] for r in v])) if v else float("nan")) for f, v in by_drawn_fault.items()},
         diag_rates={f: (float(np.mean(v)) if v else float("nan")) for f, v in by_diag.items()},
         card_sym_count=card_sym_count,
+        alarms=alarms,
+        race_hill=float(np.mean(race_hill)) if race_hill else float("nan"),
+        pooled={k: float(np.mean([r["ours"] for r in v])) if v else float("nan") for k, v in by_kind.items()},
         by_source={f"{k}|{s}": float(np.mean(v)) for (k, s), v in sorted(by_source.items())},
         by_grade={f"{k}|{g}": float(np.mean(v)) for (k, g), v in sorted(by_grade.items())},
         coach_label=coach_label,
@@ -653,7 +663,7 @@ def load_shards(folder: str | pathlib.Path) -> list[dict]:
     return [seen[k] for k in sorted(seen)]
 
 
-def score_r6(ids=IDS, n_per_line: int | None = None, workers: int | None = None, shards_dir: str | None = None) -> list[Result]:
+def score_r6(ids=IDS[:8], n_per_line: int | None = None, workers: int | None = None, shards_dir: str | None = None) -> list[Result]:
     coach_fn, coach_label = load_coach()
     if coach_fn is None:
         if os.environ.get("R6_ALLOW_STANDIN") == "1":
@@ -685,18 +695,17 @@ def score_r6(ids=IDS, n_per_line: int | None = None, workers: int | None = None,
     out: list[Result] = []
     for rid in ids:
         if rid == "r6.parallel_null":
-            val, tot, per_set = _eval_parallel_null(par_days, coach_fn)
-            b_nev, _, _ = _eval_parallel_null(par_days, never_advise)
-            b_alw, _, _ = _eval_parallel_null(par_days, always_advise)
-            detail = ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in sorted(per_set.items()))
+            val, n = _eval_parallel_null(par_days, coach_fn)
+            base = {name: _eval_parallel_null(par_days, f, probe=coach_fn)[0] for name, f in (("never advise", never_advise), ("always advise", always_advise))}
+            detail = f"stem cue {n['stem'][0]} of {n['stem'][1]} runs that could have had one, wedge found {n['wedge'][0]} of {n['wedge'][1]} runs with a verdict on it"
             out.append(Result(
-                rid, val,
-                data="hrasko dev (9 runs), leg run1, boots (2 runs), gs A-C (6 runs x g2-g5 x 3 seeds)",
+                rid, val if math.isfinite(val) else None,
+                data=f"giant slalom, instructors A to C: 6 measured runs, {PARALLEL_RUNS} a day, grades {GRADES}, 3 seeds, a flat reference every day",
                 fitted=[],
-                baselines={"never advise": b_nev, "always advise": b_alw},
-                spread=f"{tot} non-warmup runs across {len(per_set)} real sets: {detail}",
-                blind_to="whether advice actually helps a skier improve; beginners on boots",
-                note=f"coach={coach_label}; wedge/stem false triggers: {detail}",
+                baselines=base,
+                spread=f"three people, {n['runs']} runs after the first of the day; {detail}",
+                blind_to="people who are not instructors; a false wedge cue from the coach itself, which must keep quiet on this hill",
+                note=("" if math.isfinite(val) else "One of the two rules could not be tested. ") + f"coach={coach_label}; {detail}",
             ))
             continue
 
@@ -707,14 +716,15 @@ def score_r6(ids=IDS, n_per_line: int | None = None, workers: int | None = None,
         base = {"never advise": agg["never"][rid], "always advise": agg["always"][rid]}
         src_bits = ", ".join(f"{k.split('|')[1]}={v:.3f}" for k, v in agg["by_source"].items() if k.startswith(rid + "|"))
         grd_bits = ", ".join(f"{k.split('|')[1]}={v:.3f}" for k, v in agg["by_grade"].items() if k.startswith(rid + "|"))
-        extra = f"; pipeline_crashes={cr}" if cr else ""
+        extra = f"; worse source counts, pooled {agg['pooled'][rid]:.3f}" if rid not in ("r6.true_asymmetry", "r6.fault_recall") else ""
+        extra += f"; pipeline_crashes={cr}" if cr else ""
         if rid == "r6.true_asymmetry":
             extra = f"; card_only_symmetric={agg['card_sym_count']} (remaining hits are RunReport lr_edge_diff_deg < 5 deg under Red with flat ref)"
         elif rid == "r6.fault_recall":
             fr = ", ".join(f"{f}={agg['fault_rates'][f]:.3f} (n={agg['fault_counts'][f]})" for f in FAULT_LIST)
             df = ", ".join(f"{f}={agg['drawn_fault_rates'][f]:.3f}" for f in FAULT_LIST if math.isfinite(agg["drawn_fault_rates"][f]))
-            dr = ", ".join(f"{f}={agg['diag_rates'][f]:.3f}" for f in UNSEEN_FAULTS if math.isfinite(agg["diag_rates"][f]))
-            extra = f"; edited by fault: {fr}; drawn diag: {df}; unseen-metric diag (not counted): {dr}"
+            dr = ", ".join(f"{f}={agg['diag_rates'][f]:.3f}" for f in UNSCORED_FAULTS if math.isfinite(agg["diag_rates"][f]))
+            extra = f"; edited by fault: {fr}; wedge on the race hill of 17 deg, as scored before 26 December 2026: {agg['race_hill']:.3f}; drawn diag: {df}; faults without a metric (not counted): {dr}"
         out.append(Result(
             rid,
             val if math.isfinite(val) else None,
@@ -723,13 +733,35 @@ def score_r6(ids=IDS, n_per_line: int | None = None, workers: int | None = None,
             baselines=base,
             spread=f"n={cnt} scored ({miss} missing reports); by source: {src_bits}; by grade: {grd_bits}",
             blind_to="whether coaching advice changes real skier technique on snow",
-            note=f"coach={coach_label}{extra}",
+            note=f"coach={coach_label}{extra}" + (f"; false sensor alarms {agg['alarms'][rid]}" if agg["alarms"][rid] else ""),
         ))
     return out
 
 
+def score_fresh(ids) -> list[Result]:
+    """r6.fresh_*: faults and quiet cases made from skiers D and E while the set `faults` is unlocked, from A to C otherwise."""
+    from ..saboteurs import panel
+    opened = unlocked("faults")
+    split, workers = "locked" if opened else "dev", int(os.environ.get("R6_WORKERS", "4"))
+    if opened:
+        rows = panel.fresh_rows(workers)
+    else:
+        rows = panel.run(panel.jobs("edited", int(os.environ.get("R6_FRESH_DAYS", panel.FRESH_DAYS)), seed0=panel.FRESH_SEED), workers, os.environ.get("R6_FRESH_OUT"))
+    ours, base = panel.score(rows), {n: panel.score(rows, w) for n, w in (("never advise", "never"), ("always advise", "always"))}
+    x = [r for r in rows if r["grade"] != panel.BAND]
+    per = lambda c: [r for r in x if r["case"] == c]
+    f = "; ".join(f"{c}: right {panel.share(per(c), 'right'):.2f}, wrong {panel.share(per(c), 'wrong'):.2f}, band right {panel.share([r for r in rows if r['case'] == c and r['grade'] == panel.BAND], 'right'):.2f}" for c in panel.FAULTS)
+    q = "; ".join(f"{c}: {panel.share(per(c), 'wrong'):.2f}" for c in panel.QUIET)
+    note = dict(recall=f, false=q, blame=q)
+    return [Result(i, ours[k] if math.isfinite(ours[k]) else None, data=f"giant slalom, skiers {'D and E' if opened else 'A to C'}, edited; grades {GRADES}, Red on", fitted=[] if opened else ["metrics, attitude and coach were tuned on these skiers"],
+                   baselines={n: b[k] for n, b in base.items()}, spread=f"{len(x)} days in all, {len({r['skier'] for r in x})} people", blind_to="whether real faults look like our edits; anybody who is not a racing instructor",
+                   note=note[k], split=split) for i, k in zip(FRESH, ("recall", "false", "blame")) if i in ids]
+
+
 def run(ids):
-    return score_r6(ids=tuple(ids))
+    fresh = [i for i in ids if i in FRESH]
+    rest = tuple(i for i in ids if i not in FRESH)
+    return (score_r6(ids=rest) if rest else []) + (score_fresh(fresh) if fresh else [])
 
 
 def main(argv=None) -> int:

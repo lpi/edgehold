@@ -167,8 +167,9 @@ double core_b_compaction_slice(void* handle, double x0, double y0, double x1, do
 }
 
 void core_b_track_depth(void* handle, int n, const double* x, const double* y, double axis_y, double* out_z) {
+    (void)axis_y;
     auto* c = static_cast<core_b::SkiCoreB*>(handle);
-    for (int i = 0; i < n; ++i) out_z[i] = c->trench.eval_zmax_from(x[i], axis_y, x[i], y[i]);
+    for (int i = 0; i < n; ++i) out_z[i] = c->trench.eval_zmax_point(x[i], y[i]);
 }
 
 void core_b_beam_tests(const double ski_p[16], int nodes, double load_N,

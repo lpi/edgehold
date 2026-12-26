@@ -21,7 +21,17 @@
       </div>
     </header>
 
-    <div id="example-banner" class="banner banner-example" role="status" hidden></div>
+    <div id="page-error" class="banner banner-error" role="alert" hidden>
+      <span id="page-error-text"></span>
+      <button id="btn-close-error" class="btn btn-inline" type="button"></button>
+    </div>
+
+    <div id="page-status" class="banner banner-status" role="status" aria-live="polite" hidden></div>
+
+    <div id="example-banner" class="banner banner-example" hidden>
+      <span id="example-text"></span>
+      <button id="btn-back-own" class="btn btn-inline" type="button" hidden></button>
+    </div>
 
     <div id="new-run-banner" class="banner banner-info" role="status" aria-live="polite" hidden>
       <span id="new-run-text"></span>

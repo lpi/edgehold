@@ -81,13 +81,25 @@ def test_derivatives_belong_together(planted):
     assert np.abs(dq - m.w[1:-1])[c].max() < 1e-2
 
 
-def test_locked_skiers_stay_closed():
+def test_locked_skiers_stay_closed(monkeypatch):
+    monkeypatch.setattr(gs, "_SEEN", set())
+    gs.alignment.cache_clear(), gs._raw.cache_clear()
     for f in (gs.load_run, gs.build, gs.pose, gs.alignment):
         for r in gs.LOCKED:
             with pytest.raises(LockedError):
                 f(r)
     with pytest.raises(ValueError):
         gs.load_run("F1")
+
+
+@pytest.mark.data
+def test_seen_runs_open_on_purpose_and_say_so(monkeypatch):
+    monkeypatch.setattr(gs, "_SEEN", set())
+    assert gs.load_run("E1", seen=True).meta["seen_data"] is True
+    assert len(gs.pose("E1")["names"]) == 23  # once opened, the rest of the loader follows
+    with pytest.raises(LockedError):
+        gs.load_run("E2")
+    assert "seen_data" not in gs.load_run("A1").meta
 
 
 @pytest.mark.data

@@ -130,41 +130,25 @@ inline Quat quat_from_axes(const Vec3& ex, const Vec3& ey, const Vec3& ez) {
     return qnormalise(q);
 }
 
-// Cubic Hermite pose interpolation between (p0, q0, v0, w0) and (p1, q1, v1, w1) over [0, dt]
-inline void hermite_pose(const Vec3& p0, const Quat& q0, const Vec3& v0, const Vec3& w0,
-                         const Vec3& p1, const Quat& q1, const Vec3& v1, const Vec3& w1,
-                         double dt, double s,
-                         Vec3& ps, Quat& qs, Vec3& vs, Vec3& ws, Vec3& as, Vec3& dws) {
-    double s2 = s * s;
-    double s3 = s2 * s;
-    double h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
-    double h10 = s3 - 2.0 * s2 + s;
-    double h01 = -2.0 * s3 + 3.0 * s2;
-    double h11 = s3 - s2;
+// Smooth second-order pose interpolation between (p0, q0, v0, w0, a0, dw0) and (p1, q1, v1, w1, a1, dw1) over [0, dt].
+// Exact quadratic trajectory when acceleration is constant (matches TR-BDF2 / smooth physics to O(dt^3)),
+// exact straight-line motion when a0 = 0 (SPEC 4.3, never invents phantom Hermite acceleration spikes!).
+// Stage 1 depends only on (p0, q0, v0, w0, a0, dw0) and (p1, q1, v1, w1) so J_acc stays independent of Stage 1.
+inline void interp_pose(const Vec3& p0, const Quat& q0, const Vec3& v0, const Vec3& w0,
+                        const Vec3& a0, const Vec3& dw0,
+                        const Vec3& p1, const Quat& q1, const Vec3& v1, const Vec3& w1,
+                        double dt, double s,
+                        Vec3& ps, Quat& qs, Vec3& vs, Vec3& ws, Vec3& as, Vec3& dws) {
+    double quad_c = -0.5 * s * (1.0 - s) * dt * dt;
+    ps = (1.0 - s) * p0 + s * p1 + quad_c * a0;
+    vs = (1.0 - s) * v0 + s * v1;
+    as = a0;
 
-    double dh00 = 6.0 * s2 - 6.0 * s;
-    double dh10 = 3.0 * s2 - 4.0 * s + 1.0;
-    double dh01 = -6.0 * s2 + 6.0 * s;
-    double dh11 = 3.0 * s2 - 2.0 * s;
-
-    double d2h00 = 12.0 * s - 6.0;
-    double d2h10 = 6.0 * s - 4.0;
-    double d2h01 = -12.0 * s + 6.0;
-    double d2h11 = 6.0 * s - 2.0;
-
-    double inv_dt = (dt > 1e-15) ? (1.0 / dt) : 0.0;
-    double inv_dt2 = inv_dt * inv_dt;
-
-    ps = h00 * p0 + (h10 * dt) * v0 + h01 * p1 + (h11 * dt) * v1;
-    vs = (dh00 * inv_dt) * p0 + dh10 * v0 + (dh01 * inv_dt) * p1 + dh11 * v1;
-    as = (d2h00 * inv_dt2) * p0 + (d2h10 * inv_dt) * v0 + (d2h01 * inv_dt2) * p1 + (d2h11 * inv_dt) * v1;
-
-    // Rotation via relative world rotation vector phi = log(q1 * conj(q0))
     Vec3 phi = qlog(qmul(q1, qconj(q0)));
-    Vec3 th = (h10 * dt) * w0 + h01 * phi + (h11 * dt) * w1;
+    Vec3 th = s * phi + quad_c * dw0;
     qs = qnormalise(qmul(qexp(th), q0));
-    ws = dh10 * w0 + (dh01 * inv_dt) * phi + dh11 * w1;
-    dws = (d2h10 * inv_dt) * w0 + (d2h01 * inv_dt2) * phi + (d2h11 * inv_dt) * w1;
+    ws = (1.0 - s) * w0 + s * w1;
+    dws = dw0;
 }
 
 } // namespace core_b

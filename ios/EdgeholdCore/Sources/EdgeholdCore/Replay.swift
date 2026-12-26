@@ -6,6 +6,7 @@ public final class ReplaySource: SensorSource {
     public let name: String
     public private(set) var finished = false
     public var owesData: Bool { false }
+    public var isExample: Bool { true }
     private let file: SkrFile, speed: Double, now: () -> Int64
     private weak var sink: SensorSink?
     private var at = 0, shift: Int64 = 0, begun: Int64 = 0, t0: Int64 = 0, ids: [UInt8: UInt8] = [:]

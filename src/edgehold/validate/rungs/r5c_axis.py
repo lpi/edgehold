@@ -3,6 +3,10 @@
 r5c.axis         long axis found from each run on its own; worst run against the mean of the session, worse ski
 r5c.null_pairs   same skier, same slope: share of run pairs whose edge travel differs by 4 deg or less, worse ski. Axis pooled over the session, as in use
 r5c.travel_gain  the roll rate of one run is multiplied by 1.15: error of the change we then find, worst run and ski. The right answer is 15 % of that run's travel
+
+Scored more strictly since 26 December 2026, limits unchanged. (1) The second session was opened once, on 25 December, and missed all three rows; that stays the held-out result. It is
+seen data now, so the development rows take BOTH sessions and the worse one counts. (2) Intervals that the converter marks as no run are left out (data/hrasko.py, not_a_run: GPS track,
+raw stillness and the author's own turn count, never our estimates). (3) A run without a value counts as 90 deg off. It used to turn the whole row into "not a number".
 """
 from __future__ import annotations
 
@@ -114,12 +118,15 @@ def roll_further(part, side, att, gain):
     return q
 
 
+FAILED = 90.0  # deg, what a run without a value counts as
+
+
 def spread_of_axes(X):
     """Angles from the mean axis, deg, whatever the signs. A run without an axis counts as 90."""
     X = np.array(X)
     ok = np.isfinite(X).all(1)
     m = np.linalg.eigh(X[ok].T @ X[ok])[1][:, -1]
-    return np.where(ok, np.degrees(np.arccos(np.clip(abs(np.nan_to_num(X) @ m), 0, 1))), 90.0)
+    return np.where(ok, np.degrees(np.arccos(np.clip(abs(np.nan_to_num(X) @ m), 0, 1))), FAILED)
 
 
 def session(rec, times):
@@ -129,6 +136,19 @@ def session(rec, times):
     out = {}
     for side in ("left", "right"):
         o = out[side] = dict(axis=[], slope_axis=[], sign=[], travel=[], cf=[], slope=[], gain=[], cf_gain=[], slope_gain=[], own=[], real=[])
+        none = [np.nan] * len(times)
+        if side not in mount:  # the estimator refused to say how this sensor sits, over the whole day. Every number that needs it is missing, and a missing number is a failed one
+            o["axis"] = [attitude(p)[side].axis for p in parts]
+            for k in ("sign", "travel", "cf", "gain", "cf_gain", "own", "real"):
+                o[k] = list(none)
+            for p, (t0, t1) in zip(parts, times):
+                s = p.stream(side, "ski")
+                z = slope_tilt(s, s.t, p.gnss)
+                if z:
+                    o["slope_axis"].append(z[1])
+                    o["slope"].append(travel(s.t, z[0], t0, t1))
+                    o["slope_gain"].append(np.nan)
+            continue
         x, left = np.array(mount[side]["axis"]), np.array(mount[side]["left"])
         for p, (t0, t1) in zip(parts, times):
             a = attitude(p)[side]
@@ -159,13 +179,14 @@ def session(rec, times):
 
 
 def rows(out, split, name, n):
+    """The three rows for one session. A pair with a run without travel does not agree, and such a run is FAILED deg off in the gain test."""
     share = lambda v: float(np.mean([abs(a - b) <= 4 for a, b in itertools.combinations(v, 2)]))
-    miss = lambda new, old, true: float(np.max(np.abs(np.array(new) - old - 0.15 * np.array(true))))
+    miss = lambda new, old, true: float(np.max(np.nan_to_num(np.abs(np.array(new) - old - 0.15 * np.array(true)), nan=FAILED)))
     worst = lambda f, pick: float(pick([f(o) for o in out.values()]))
     s = list(out.values())
     has = all(len(o["slope"]) == n for o in s)
     base = dict(split=split, data=name)
-    fmt = lambda v: " ".join(f"{x:.1f}" for x in v)
+    fmt = lambda v: " ".join(f"{x:.1f}" if np.isfinite(x) else "none" for x in v)
     detail = "; ".join(f"{k}: {fmt(o['travel'])}" for k, o in out.items())
     return [
         Result("r5c.axis", worst(lambda o: spread_of_axes(o["axis"]).max(), max), spread="; ".join(f"{k}: {fmt(spread_of_axes(o['axis']))}" for k, o in out.items()),
@@ -183,11 +204,35 @@ def rows(out, split, name, n):
                note=f"always 45 deg = it finds no change at all. Beside it, not scored: a ski that really rolls 15 % further, all rates consistent: worst error {worst(lambda o: miss(o['real'], o['travel'], o['travel']), max):.1f} deg", **base)]
 
 
+def worse_of(sessions):
+    """Rows of several sessions, [(name, rows)], into one set: for every number the worse session counts, for the dumb models too. The note keeps each session's own number."""
+    out = []
+    for same in zip(*(r for _, r in sessions)):
+        pick = min if same[0].id == "r5c.null_pairs" else max
+        names = [n for n, _ in sessions]
+        r = copy.copy(same[0])
+        r.value = pick(q.value for q in same)
+        r.baselines = {k: pick(q.baselines[k] for q in same) for k in same[0].baselines if all(k in q.baselines for q in same)}
+        r.data = "; ".join(q.data for q in same)
+        r.spread = " | ".join(f"{n}: {q.spread}" for n, q in zip(names, same))
+        r.note = "worse of two seen sessions, limit unchanged: " + " | ".join(f"{n} {q.value:.3g} ({q.note})" for n, q in zip(names, same))
+        out.append(r)
+    return out
+
+
+def score(item, split, all_intervals=False):
+    """all_intervals: also those the converter marks as no run, as the one locked run had them."""
+    T = [t for t, why in zip(item.meta["run_times"], item.meta["not_runs"]) if all_intervals or not why]
+    left_out = [f"{k + 1} ({why})" for k, why in enumerate(item.meta["not_runs"]) if why and not all_intervals]
+    out = rows(session(item.recording, T), split, f"hrasko {item.name}" + (f", without interval {', '.join(left_out)}" if left_out else ""), len(T))
+    return out
+
+
 def run(ids):
-    from ...data.manifest import load
-    locked = unlocked("hrasko")
-    item = load("hrasko", locked=locked)[0]
-    times = item.meta["run_times"]
-    out = session(item.recording, times)
-    split = "locked" if locked else "dev"
-    return [r for r in rows(out, split, f"hrasko {item.name}", len(times)) if r.id in ids]
+    from ...data.manifest import load, scored
+    if unlocked("hrasko"):
+        out = score(load("hrasko", locked=True)[0], "locked")
+    else:
+        items = load("hrasko") + (load("hrasko", seen=True) if scored("hrasko") else [])
+        out = worse_of([(i.name, score(i, "dev")) for i in items])
+    return [r for r in out if r.id in ids]

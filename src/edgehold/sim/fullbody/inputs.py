@@ -1,7 +1,9 @@
 """What the simulated skier is told about a real run: slope, body mass, start state and body pose (from edgehold.data.gs). Skiers D and E stay behind its lock.
 
-The controller sees the suit only: heading and edge of both boots, the vector from each ankle to the body's mass centre, and the pelvis attitude. The track gives
-the slope, the state at the first instant, and nothing after it."""
+The controller is told, all the way through the run: heading and edge of both boots, the vector from each ankle to the body's mass centre, and the pelvis attitude.
+From the satellite track it gets the slope and the state at the first instant. The rest of the track reaches it INDIRECTLY: edgehold.data.gs fits the suit's clock, its
+north and three angles per foot to the whole track of each run (r-circular, finding 5), and the measured heading follows the real course closely (r = 0.96 to 0.99).
+So the timing of the turns, and much of whether a turn is finished, is given and not predicted. Speed, path, load, slip and falls are results."""
 from dataclasses import dataclass, field
 
 import numpy as np

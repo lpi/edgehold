@@ -100,6 +100,30 @@ def test_pieces_falls_and_missing_turns(real):
     assert R.headline(R.compare([R.score("A1", [], real=real)]))["r4b.completed"] == 0.0
 
 
+def test_mass_centre_without_gear_moves_loss_between_quarters_and_putting_it_back_repairs_it():
+    """The fault found on 26 December 2026: the files' mass centre leaves out skis and boots. Body mass centre 0.1 m to and fro over the ankles, once per turn, on a run of constant loss."""
+    true = slider(lambda p: 0.12)
+    feet, c0 = true.p.mean(1), true.com
+    t0, T = true.turns[0]["t0"], np.mean([x["t1"] - x["t0"] for x in true.turns])
+    v = gs.unit(np.gradient(feet, axis=0))
+    rock = 0.1 * np.cos(2 * np.pi * (true.t - t0) / T)[:, None] * v
+    M = KG
+    kg = R.with_gear(true).meta["gear_kg"]
+    file = R.dataclasses.replace(true, com=((M + kg) * c0 - kg * feet) / M + rock)  # the body rocks, the feet and the mass centre of everything do not
+    whole = R.dataclasses.replace(true, com=c0 + rock * M / (M + kg), meta=true.meta | dict(mass_kg=M + kg))
+    q = lambda m: R.summary(R.score("A1", real=m)["real"])["quarters"]
+    assert np.abs(q(file) - q(whole)).max() > 0.01
+    assert np.abs(q(R.with_gear(file)) - q(whole)).max() < 1e-6
+
+
+def test_the_worse_target_counts():
+    a = dict.fromkeys(R.IDS, 0.02)
+    b = dict.fromkeys(R.IDS, 0.04)
+    w = R.worse(a, b)
+    assert w["r4b.loss_total"] == 0.04 and w["r4b.loss_contrast"] == 0.02 and w["r4b.completed"] == 0.02
+    assert R.worse(a, b | {"r4b.loss_late": None})["r4b.loss_late"] is None
+
+
 def test_other_path_does_not_count_as_finished(real):
     slow = slider(early_heavy, period=5.5)
     assert R.compare([R.score("A1", [slow], real=real)])["A"]["completed"] < 0.4
@@ -140,7 +164,20 @@ def test_hidden_helper_is_noticed():
     assert R.summary(R.score("A1", real=m)["real"])["helper"] is None  # not declared is not zero
 
 
-def test_locked_runs_need_the_lock():
+def test_force_check_ignores_the_filter_at_the_end_of_a_piece():
+    """A turn that ends 0.01 s before its piece does once read 0.38 g of hidden force (gs-lock's write-up)."""
+    m = stand_in(None)[0]
+    m.snow_force = m.snow_force.copy()
+    m.snow_force[-8:] = 0  # the ski leaves the snow at the very end
+    b = R.book(m)
+    end = b["t"][-1]
+    assert b["gap"][-1] > 0.05
+    assert R.per_turn(b, [(end - 1.9, end - 0.01)])[0]["gap"] < 0.05
+    assert R.per_turn(b, [(end - 0.2, end)])[0]["gap"] is None
+
+
+def test_locked_runs_need_the_lock(monkeypatch):
+    monkeypatch.setattr(gs, "_SEEN", set())
     with pytest.raises(api.LockedError):
         R.score("D1")
 
@@ -160,6 +197,8 @@ def stand_in(real):
 def test_rung_from_end_to_end(monkeypatch, tmp_path, real, locked):
     """The path of the one locked run, rehearsed on made-up skiers: it must not be the place where a crash is found."""
     monkeypatch.setattr(gs, "load_run", lambda run: real)
+    monkeypatch.setattr(R, "as_published", lambda run: real)
+    monkeypatch.setattr(R, "by_snow_clock", lambda run: real)
     monkeypatch.setattr(R, "simulated", lambda run, snow="race", core="a": stand_in(real))
     monkeypatch.setattr(R, "unlocked", lambda name: locked)
     monkeypatch.setattr(R, "SCRATCH", tmp_path / "s"), monkeypatch.setattr(R, "RECORD", tmp_path / "r")
@@ -170,11 +209,16 @@ def test_rung_from_end_to_end(monkeypatch, tmp_path, real, locked):
     assert api.group_verdicts(res)[0]["verdict"] == "PASS"
     assert "strength is untested" in res[0].note and (tmp_path / "s").exists() and (tmp_path / "r").exists() == locked
     text = next((tmp_path / "s").glob("*.md")).read_text()
+    assert "nothing fitted" not in text and "Fitted to each of these runs" in text and "sync and suit yaw as in the files" in text
+    assert any("whole track" in x for x in res[0].fitted)
+    assert "worse, counts" in text and "| 0.023 | simulated skier, same motion" in text and "gear added" in text
     assert "race_twin" in text and "simple edge law" in text and "nan" not in text
 
 
 def test_one_crashed_run_counts_as_unfinished_and_is_named(monkeypatch, tmp_path, real):
     monkeypatch.setattr(gs, "load_run", lambda run: real)
+    monkeypatch.setattr(R, "as_published", lambda run: real)
+    monkeypatch.setattr(R, "by_snow_clock", lambda run: real)
     monkeypatch.setattr(R, "SCRATCH", tmp_path)
     monkeypatch.setattr(R, "tuned_friction", lambda: 0.16)
     monkeypatch.setattr(R, "baselines", lambda runs: {})

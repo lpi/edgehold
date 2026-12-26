@@ -35,11 +35,14 @@ class Params:
     ankle: float = 2.5
     # gains, tuned on skiers A to C only
     share: float = 0.67  # load on the outside ski in mid-turn
+    inside_max: float = 0.6  # most the inside leg carries when the body leans well into the turn; more of it stops a fall to the inside
     k_share: float = 1.3  # share per metre of sideways error
     d_share: float = 0.35
     k_y: float = 5.0  # 1/s, sideways error -> wanted foot speed
     k_edge: float = 0.12  # rad per m/s
     i_edge: float = 0.5  # rad per m
+    late_edge: float = 0.0  # rad of edge beyond what just carries the leg, growing evenly from the change of edges to 1.8 s later. Real instructors reach about 0.14 (SPEC 4.7); 0 = none
+    tau_edge: float = 0.02  # s, delay with which the legs carry out a change of edge; 0 = at once (as in round 1)
     edge_max: float = 0.30
     steer_max: float = 0.35
     lean_from_edge: float = 0.0  # see inputs.targets
@@ -47,8 +50,8 @@ class Params:
     lean_gain: float = 1.0
     edge_gain: float = 1.0
     tau: float = 0.017  # s, reaction and muscle delay of share and steering
-    tilt0: float = 0.08  # rad, leg tilt into the turn at which a ski may start to slide outward
-    tilt1: float = 0.2  # rad, further tilt until the suit's heading is followed fully
+    tilt0: float = -0.1  # rad, leg tilt into the turn at which a ski may start to slide outward
+    tilt1: float = 0.05  # rad, further tilt until the suit's heading is followed fully
     k_clock: float = 1.15  # 1/m: the pose is played slower while the body is late in crossing over its feet, faster when it is early
     follow: float = 1.0  # 1: suit angle between boot and leg is the target, 0: suit angle between boot and snow
     k_fore: float = 1.4  # 1/s, moves the body fore or aft until the ankles carry no steady torque
@@ -56,34 +59,55 @@ class Params:
     k_push: float = 3.2  # 1/m: legs push harder when the body lies too far inside the turn, softer when it is too upright
     d_push: float = 0.4  # s/m
     plan: bool = True  # body offset, share and course from plan.py instead of the suit's lean
-    replan: float = 0.1  # s between renewals of the plan from the present speed and direction; 0 = plan once
+    replan: float = 0.2  # s between renewals of the plan from the present speed and direction; 0 = plan once
     k_path: float = 0.35  # 1/s, rate at which the path is turned back to the planned direction
     k_turn: float = 0.0  # rad of lean per rad by which the skis had to be steered away from the suit's heading
-    push: float = 770.0  # N/m, sideways push of the hips on both feet together (twists the trunk the other way)
+    push: float = 300.0  # N/m, sideways push of the hips on both feet together (twists the trunk the other way)
     cop: float = 0.31  # m, how far fore or aft of the ankle the skier will put the pressure
     kf: float = 4200.0  # N/m, foot fore-aft against the body
-    ky: float = 3500.0  # N m/rad, boot heading
+    ky: float = 600.0  # N m/rad, boot heading
     kr: float = 11000.0  # N m/rad, boot edge
-    kt: float = 26.0  # 1/s2, trunk attitude
+    kt: float = 40.0  # 1/s2, trunk attitude
     steer_torque: float = 0.64  # N m/kg, most a leg twists its ski to follow the suit's heading
     free_fore: float = 10.0  # N, how freely each may leave what steering and foot placement ask, to hold the trunk
     free_side: float = 100.0  # N
     free_ankle: float = 100.0  # N m
     free_twist: float = 4.0  # N m
     free_twist_grip: float = 0.0  # N m more for a loaded ski that holds: the snow then takes the twist and the ski hardly turns
-    slack: float = 5.0  # N m the trunk may miss
-    slack_twist: float = 24.0  # N m the trunk may miss about the leg line, so that the skis can be turned against it
-    kh: float = 24000.0  # N/m, body height
+    slack: float = 10.0  # N m the trunk may miss
+    slack_twist: float = 12.0  # N m the trunk may miss about the leg line, so that the skis can be turned against it
+    kh: float = 4000.0  # N/m, body height
+    held_ease: float = 0.9  # share of the steering torque the skier leaves out on a ski that is edged and does not slide: the groove would only turn the trunk instead
+    lag0: float = 0.05  # rad a ski may point less into the turn than the suit before it is flattened
+    lag1: float = 0.6  # rad more until it is quite flat; 0 = never flattened for that (as in round 1)
+    held_speed: float = 3.0  # m/s across the ski, below which it counts as not sliding
+    slack_boot: float = 4.0  # N m the turning of a boot may miss; above 0 the leg twists against what the ankle does to a flat ski, solved together with holding the trunk; 0 = not (as in round 1)
+    free_boot: float = 30.0  # N m, how freely it may
+    yaw_torque: float = 1.2  # N m/kg, most a leg twists for steering and for that together
+    # upper body: chest, head and arms turn against the hips about the trunk's long axis. Inertia from the suit's segments of A to C (median 0.012 to 0.018)
+    upper: float = 0.016  # radius of gyration squared, m2, taken out of trunk_inertia[2]; 0 = one rigid trunk (as in round 1)
+    spine: float = 1.0  # N m/kg, most the trunk muscles twist (assumed)
+    upper_range: float = 0.8  # rad, spine and shoulders together (assumed)
+    free_spine: float = 25.0  # N m, how freely the spine may take over from the legs
+    k_upper: float = 6.0  # 1/s2, brings the upper body back to the front
+    side_cap: float = 0.2  # largest sideways push of one leg for the sake of the trunk, as a share of that leg's load; 9 = no limit (as in round 1)
+    hip_range: float = 0.7  # rad between trunk and boot about the leg line before the hip's ligaments resist; 0 = no limit (as in round 1)
+    hip_stop: float = 500.0  # N m/rad beyond it (assumed: half the hip limit at 15 degrees over)
+    edge_for_side: float = 0.3  # 1: a sliding ski is edged for leg push AND the hip's sideways push, so that the snow can carry both; 0: for the leg push only (as in round 1)
     snow_change: dict = field(default_factory=dict)  # studies: fields of Snow to replace
     target: dict = field(default_factory=dict)  # error studies, passed to inputs.targets
 
 
+# the gains of round 1, for comparison: a rigid trunk that nothing keeps from spinning
+ROUND1 = dict(ky=3500.0, slack_twist=24.0, tilt0=0.08, tilt1=0.2, held_ease=0.0, side_cap=9.0, push=770.0, kt=26.0, upper=0.0, hip_range=0.0, held_speed=0.5, inside_max=0.55, k_share=1.3, lag1=0.0, replan=0.1, slack=5.0, slack_boot=0.0, free_boot=20.0, edge_for_side=0.0, tau_edge=0.0, kh=24000.0, lag0=0.03, k_upper=12.0, free_spine=40.0)
+
+
 @njit(cache=True)
-def _control(st, tg, d1, x, v, Rs, S, g, press, course, share_plan):
+def _control(st, tg, d1, x, v, Rs, S, g, press, course, share_plan, sidepush, twisted):
     """One controller update. st: state [share, steer L, steer R, edge int L, edge int R]. tg/d1 rows per boot: heading, edge, dx, dy, dz (plane frame).
     Returns cmd rows for body.legs and diagnostics."""
-    share0, ks, ds, ky, ke, ki, emax, smax, lean, tau, dt, tilt0, tilt1, kclock, follow, kfore, amax, kpush, dpush, kturn, kpath = g
-    cmd = np.zeros((3, 13))
+    share0, ks, ds, ky, ke, ki, emax, smax, lean, tau, dt, tilt0, tilt1, kclock, follow, kfore, amax, kpush, dpush, kturn, kpath, vheld, inmax, lag0, lag1, tedge, late = g
+    cmd = np.zeros((3, 14))
     n = S[2]
     psi, a, va = np.zeros(2), np.zeros((2, 3)), np.zeros((2, 3))
     for i in range(2):
@@ -121,7 +145,7 @@ def _control(st, tg, d1, x, v, Rs, S, g, press, course, share_plan):
         dey[i] = (v[:3] - va[i] - dDw) @ ym
     em, dem = w @ ey, w @ dey
     want = (share_plan if share_plan > 0 else 0.5 - (share0 - 0.5) * np.tanh(lat / 0.15)) + ks * em + ds * dem
-    inner = 0.55 + 0.4 * (1 - min(1.0, abs(lat) / 0.3))  # leaning well in, the inside leg never carries more than 55 %
+    inner = inmax + (0.95 - inmax) * (1 - min(1.0, abs(lat) / 0.3))  # leaning well in, the inside leg carries no more than inside_max
     want = min(inner, max(0.05, want)) if lat > 0 else min(0.95, max(1 - inner, want))
     st[0] += dt / tau * (want - st[0])
     out = np.zeros((2, 3))
@@ -149,19 +173,31 @@ def _control(st, tg, d1, x, v, Rs, S, g, press, course, share_plan):
         err = o_have - o_want
         slide = min(1.0, max(0.0, o_want / 0.3)) * held
         st[3 + i] = clip(st[3 + i] * (1 - dt / 1.0) + ki * err * dt * slide, emax)
-        base = abs(lean_now)
+        if i == 0:
+            side_ = tg[0, 1] + tg[1, 1]
+            st[8] = st[8] + dt if side_ * st[9] > 0 else 0.0
+            st[9] = side_
+        base = max(0.0, (lean_now - sidepush[i]) * (1.0 if sg > 0 else -1.0)) if sidepush[i] != 0.0 else abs(lean_now)
         tl = np.interp(base, TILT_X, TILT_Y)
-        e_slide = max(0.0, base - tl + clip(ke * err, emax) + st[3 + i])
+        e_slide = max(0.0, base - tl + clip(ke * err, emax) + st[3 + i] + late * min(1.0, st[8] / 1.8))
         e_grip = abs(e0)
         e_cmd = slide * e_slide + (1 - slide) * e_grip
+        # A ski that still points less into the turn than the skier wants would catch if it were edged now: it stays flat until it has swung round
+        lag = (1.0 if sg > 0 else -1.0) * ((psi[i] - tg[i, 0] + np.pi) % (2 * np.pi) - np.pi)
+        free = min(1.0, max(0.0, lag - lag0) / lag1) if lag1 > 0 else 0.0
+        e_cmd *= 1 - free
         de = e_cmd - abs(tg[i, 1])
         fast = min(1.0, np.sqrt((va[i] @ S[0]) ** 2 + (va[i] @ S[1]) ** 2) / 3)
         way = np.arctan2(va[i] @ S[1], va[i] @ S[0]) if fast == 1 else tg[i, 0]
         st[1 + i] *= fast  # standing: nothing to steer by
         cmd[i, 9] = way + clip(tg[i, 0] + st[1 + i] - way, amax)  # no ski is turned more than amax from where it is going
         cmd[i, 10] = sg * e_cmd
+        if tedge > 0:
+            st[6 + i] += dt / tedge * (cmd[i, 10] - st[6 + i])
+            cmd[i, 10] = st[6 + i]
         cmd[i, 11], cmd[i, 12] = d1[i, 0], d1[i, 1]
-        cmd[i, 2] = (1 - min(1.0, abs(have) / 0.5)) * abs(sg)  # 1: this ski holds, 0: it slides or is flat
+        cmd[i, 13] = twisted[i]
+        cmd[i, 2] = (1 - min(1.0, abs(have) / vheld)) * abs(sg) * (1 - free)  # 1: this ski holds, 0: it slides or is flat
         out[i] = np.array([de, st[1 + i], ey[i]])
     cmd[0, 0], cmd[1, 0] = st[0], 1 - st[0]
     rate = 0.5 * (cmd[0, 6:9] + cmd[1, 6:9]) @ ym
@@ -169,6 +205,19 @@ def _control(st, tg, d1, x, v, Rs, S, g, press, course, share_plan):
     inside = np.tanh(lat / 0.2)
     cmd[2, 9] = min(1.6, max(0.6, 1 + (kpush * em + dpush * dem) * inside))
     return cmd, out, clock
+
+
+@njit(cache=True)
+def _turns_ski(x, Rb, n, tilt):
+    """Per leg: how much of the ankle's fore-aft torque turns the ski on the snow. Nothing if the snow pushes along the leg, for then pressure ahead of the ankle
+    turns it back as much; the sine of the leg's lean if the ski is flat. tilt: tangent of the snow force's lean to the skier's left."""
+    out = np.zeros(2)
+    for i in range(2):
+        u = x[:3] - x[6 + 6 * i:9 + 6 * i]
+        u /= np.sqrt(u @ u)
+        yf = cross(u, Rb[i][:, 0].copy())
+        out[i] = (yf @ n) + tilt[i] * (u @ n)
+    return out
 
 
 def _core(name, ski, snow, terrain, nodes):
@@ -193,7 +242,7 @@ def simulate(T, core="own", params=Params(), ski=Ski(), skier=None):
     par = np.zeros(len(IX))
     vals = dict(mT=mT, IT1=mT * p.trunk_inertia[0], IT2=mT * p.trunk_inertia[1], IT3=mT * p.trunk_inertia[2], mb=foot, Ib1=0.004 * foot, Ib2=0.008 * foot, Ib3=0.008 * foot,
                 K=p.kh, C=1.4 * m * w0, Fmax_knee=p.knee * m, thigh=0.245 * H, Lfull=Lfull, Kf=p.kf, Cf=2.0 * np.sqrt(p.kf * 5.0), Ks=4000.0, Cs=300.0, Fhip=p.hip * m,
-                Kr=p.kr, Cr=60.0 * np.sqrt(p.kr / 6000), Ky=p.ky, Cy=100.0 * np.sqrt(p.ky / 6000), Tankle=p.ankle * m, Thip=p.hip * m, kT=p.kt, cT=1.55 * np.sqrt(p.kt), push=p.push, cop=p.cop, Tsteer=p.steer_torque * m, sx=p.free_fore, sy=p.free_side, sp=p.free_ankle, st=p.free_twist, sg=p.free_twist_grip, lam=p.slack ** 2, lamt=p.slack_twist ** 2, drag=0.5 * p.rho_air * p.CdA)
+                Kr=p.kr, Cr=60.0 * np.sqrt(p.kr / 6000), Ky=p.ky, Cy=100.0 * np.sqrt(p.ky / 6000), Tankle=p.ankle * m, Thip=p.hip * m, kT=p.kt, cT=1.55 * np.sqrt(p.kt), push=p.push, cop=p.cop, Tsteer=p.steer_torque * m, sx=p.free_fore, sy=p.free_side, sp=p.free_ankle, st=p.free_twist, sg=p.free_twist_grip, stop=p.hip_range, kstop=p.hip_stop * (p.hip_range > 0), cap=p.side_cap, Iup=mT * p.upper, Tspine=p.spine * m, sspine=p.free_spine, kup=p.k_upper, cup=1.4 * np.sqrt(p.k_upper), rup=p.upper_range, sboot=p.slack_boot, Tyaw=p.yaw_torque * m, sboot_free=p.free_boot, held=p.held_ease, lam=p.slack ** 2, lamt=p.slack_twist ** 2, drag=0.5 * p.rho_air * p.CdA)
     for k, val in vals.items():
         par[IX[k]] = val
     step = Stepper(cores, S, par)
@@ -235,12 +284,14 @@ def simulate(T, core="own", params=Params(), ski=Ski(), skier=None):
         v[o:o + 3] = vf - n * (vf @ n)
     c = np.mean([x[6 + 6 * i:9 + 6 * i] + arm[i] + D[i] for i in range(2)], 0)
     x[:3], v[:3], v[3:6], q[0] = c, vel, wT, qT
-    st = np.array([0.5 - (p.share - 0.5) * np.tanh(float(np.mean(D @ S[1])) / 0.15), 0, 0, 0, 0, 0])
-    gains = np.array([p.share, p.k_share, p.d_share, p.k_y, p.k_edge, p.i_edge, p.edge_max, p.steer_max, p.lean_gain, p.tau, dt, p.tilt0, p.tilt1, p.k_clock, p.follow, p.k_fore, p.attack_max, p.k_push, p.d_push, p.k_turn, p.k_path])
-    rec, why = {k: [] for k in "x v a q snow sole mom cut pack glide depth attack slip margin joint ctl share fore tau".split()}, ""
+    step.up[1] = wT @ qrot(qT, Z)  # starts at rest against the hips
+    st = np.array([0.5 - (p.share - 0.5) * np.tanh(float(np.mean(D @ S[1])) / 0.15), 0, 0, 0, 0, 0, tg[0, 1], tg[1, 1], 0.0, tg[0, 1] + tg[1, 1]])
+    gains = np.array([p.share, p.k_share, p.d_share, p.k_y, p.k_edge, p.i_edge, p.edge_max, p.steer_max, p.lean_gain, p.tau, dt, p.tilt0, p.tilt1, p.k_clock, p.follow, p.k_fore, p.attack_max, p.k_push, p.d_push, p.k_turn, p.k_path, p.held_speed, p.inside_max, p.lag0, p.lag1, p.tau_edge, p.late_edge])
+    rec, why = {k: [] for k in "x v a q snow sole mom cut pack glide depth attack slip margin joint ctl share fore tau upper".split()}, ""
     t = tau = 0.0
+    rough = []
     conj = np.array([1.0, -1, -1, -1])
-    clock, press = 1.0, 0.0
+    clock, press, load, sidepush, tilt, twisted = 1.0, 0.0, 700.0, np.zeros(2), np.zeros(2), np.zeros(2)
     for j in range(int(1.5 * N)):
         if tau > T.t[-1] - 2 * dt:
             break
@@ -251,18 +302,29 @@ def simulate(T, core="own", params=Params(), ski=Ski(), skier=None):
         tg[:, 1] *= p.edge_gain
         dg[:, 1] *= p.edge_gain
         Rs = np.stack([rotmat(q[k]) for k in range(3)])
-        cmd, ctl, clock = _control(st, tg, dg, x, v, Rs, S, gains, press, -10.0 if T.course is None else T.course[k240], -1.0 if T.share is None else T.share[k240])
+        cmd, ctl, clock = _control(st, tg, dg, x, v, Rs, S, gains, press, -10.0 if T.course is None else T.course[k240], -1.0 if T.share is None else T.share[k240], sidepush, twisted)
         cmd[2, 0] = mT * max(0.0, G * n[2] + clock * clock * T.lift[k240])
         cmd[2, 7:9] = T.lever[k240]
         dq = qmul_(qT, q[0] * conj)
         cmd[2, 1:4] = 2 * np.sign(dq[0]) * dq[1:]
         cmd[2, 4:7] = wT
+        spin = step.up[1]  # what this step's equations use for the upper body's turning rate
         try:
             x, v, a, q, loads, dia = step.step(x, v, a, q, cmd, dt, first=j == 0)
         except (Fall, np.linalg.LinAlgError) as e:
             why = f"solver: {e}"
             break
-        press = dia[:, 6].sum() / max(300.0, dia[:, 2].sum())
+        load = dia[:, 2].sum()
+        press = dia[:, 6].sum() / max(300.0, load)
+        if p.slack_boot > 0:
+            Rb = np.stack([rotmat(q[1]), rotmat(q[2])])
+            for i in range(2):
+                f = loads[1][i].snow_force
+                left = np.cross(n, Rb[i][:, 0])
+                tilt[i] += dt / 0.03 * (np.clip((f @ left) / max(50.0, f @ n), -2, 2) - tilt[i])
+            twisted = _turns_ski(x, Rb, n, tilt)
+        if p.edge_for_side != 0:
+            sidepush += dt / 0.03 * (np.clip(p.edge_for_side * dia[:, 8] / np.maximum(150.0, dia[:, 2]), -0.35, 0.35) - sidepush)
         t += dt
         tau += clock * dt
         both = lambda f: [f(loads[0][i]) + f(loads[1][i]) for i in range(2)]
@@ -273,8 +335,12 @@ def simulate(T, core="own", params=Params(), ski=Ski(), skier=None):
             rec[key].append([z / dt for z in both(lambda s: s.info[key + "_J"])])
         for key, name in (("depth", "depth"), ("attack", "attack"), ("slip", "slip"), ("margin", "grip_margin")):
             rec[key].append([s.info[name] for s in end])
-        rec["joint"].append(dia.copy()), rec["ctl"].append(ctl.copy()), rec["share"].append(st[0]), rec["fore"].append(st[5]), rec["tau"].append(tau)
+        rec["joint"].append(dia.copy()), rec["ctl"].append(ctl.copy()), rec["share"].append(st[0]), rec["fore"].append(st[5]), rec["tau"].append(tau), rec["upper"].append(np.r_[step.up, spin])
         up = (x[:3] - (x[6:9] + x[12:15]) / 2) @ n
+        rough.append(step.rough)
+        if len(rough) > 104 and rough[-1] - rough[-105] > 52:  # half the stages of the last quarter second had no solution at full length: the body tumbles, and going on takes hours
+            why = f"fell at {t:.2f} s (no solution for the motion in normal steps, body {up:.2f} m above the snow)"
+            break
         if up < 0.3 or up > 1.6 or abs(v[:3] @ n) > 4:
             why = f"fell at {t:.2f} s (body {up:.2f} m above the snow)"
             break
@@ -331,7 +397,9 @@ def helper_power(R, rep, params):
         M = qmatrix(q)
         I = np.einsum("tij,j,tkj->tik", M, J, M)
         return np.einsum("tij,tj->ti", I, dw) + np.cross(w, np.einsum("tij,tj->ti", I, w))
-    L = spin(R["q"][:, 0], J, v[:, 3:6], a[:, 3:6]) + np.cross(r - com, ms["trunk"] * (a[:, :3] + up) - air)
+    Iup, z = rep["par"]["Iup"], qrot(R["q"][:, 0], n3(Z))
+    J[2] -= Iup
+    L = spin(R["q"][:, 0], J, v[:, 3:6], a[:, 3:6]) + R["upper"][:, 2:3] * z + Iup * R["upper"][:, 3:4] * np.cross(v[:, 3:6], z) + np.cross(r - com, ms["trunk"] * (a[:, :3] + up) - air)
     Jb = np.array([rep["par"][k] for k in ("Ib1", "Ib2", "Ib3")])
     for i in range(2):
         o = 6 + 6 * i

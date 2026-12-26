@@ -4,29 +4,34 @@
 # ///
 """Parametric boot mount: one base per boot, one insert per kind of sensor.
 
-    uv run hardware/mount.py                                 all standard parts into hardware/parts/
-    uv run hardware/mount.py --set strap_w=45 cuff_wall=6    your boot
-    uv run hardware/mount.py --watch 45 38 12 --name mywatch your watch: length width thickness
+    uv run hardware/mount.py                                          all standard parts, default boot, into hardware/parts/
+    uv run hardware/mount.py --side left --set strap_w=45 cuff_r=62   the base for YOUR left boot, into hardware/my-parts/
+    uv run hardware/mount.py --side right --set strap_w=45 cuff_r=60  the base for your right boot. The left one stays as it is
+    uv run hardware/mount.py --watch 45 38 12 --name mywatch          an insert for another sensor: length width thickness. No base
 
 NOTHING HERE HAS BEEN PRINTED OR WORN. Default boot sizes are assumptions; measure your boot (docs/build-guide.md).
+Beside each base or insert made for you stands a small .json with the sizes it was made with. check.py reads it.
 
 Axes (mm): x across the boot, y up the leg, z out of the rear of the cuff. The cuff is a cylinder about the y axis.
 The strap runs through a tunnel between the base plate, which it presses on the cuff, and the bridge, which carries the sensor.
 A lip hooks over the top edge of the cuff, so the mount cannot turn about z. Turning about z would read as false edge angle.
 """
 import argparse
+import json
 import math
 import os
-from dataclasses import dataclass, fields, replace
+import re
+from dataclasses import asdict, dataclass, fields, replace
 
 import cadquery as cq
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+STANDARD, MINE = os.path.join(HERE, "parts"), os.path.join(HERE, "my-parts")     # the second is not in git
 
 
 @dataclass(frozen=True)
 class Boot:
-    """Measure these five on your boot. All defaults are assumptions except strap_w (45 and 50 mm are on sale)."""
+    """Measure the first five on your boot. All defaults are assumptions except strap_w (45 and 50 mm are on sale)."""
     strap_w: float = 50.0       # height of the power strap
     strap_t: float = 3.5        # its thickness
     strap_drop: float = 10.0    # from the top edge of the cuff down to the top edge of the strap
@@ -263,33 +268,107 @@ def print_pose(name, w):
     return w.translate((-(bb.xmin + bb.xmax) / 2, -(bb.ymin + bb.ymax) / 2, -bb.zmin))
 
 
+def write(out, name, w, sizes=None):
+    """One part as STL and STEP, and the sizes it was made with if they are somebody's own."""
+    w = print_pose(name, w)
+    cq.exporters.export(w, os.path.join(out, name + ".stl"), tolerance=0.05, angularTolerance=0.15)
+    cq.exporters.export(w, os.path.join(out, name + ".step"))
+    if sizes:
+        with open(os.path.join(out, name + ".json"), "w") as f:
+            json.dump(sizes, f, indent=1)
+    bb = w.val().BoundingBox()
+    print(f"{name:18s} {bb.xlen:5.1f} x {bb.ylen:5.1f} x {bb.zlen:5.1f} mm, {w.val().Volume() / 1000:5.1f} cm3")
+
+
+def earlier(out, side):
+    """Sizes of the base of that side that was made for somebody's boot and lies in this folder, or None."""
+    f = os.path.join(out, f"base-{side}.json")
+    return json.load(open(f)) if os.path.exists(f) else None
+
+
+def show(v):
+    return ("yes" if v else "no") if isinstance(v, bool) else f"{v:g}"
+
+
+def boot_sizes(pairs, error):
+    """(Boot, names that were given) from NAME=VALUE pairs. A decimal comma is fine."""
+    names, given = [f.name for f in fields(Boot)], {}
+    for kv in pairs:
+        k, eq, v = kv.partition("=")
+        if not eq or k not in names:
+            error(f"'{kv}' is not one of: " + ", ".join(n + "=..." for n in names))
+        if k in given:
+            error(f"{k} is given twice")
+        if k == "lip":
+            if v.lower() not in ("yes", "no"):
+                error("lip is yes or no")
+            given[k] = v.lower() == "yes"
+            continue
+        try:
+            given[k] = float(v.replace(",", "."))
+        except ValueError:
+            error(f"'{v}' is not a number of millimetres")
+        if not 0 <= given[k] < 1000 or (given[k] == 0 and k != "strap_drop"):
+            error(f"{k}={v} cannot be right")
+    return replace(Boot(), **given), sorted(given, key=names.index)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--set", nargs="*", default=[], metavar="NAME=VALUE", help="boot sizes: " + ", ".join(f.name for f in fields(Boot)))
-    ap.add_argument("--watch", nargs=3, type=float, metavar=("LENGTH", "WIDTH", "THICK"))
-    ap.add_argument("--bump", nargs=3, type=float, default=(0, 0, 0), metavar=("LENGTH", "WIDTH", "HEIGHT"))
+    ap.add_argument("--side", choices=("left", "right", "both"), help="which boot the sizes in --set belong to. Only that base is written")
+    ap.add_argument("--set", nargs="+", metavar="NAME=VALUE", help="sizes of that boot in mm: " + ", ".join(f.name for f in fields(Boot)))
+    ap.add_argument("--watch", nargs=3, type=float, metavar=("LENGTH", "WIDTH", "THICK"), help="writes only an insert for this body")
+    ap.add_argument("--bump", nargs=3, type=float, metavar=("LENGTH", "WIDTH", "HEIGHT"), help="raised area on its back")
     ap.add_argument("--buttons", type=float, default=0.0, help="opening in the side walls, mm")
     ap.add_argument("--round", action="store_true")
-    ap.add_argument("--name", default="watch")
-    ap.add_argument("--out", default=os.path.join(HERE, "parts"))
+    ap.add_argument("--name", help="the insert is called insert-NAME")
+    ap.add_argument("--out", help="folder; default hardware/parts, or hardware/my-parts for --set and --watch")
     a = ap.parse_args()
-    b = Boot()
-    for kv in a.set:
-        k, v = kv.split("=")
-        if k not in {f.name for f in fields(Boot)}:
-            ap.error(f"unknown size {k}")
-        b = replace(b, **{k: (v.lower() in ("1", "true", "yes")) if k == "lip" else float(v)})
-    bodies = BODIES
+    if bool(a.set) != bool(a.side):
+        ap.error("--set and --side go together: say which boot the sizes belong to, --side left, right or both")
+    if not a.watch and (a.bump or a.buttons or a.round or a.name):
+        ap.error("--bump, --buttons, --round and --name need --watch")
+    name = a.name or "watch"
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in ["recorder"] + [d.name for d in BODIES]:
+        ap.error(f"--name {name}: letters, digits, - and _ only, and not the name of a standard insert")
+    out = a.out or (MINE if a.set or a.watch else STANDARD)
+    os.makedirs(out, exist_ok=True)
+
+    if a.set:
+        b, given = boot_sizes(a.set, ap.error)
+        sides = ("left", "right") if a.side == "both" else (a.side,)
+        print(f"Sizes for the {' and the '.join(sides)} boot, mm:")
+        for k, v in asdict(b).items():
+            print(f"  {k:10s} {show(v):>5s}  {'given by you' if k in given else 'DEFAULT, an assumption'}")
+        for side in sides:
+            old = earlier(out, side)
+            lost = [k for k in old["measured"] if k not in given] if old else []
+            if lost:
+                ap.error(f"base-{side} there was made with your {', '.join(k + '=' + show(old['boot'][k]) for k in lost)}. Give all your sizes again, "
+                         "or they would go back to the default")
+        for side in sides:
+            old = earlier(out, side)
+            for k, v in asdict(b).items():
+                if old and old["boot"][k] != v:
+                    print(f"  base-{side} there had {k} {show(old['boot'][k])}, now {show(v)}")
+        high = GAP / 2 + WALL - b.strap_drop
+        if b.lip and high > 0:
+            print(f"  CAREFUL: strap_drop is under {GAP / 2 + WALL:g} mm, so the lip reaches the edge of the cuff only if the strap can go {high:.1f} mm lower there.")
+        for side in sides:
+            write(out, f"base-{side}", base(side, b), dict(side=side, boot=asdict(b), measured=given))
     if a.watch:
-        l, w, t = a.watch
-        bodies = (Body(a.name, l, w, t, a.round, tuple(a.bump), a.buttons),)
-    os.makedirs(a.out, exist_ok=True)
-    for name, w in parts(b, bodies).items():
-        w = print_pose(name, w)
-        cq.exporters.export(w, os.path.join(a.out, name + ".stl"), tolerance=0.05, angularTolerance=0.15)
-        cq.exporters.export(w, os.path.join(a.out, name + ".step"))
-        bb = w.val().BoundingBox()
-        print(f"{name:18s} {bb.xlen:5.1f} x {bb.ylen:5.1f} x {bb.zlen:5.1f} mm, {w.val().Volume() / 1000:5.1f} cm3")
+        d = Body(name, *a.watch, a.round, tuple(a.bump or (0, 0, 0)), a.buttons)
+        write(out, f"insert-{name}", watch_insert(d), dict(body=asdict(d)))
+        if not a.set:
+            print("Only the insert was written. It fits every base.")
+    if not a.set and not a.watch:
+        mine = [s for s in ("left", "right") if earlier(out, s)]
+        if mine:
+            ap.error(f"{out} holds a base made for a measured boot ({', '.join(mine)}). Not replacing it with the default one: use another --out")
+        print("Standard parts. Bases for the DEFAULT boot, whose sizes are assumptions: " + ", ".join(f"{k} {show(v)}" for k, v in asdict(Boot()).items()))
+        for n, w in parts().items():
+            write(out, n, w)
+    print("Written to", os.path.relpath(out))
 
 
 if __name__ == "__main__":

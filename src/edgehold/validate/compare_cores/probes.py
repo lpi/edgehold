@@ -4,6 +4,7 @@ cores or at their authors' rung code. Every probe returns plain numbers; `expect
 A "core" here is a module-like object: sim.core_a, sim.core_b, the stub, or a deliberately broken copy from faults.py."""
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import numpy as np
@@ -11,7 +12,7 @@ from scipy.optimize import brentq
 
 from ...frames import G, X, Y, Z, qaxis, qexp, qmatrix, qmul, qrot
 from ...sim.api import SNOWS, Ski, Snow, Terrain
-from ...sim.guided import GAMMA, guided, pose
+from ...sim.guided import GAMMA, guided, pose, retreat
 from . import reference as ref
 
 O = np.zeros(3)
@@ -147,6 +148,37 @@ def cycles(mod, edge, snow, depth=6e-3, laps=3, n=200, nodes=41, side=0.0, T=0.4
                 f_old = f
         out.append(W)
     return np.array(out)
+
+
+def paths(mod, root):
+    """strip_path on the vectors of SPEC 4.3, both files: worst force error as a share of the largest force of the path, and worst moment error, per path."""
+    out = {}
+    for file in ("trench", "steps"):
+        d = json.loads((root / f"validation/vectors/{file}.json").read_text())
+        for c in d["cases"]:
+            P, n = np.array(c.get("points", c.get("path")), float), d.get("substeps", 1)
+            full = np.vstack([P[:1]] + [a + (b - a) * np.arange(1, n + 1)[:, None] / n for a, b in zip(P, P[1:])])
+            got = np.stack(mod.strip_path(np.radians(full[:, 0]), full[:, 1], full[:, 2], d["waist"], SNOWS[c["snow"]]), 1)[::n]
+            want = np.array(c["base_wall_moment"])
+            err = np.abs(got - want)
+            out[f"{c['name']} {c['snow']}"] = (float(err[:, :2].max() / want[:, :2].max()), float(err[:, 2].max() / want[:, 2].max()))
+    return out
+
+
+def leaving(mod, root, rates=(416, 1664, 6656)):
+    """The ski leaves its trench inward and upward (r-physics finding 2). Per ski, snow and step rate: work on the snow, the worst single step, both J, and for the prism ski
+    what the law says: at this rate, and for endless small steps. Forces are read at the end of each step."""
+    d = json.loads((root / "validation/vectors/steps.json").read_text())
+    out = []
+    for snow in ("recreational", "race"):
+        for tag, ski in (("prism", replace(Ski(), **d["retreat"]["prism"])), ("default", Ski())):
+            for rate in rates:
+                w = retreat(mod.make, SNOWS[snow], rate, ski, FLAT)
+                L = ski.tip - ski.tail
+                law = [L * c["work_J_per_m"] for c in d["cases"] if c["name"] == f"retreat_{rate}_per_s" and c["snow"] == snow]
+                out.append(dict(ski=tag, snow=snow, rate=rate, work=float(w.sum()), worst_step=float(w.min()), law=law[0] if tag == "prism" else None,
+                                converged=L * d["retreat"]["converged_J_per_m"][snow] if tag == "prism" else None))
+    return out
 
 
 def straight_glide(mod, edge, load=700.0, snow=SNOWS["recreational"], nodes=81, speed=5.0, dt=1 / 1664, T=0.8, **options):

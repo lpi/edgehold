@@ -1,23 +1,32 @@
 {
  "id": "r1.ab_brake",
- "value": 0.0001774191607352677,
+ "value": 0.0110708048640707,
  "data": "validation/ab_cases.json 3ac186c13bff",
  "fitted": [],
  "baselines": {
-  "no-physics model against A": 9.82505750875477,
-  "no-physics model against B": 9.823208216768887
+  "no-physics model against A": 9.823986414500462,
+  "no-physics model against B": 9.707059358372117
  },
- "spread": "14 cases, median 0.0001",
+ "spread": "14 cases, median 0.0062",
  "blind_to": "a mistake both authors made, or one in SPEC 4 itself; real snow",
- "note": "worst: skid recreational 45 deg attack -10 800 N",
+ "note": "worst: skid race 45 deg attack -10 800 N",
  "core": "",
  "split": "none",
  "crashed": false,
  "verdict": "PASS",
+ "passed_too": [],
  "limit": 0.1,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.ab_brake",
- "seconds": 173.4
+ "seconds": 197.9,
+ "history": [
+  {
+   "value": 0.0001774191607352677,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": "14 cases, median 0.0001"
+  }
+ ]
 }

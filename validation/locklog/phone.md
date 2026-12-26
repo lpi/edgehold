@@ -15,4 +15,5 @@ In the same opening, after our score, b1-skid's frozen score of skidding by reco
 AUC 0.93 (miss below 0.80), no swapped classes (miss at 2). Its output cannot change ours.
 
 result: r5b.phone_skill 0.729, PASS (limit 0.5). 56 recordings, 842 turns, 876 found, F1 0.79, recall 0.80, chance 0.21. By style, skill: skidded 0.79, carving 0.63, snowplough 0.61, quick 0.91 (21 turns). Worst skier F1 0.51 (no. 2, a beginner in the snowplough). Opened once, 25 December 2026. The set is development data from now on.
+later (26 December 2026, seen data, CRITERIA.md section 8): 14 of the 842 turns lay exactly on the 0.5 s limit and were thrown out by rounding; with 1e-9 s of slack the score is 0.749. The held-out score stays 0.729. A 12-line detector (sign of the smoothed yaw rate) scores 0.590 on this half under the old rule, so the limit of 0.5 was easy and the row reads WEAK. All 56 recordings share phone and day with one in the open half.
 result of the guest score (b1-skid): AUC 0.73, below its own mark of 0.80, and 2 swapped classes, at its own mark for a miss. 38 of 55 recordings "unknown". A MISS on both.

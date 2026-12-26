@@ -170,10 +170,16 @@ export function buildExportZip({ reports, cards, rawFiles = [], isExample = fals
     }
   });
 
+  const used = new Set();
   for (const rf of rawFiles) {
     if (rf && rf.name && rf.bytes) {
+      // two different recordings may both be called run1.skr: the second becomes run1-2.skr, and neither is lost when the zip is unpacked
+      const plain = safeFilePart(rf.name), dot = plain.lastIndexOf('.') > 0 ? plain.lastIndexOf('.') : plain.length;
+      let name = plain;
+      for (let n = 2; used.has(name.toLowerCase()); n++) name = `${plain.slice(0, dot)}-${n}${plain.slice(dot)}`;
+      used.add(name.toLowerCase());
       entries.push({
-        name: `recordings/${safeFilePart(rf.name)}`,
+        name: `recordings/${name}`,
         data: rf.bytes instanceof Uint8Array ? rf.bytes : new Uint8Array(rf.bytes),
       });
     }
@@ -182,6 +188,7 @@ export function buildExportZip({ reports, cards, rawFiles = [], isExample = fals
   return {
     bytes: createZip(entries),
     fileCount: entries.length,
+    names: entries.map((e) => e.name),
     filename: isExample ? 'ski-example-day.zip' : 'ski-day-export.zip',
   };
 }

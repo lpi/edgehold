@@ -1,0 +1,5 @@
+# Thorwartl et al. 2023, Sensors 23:3997 (CC BY 4.0), fig 3: two more moments beside the one in thorwartl2023_curvature.csv. Same ski, skier and sensors, means of 24 turns, read by eye, error 0.02 per metre.
+# inner_carve: inner ski in carving at 30 % of the turn pair, roll 53 deg, radial force 517 N at most, so 647 N along the leg. outer_steered: outer ski in "parallel ski steering" (skidded) at 80 %, roll 42 deg, 556 N, so 831 N.
+state,roll_deg,load_N,L1,L2,L3,L4,L5,L6
+inner_carve,53,647,0.025,0.11,0.18,0.14,0.065,0.05
+outer_steered,42,831,0.07,0.14,0.17,0.12,0.095,0.12

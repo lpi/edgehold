@@ -119,3 +119,17 @@ paper's face length (`*_face40`). Both are reported. The paper's cutter is the f
 
 **7. 25 December 2026, 10:50. Correction to addenda 4 and 5.** With the base held, Newton's snow cuts steadily at its own strength: 106, 106, 107, 107, 106 kPa in five blocks of 30 mm at 1.5 MPa. The
 bursts came from the badly held bed, not from the material. The long mean stays as the measure, since it now makes no difference at 90 deg.
+
+**8. 26 December 2026, 04:45, after the 47 mm fine-cell runs of M1.** Halving the cell lowers the force by 23 % at 90 deg, 14 % at 45 and 5 % at 15 deg. The variation limit (15 %) was set for
+45 and 15 deg and is met, but the ratio to 90 deg, on which the prediction rests, moves by up to a quarter. So the B1 verdict of M1 could be a product of the cell. Added before running: M1 with
+0.5 mm cells and its **own** strength fitted at 90 deg, the paper's cutter, 100 mm of cutting on a 200 mm bed (what fits the GPU), mean over 75 to 100 mm, and the 1 mm cell on the same bed beside
+it. Same limit, 20 % at both angles. If the two cells give different verdicts, the verdict of M1 is **"not settled: depends on the cell"**, not miss and not pass.
+
+**9. 26 December 2026, 05:40. Result of addendum 8: the verdict of M1 depends on the cell.** Errors at 45 and 15 deg: -26 % and -28 % with 1 mm, -8 % and -6 % with 0.5 mm. So M1 is "not settled", and
+every verdict in B and C that was reached with 1 mm cells is open. Added before running:
+
+- **Third cell, 1/3 mm** (15 cells in the depth of cut), M1, paper's cutter. It only fits on a smaller block, so all three cells are run on the same one: 150 x 20 mm, 75 mm of cutting, mean over 50 to
+  75 mm. Errors after scaling the 90 deg run to 67. Verdict: **pass** only if 0.5 and 1/3 mm are both within 20 % at both angles and their predictions differ by 10 % or less. If they are within 20 %
+  but differ by more, "within 20 % at the cells tried, not converged". Otherwise "not settled".
+- The 1/3 mm cell passes gate A first (step 1/60 ms), or its result is reported as unverified.
+- **M2 and M1R with 0.5 mm cells**, own strength, same bed as addendum 8, all three angles. Their misses stand only if they also miss there.

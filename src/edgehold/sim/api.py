@@ -36,7 +36,10 @@ class Snow:
 
 SNOWS = {"recreational": Snow(), "race": Snow(H=0.21e9, S0=0.40e6), "spring": Snow(H=0.022e9, S0=0.094e6)}
 # Sweep cases, never the headline: race strength as converted from Federolf (above anything measured directly), no pressure plateau, and saboteur S1.
-SNOWS_SWEEP = {"race_052": Snow(H=0.21e9, S0=0.52e6), "no_plateau": Snow(S0=1e12), "race_twin": Snow(H=0.84e9, S0=0.80e6)}
+SNOWS_SWEEP = {"race_052": Snow(H=0.21e9, S0=0.52e6), "no_plateau": Snow(S0=1e12), "race_twin": Snow(H=0.84e9, S0=0.80e6),
+               # Fitted by b2-val-snow to Federolf 2005, fig 68: plates pressed into one racing piste at 20 to 60 deg (seen data, force error 24 %), and the same x 0.28 for his
+               # typical average piste (20 %). They do not carry over between snows: his other pistes need x 0.18 to 0.28, his ski hall x 0.07.
+               "race_plate": Snow(H=1.12e9, S0=1.31e6), "average_plate": Snow(H=0.31e9, S0=0.37e6)}
 
 
 @dataclass(frozen=True)

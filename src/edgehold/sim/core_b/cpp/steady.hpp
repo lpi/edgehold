@@ -7,18 +7,17 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <utility>
 #include <vector>
 
 namespace core_b {
 
 // ============================================================================
-// Exact Monolithic Steady-State Solvers: steady_skid & steady_carve
-// (SPEC 4.5 + interface rulings #297, #357, #364, #369, #466)
-// Zero ski mass, flat smooth plane, trench memory ON, exact 1-D swept trench
-// (infinite travel distance limit) with ~4 mm snow strip spacing independent of
-// beam nodes, and full dense Newton-LM coupling bending + torsion + trench memory.
+// Monolithic Steady-State Solvers: steady_skid & steady_carve
+// (SPEC 4.5 + Snow Law 2.3 + interface rulings #297, #357, #364, #369, #466)
+// Zero ski mass, flat plane, snow history swept from tip to tail for the
+// current trial. Continuation selects a root. Even a small Newton residual
+// does not establish that a travelling ski would reach the same root.
 // ============================================================================
 
 inline Quat make_exact_edge_attack_quat(double edge, double attack, double pitch) {
@@ -127,7 +126,7 @@ struct SteadyStripMeta {
 
 struct SweepSnap {
     ExactTrench1D prof;
-    WallMemory wall_r, wall_l;
+    ExactWall1D wall_r, wall_l;
     Vec3 snow_F{0.0, 0.0, 0.0};
     Vec3 snow_M{0.0, 0.0, 0.0};
     std::vector<double> f_dof;
@@ -147,8 +146,11 @@ struct SteadyEvalOut {
 inline void build_steady_strips(const SkiBeam& beam, const SolePose& pose, const std::vector<double>& q,
                                 double strip_spacing, std::vector<SteadyStripMeta>& strips,
                                 std::vector<int>& first_idx_for_node) {
-    int n_sub_elem = std::max(4, static_cast<int>(std::lround(beam.he / std::max(1e-4, strip_spacing))));
-    int n_tot = (beam.N - 1) * n_sub_elem;
+    // A beam refinement must not also shift the snow stations. Keep at
+    // least four samples per element for the Hermite shape functions.
+    const double length = beam.ski.length();
+    const int n_tot = std::max(4 * (beam.N - 1),
+                               static_cast<int>(std::lround(length / std::max(1e-4, strip_spacing))));
     strips.clear();
     strips.reserve(n_tot);
 
@@ -168,38 +170,37 @@ inline void build_steady_strips(const SkiBeam& beam, const SolePose& pose, const
         if (vn > 1e-12) v_hat = {pose.v.x / vn, pose.v.y / vn, 0.0};
     }
     double phi_sole = is_turn ? std::atan2(pose.p.y - cy, pose.p.x - cx) : 0.0;
-    double Lq = beam.he / n_sub_elem;
+    const double Lq = length / n_tot;
+    for (int k = 0; k < n_tot; ++k) {
+        const double u = (k + 0.5) * (beam.N - 1) / n_tot;
+        const int e = static_cast<int>(u);
+        SteadyStripMeta m;
+        m.e = e;
+        m.xi = u - e;
+        m.Lq = Lq;
+        m.xp = beam.ski.tail + (k + 0.5) * Lq;
+        m.b = beam.ski.half_width(m.xp);
+        m.b_dx = beam.ski.half_width_dx(m.xp);
+        m.h0 = beam.ski.rest_height(m.xp);
+        m.h0_dx = beam.ski.rest_height_dx(m.xp);
+        hermite_N(m.xi, beam.he, m.N_h);
 
-    for (int e = 0; e < beam.N - 1; ++e) {
-        for (int k = 0; k < n_sub_elem; ++k) {
-            SteadyStripMeta m;
-            m.e = e;
-            m.xi = (k + 0.5) / n_sub_elem;
-            m.Lq = Lq;
-            m.xp = beam.x[e] + m.xi * beam.he;
-            m.b = beam.ski.half_width(m.xp);
-            m.b_dx = beam.ski.half_width_dx(m.xp);
-            m.h0 = beam.ski.rest_height(m.xp);
-            m.h0_dx = beam.ski.rest_height_dx(m.xp);
-            hermite_N(m.xi, beam.he, m.N_h);
+        double w, dw, tau, dtau;
+        beam.eval_elem(q, e, m.xi, w, dw, tau, dtau);
+        Vec3 r_c = pose.p + m.xp * x_K + (w + m.h0) * z_K;
+        Vec3 c0 = std::cos(tau) * y_K + std::sin(tau) * z_K;
+        double s = (dot(n, c0) >= 0.0) ? 1.0 : -1.0;
+        Vec3 r_e = r_c - (s * m.b) * c0;
 
-            double w, dw, tau, dtau;
-            beam.eval_elem(q, e, m.xi, w, dw, tau, dtau);
-            Vec3 r_c = pose.p + m.xp * x_K + (w + m.h0) * z_K;
-            Vec3 c0 = std::cos(tau) * y_K + std::sin(tau) * z_K;
-            double s = (dot(n, c0) >= 0.0) ? 1.0 : -1.0;
-            Vec3 r_e = r_c - (s * m.b) * c0;
-
-            if (is_turn) {
-                double phi = std::atan2(r_e.y - cy, r_e.x - cx) - phi_sole;
-                while (phi > kPi) phi -= 2.0 * kPi;
-                while (phi < -kPi) phi += 2.0 * kPi;
-                m.order_key = (om_z > 0.0) ? phi : -phi;
-            } else {
-                m.order_key = r_e.x * v_hat.x + r_e.y * v_hat.y;
-            }
-            strips.push_back(m);
+        if (is_turn) {
+            double phi = std::atan2(r_e.y - cy, r_e.x - cx) - phi_sole;
+            while (phi > kPi) phi -= 2.0 * kPi;
+            while (phi < -kPi) phi += 2.0 * kPi;
+            m.order_key = (om_z > 0.0) ? phi : -phi;
+        } else {
+            m.order_key = r_e.x * v_hat.x + r_e.y * v_hat.y;
         }
+        strips.push_back(m);
     }
 
     std::sort(strips.begin(), strips.end(), [](const SteadyStripMeta& a, const SteadyStripMeta& b) {
@@ -214,7 +215,7 @@ inline void build_steady_strips(const SkiBeam& beam, const SolePose& pose, const
     }
 }
 
-// Sweep sorted strips from start_idx..n_tot-1 (optionally recording snapshots before each node's first strip)
+// Sweep sorted strips from start_idx..n_tot-1 with Snow Law 2.3 (ExactWall1D, n.n_b, exact M1-M2)
 inline SteadyEvalOut sweep_steady_strips(const SkiBeam& beam, const SnowParams& snow,
                                          const SolePose& pose, const std::vector<double>& q,
                                          const std::vector<SteadyStripMeta>& strips,
@@ -226,7 +227,7 @@ inline SteadyEvalOut sweep_steady_strips(const SkiBeam& beam, const SnowParams& 
                                          double K_un_override = -1.0) {
     SteadyEvalOut out;
     ExactTrench1D prof;
-    WallMemory wall_r, wall_l;
+    ExactWall1D wall_r, wall_l;
     if (init_snap) {
         prof = init_snap->prof;
         wall_r = init_snap->wall_r;
@@ -300,7 +301,9 @@ inline SteadyEvalOut sweep_steady_strips(const SkiBeam& beam, const SnowParams& 
         double kappa = std::min(1.0, 4.0 * (1.0 - w0 / W));
 
         Vec3 rc_dx = x_K + (dw + st.h0_dx) * z_K;
-        Vec3 t = normalized(rc_dx - (s * kappa) * (st.b_dx * c0 + b * dtau * dc0));
+        const Vec3 tangent = rc_dx - (s * kappa) * (st.b_dx * c0 + b * dtau * dc0);
+        const double ds = st.Lq * norm(tangent);  // SPEC 4.4, per metre of loaded edge
+        Vec3 t = normalized(tangent);
         Vec3 c = normalized(c0 - dot(c0, t) * t);
         double nc = dot(n, c);
         s = (nc >= 0.0) ? 1.0 : -1.0;
@@ -351,32 +354,35 @@ inline SteadyEvalOut sweep_steady_strips(const SkiBeam& beam, const SnowParams& 
         }
         double r_b_cop = (Fb > 1e-15) ? (Mb / Fb) : 0.0;
 
-        // Wall force with 1-D steady wall memory (ruling #357 (1))
-        FreshWallResult wr = fresh_wall(depth, a, snow.sidewall, snow.H, snow.S0);
+        // Per-depth Wall force & exact M1 - M2 moment (SPEC 4.2 & 4.3, Snow Law 2.3)
+        double n_dot_nb = std::max(0.0, dot(n, n_b));
+        Vec3 c_par = n_w - dot(n_w, n) * n;
+        double c_par_n = norm(c_par);
+        Vec3 u_base = (c_par_n > 1e-10) ? (c_par / c_par_n) : (-m);
+        double tan_eff = (n_dot_nb >= kFlatTol) ? (-dot(n_b, u_base) / n_dot_nb) : 0.0;
+
+        double y_out = is_turn ? u_edge : (s * u_edge);
+        if (is_turn) {
+            Vec3 r_rad{r_e.x - cx, r_e.y - cy, 0.0};
+            if (dot(r_rad, m) > 0.0) y_out = -u_edge;
+        }
+        ExactWall1D& wm = (s > 0.0) ? wall_r : wall_l;
+        double Fw1 = 0.0, Mw1 = 0.0;
+        wm.integrate_wall(depth, n_dot_nb, snow.sidewall, y_out, tan_eff, ca,
+                          snow.H, snow.S0, K_un, Fw1, Mw1);
+        if (snow.sidewall > 0.0 && n_dot_nb >= kFlatTol) {
+            double l_w = std::min(snow.sidewall, depth / n_dot_nb);
+            double z_top_w = std::max(0.0, depth - l_w * n_dot_nb);
+            double y_top_w = y_out - (depth - z_top_w) * tan_eff;
+            wm.stamp_segment(z_top_w, depth, y_top_w, y_out);
+        }
+
         double e2 = std::max(0.0, depth - W * sa);
-        double Fw_other_raw = (e2 > 0.0) ? fresh_wall(e2, a, snow.sidewall, snow.H, snow.S0).Fw : 0.0;
-        double Fw_net = std::max(0.0, wr.Fw - Fw_other_raw);
-        double Fw = Fw_net;
-        if (Fw_net > 0.0) {
-            double y_out = is_turn ? u_edge : (s * u_edge);
-            if (is_turn) {
-                Vec3 r_rad{r_e.x - cx, r_e.y - cy, 0.0};
-                if (dot(r_rad, m) > 0.0) y_out = -u_edge;
-            }
-            WallMemory& wm = (s > 0.0) ? wall_r : wall_l;
-            if (!wm.active) {
-                wm.active = true;
-                wm.Y_out = y_out;
-                wm.e = depth;
-            } else {
-                double gap = (y_out - wm.Y_out) * ca - (depth - wm.e) * sa;
-                if (gap <= 0.0) {
-                    wm.Y_out = y_out;
-                    wm.e = depth;
-                } else {
-                    Fw = std::max(0.0, Fw_net - K_un * wr.wetted * gap);
-                }
-            }
+        FreshWallResult wr2 = (e2 > 0.0) ? fresh_wall_nb(e2, n_dot_nb, snow.sidewall, snow.H, snow.S0) : FreshWallResult{};
+        double Fw = 0.0, Mw = 0.0;
+        if (Fw1 > wr2.Fw) {
+            Fw = Fw1 - wr2.Fw;
+            Mw = std::max(0.0, Mw1 - wr2.Mw);
         }
 
         double T = traction_force(Fb, a, v_t, v_c, snow);
@@ -389,30 +395,29 @@ inline SteadyEvalOut sweep_steady_strips(const SkiBeam& beam, const SnowParams& 
         Vec3 f_tot = f_b + f_w + f_T + f_g;
 
         Vec3 d_b = d_e + (s * r_b_cop) * c;
-        Vec3 d_w = d_e + wr.cop * n_b;
-        Vec3 m_sole = cross(d_b, f_b + f_T + f_g) + cross(d_w, f_w);
+        Vec3 m_sole = cross(d_b, f_b + f_T + f_g) + cross(d_e, f_w) + Mw * cross(n_b, n_w);
 
         double Q_w = dot(f_tot, z_K);
         double Q_tau = dot(f_b + f_T + f_g, (s * (r_b_cop - b)) * dc0) +
-                       dot(f_w, (-s * b) * dc0 - wr.cop * c0);
+                       dot(f_w, (-s * b) * dc0) - Mw * dot(n_w, c0);
 
         int base = 3 * st.e;
-        out.f_dof[base + 0] += st.Lq * Q_w * st.N_h[0];
-        out.f_dof[base + 1] += st.Lq * Q_w * st.N_h[1];
-        out.f_dof[base + 2] += st.Lq * Q_tau * (1.0 - st.xi);
-        out.f_dof[base + 3] += st.Lq * Q_w * st.N_h[2];
-        out.f_dof[base + 4] += st.Lq * Q_w * st.N_h[3];
-        out.f_dof[base + 5] += st.Lq * Q_tau * st.xi;
+        out.f_dof[base + 0] += ds * Q_w * st.N_h[0];
+        out.f_dof[base + 1] += ds * Q_w * st.N_h[1];
+        out.f_dof[base + 2] += ds * Q_tau * (1.0 - st.xi);
+        out.f_dof[base + 3] += ds * Q_w * st.N_h[2];
+        out.f_dof[base + 4] += ds * Q_w * st.N_h[3];
+        out.f_dof[base + 5] += ds * Q_tau * st.xi;
 
-        out.snow_F += st.Lq * f_tot;
-        out.snow_M += st.Lq * m_sole;
+        out.snow_F += ds * f_tot;
+        out.snow_M += ds * m_sole;
 
         if (want_details) {
-            p_lump[st.e] += st.Lq * Q_w * (1.0 - st.xi);
-            p_lump[st.e + 1] += st.Lq * Q_w * st.xi;
+            p_lump[st.e] += ds * Q_w * (1.0 - st.xi);
+            p_lump[st.e + 1] += ds * Q_w * st.xi;
             double fn_s = std::max(0.0, f_tot.z);
-            slip_num += st.Lq * fn_s * std::abs(v_out);
-            slip_den += st.Lq * fn_s;
+            slip_num += ds * fn_s * std::abs(v_out);
+            slip_den += ds * fn_s;
             if (st.xp <= 1e-12) {
                 out.boot_to_tail_edge.push_back({r_e.x, r_e.y});
             }
@@ -470,8 +475,8 @@ struct SteadyCarveOut {
 };
 
 // Generic two-stage steady-state solver:
-//   Stage A: Fast damped alternating relaxation (banded beam + 4x4 LM pose) to reach the exact physical basin (~50 ms)
-//   Stage B: Exact monolithic direct Newton with pseudo-transient regularization to polish to < 1e-8 (~300 ms)
+//   Stage A (optional): Fast damped alternating relaxation at smooth K_init (~50 ms)
+//   Stage B: Exact monolithic direct Newton with K_unload homotopy + adaptive FD step to polish to < 1e-6
 template <int MU, typename PoseFn, typename ForceResFn>
 inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowParams& snow,
                                              double load, double s_sign, double strip_spacing,
@@ -479,14 +484,17 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
                                              const double u_scale[MU], const double u_eps[MU],
                                              const double u_max_step[MU],
                                              PoseFn make_pose, ForceResFn eval_force_res,
-                                             double& out_res_norm) {
+                                             double& out_res_norm,
+                                             bool skip_stage_a = false,
+                                             bool direct_K_only = false,
+                                             double hw_mult = 1.0,
+                                             double target_tol = 1e-6) {
     int nd = beam.ndof;
     int M = nd + 3 + MU;
     double sF = std::max(1.0, load);
     double sM = std::max(1.0, 0.5 * load);
     const int stride = 2 * SkiBeam::kBW + 1;
 
-    // Column scaling so all unknowns are O(1)
     std::vector<double> col_sc(M, 1.0);
     for (int i = 0; i < beam.N; ++i) {
         col_sc[3 * i + 0] = 1e-2;
@@ -496,7 +504,6 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
     for (int c = 0; c < 3; ++c) col_sc[nd + c] = sF;
     for (int c = 0; c < MU; ++c) col_sc[nd + 3 + c] = u_scale[c];
 
-    // Row scaling so all residuals are O(1)
     std::vector<double> row_sc(M, 1.0 / sF);
     for (int i = 0; i < beam.N; ++i) {
         row_sc[3 * i + 0] = 1.0 / sF;
@@ -547,20 +554,21 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
         return std::sqrt(s);
     };
 
-    // Build smooth-to-sharp K_unload homotopy schedule (eliminates 15e9 cliff trapping!)
     double K_target = snow.K_unload();
     std::vector<double> K_levels;
     if constexpr (MU == 4) {
-        double k1 = std::min(K_target, 3.0 * snow.H);
-        double k2 = std::min(K_target, 15.0 * snow.H);
-        if (k1 < 0.7 * K_target) K_levels.push_back(k1);
-        if (k2 < 0.7 * K_target && (K_levels.empty() || k2 > 1.5 * K_levels.back())) K_levels.push_back(k2);
+        if (!direct_K_only) {
+            double k1 = std::min(K_target, 3.0 * snow.H);
+            double k2 = std::min(K_target, 15.0 * snow.H);
+            if (k1 < 0.7 * K_target) K_levels.push_back(k1);
+            if (k2 < 0.7 * K_target && (K_levels.empty() || k2 > 1.5 * K_levels.back())) K_levels.push_back(k2);
+        }
     }
     K_levels.push_back(K_target);
     double K_init = K_levels.front();
 
-    // ---- Stage A: Fast warm-up relaxation at smooth K_init (puts (q, u) in the exact unique basin) ----
-    {
+    // ---- Stage A: Fast warm-up relaxation at smooth K_init ----
+    if (!skip_stage_a) {
         double k_reg = std::clamp(0.08 * snow.H * beam.ski.waist / std::max(0.5, beam.ski.mass), 8e3, 2e6);
         BandedMatrix A_beam;
         SkiCoreB::FactoredBordered fac_beam;
@@ -696,9 +704,10 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
     for (size_t kl = 0; kl < K_levels.size(); ++kl) {
         double K_cur = K_levels[kl];
         bool is_final = (kl + 1 == K_levels.size());
-        double tol_cur = is_final ? 1e-6 : 1e-4;
-        int max_it = is_final ? 25 : 15;
+        double tol_cur = is_final ? target_tol : 1e-4;
+        int max_it = is_final ? 30 : 18;
         reg = is_final ? 1e-2 : 1e-3;
+        double fd_shrink = hw_mult;
 
         eval_full_res(q, lam, u, R0, ev0, true, true, false, -1.0, K_cur);
         double cur = scaled_norm(R0);
@@ -709,6 +718,7 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
             cur = scaled_norm(R0);
             if (cur < tol_cur) break;
 
+            // Assemble Jacobian (or skip if we can do a fast chord reuse!)
             SolePose pose0 = make_pose(u);
             std::fill(J.begin(), J.end(), 0.0);
 
@@ -728,12 +738,11 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
                 }
             }
 
-            // Snapshot-accelerated central FD (smooth across unloading ramp, scaled to ramp width!)
             std::vector<double> qp = q;
             double fres_p[MU], fres_m[MU];
             double ramp = snow.S0 / std::max(1.0, K_cur);
-            double hw_base = std::clamp(0.05 * ramp, 5e-7, 2e-5);
-            if (snow.H > 2e9) hw_base = 2e-7;
+            double hw_base = std::clamp(0.05 * ramp * fd_shrink, 1e-8, 2e-5);
+            if (snow.H > 2e9) hw_base = std::min(hw_base, 2e-7);
 
             for (int j = 0; j < nd; ++j) {
                 int node_j = j / 3;
@@ -764,11 +773,10 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
                 }
             }
 
-            // Central FD for dR/d(u_c)
             for (int c = 0; c < MU; ++c) {
                 double up[MU], um[MU];
                 for (int k = 0; k < MU; ++k) { up[k] = u[k]; um[k] = u[k]; }
-                double hc = (c == 0) ? hw_base : (std::abs(u_eps[c]) * 2.0);
+                double hc = (c == 0) ? hw_base : (std::abs(u_eps[c]) * 2.0 * std::clamp(fd_shrink, 0.05, 1.0));
                 up[c] += hc;
                 um[c] -= hc;
                 std::vector<double> Rp, Rm;
@@ -838,18 +846,52 @@ inline SteadyEvalOut solve_steady_monolithic(const SkiBeam& beam, const SnowPara
                     cur = nrm;
                     reg = (alpha >= 0.5) ? ((reg > 1e-5) ? reg * 0.15 : 0.0) : reg;
                     accepted = true;
+                    // Free chord reuse steps while Newton is in quadratic basin (3-4x faster!)
+                    if (alpha == 1.0 && reg == 0.0 && cur > tol_cur) {
+                        for (int ch = 0; ch < 4 && cur > tol_cur; ++ch) {
+                            H = J;
+                            for (int i = 0; i < M; ++i) rhs[i] = -R0[i] * row_sc[i];
+                            if (!solve_dense(M, H, rhs, dy)) break;
+                            double sc_c = 1.0;
+                            for (int c = 0; c < MU; ++c) {
+                                double du = dy[nd + 3 + c] * col_sc[nd + 3 + c];
+                                if (std::abs(du) > u_max_step[c]) sc_c = std::min(sc_c, u_max_step[c] / std::abs(du));
+                            }
+                            for (int i = 0; i < beam.N; ++i) {
+                                double dw = dy[3 * i] * col_sc[3 * i];
+                                if (std::abs(dw) > 0.005) sc_c = std::min(sc_c, 0.005 / std::abs(dw));
+                                double dt = dy[3 * i + 2] * col_sc[3 * i + 2];
+                                if (std::abs(dt) > 0.05) sc_c = std::min(sc_c, 0.05 / std::abs(dt));
+                            }
+                            for (int i = 0; i < nd; ++i) qt[i] = q[i] + sc_c * dy[i] * col_sc[i];
+                            for (int c = 0; c < 3; ++c) lt[c] = lam[c] + sc_c * dy[nd + c] * col_sc[nd + c];
+                            for (int c = 0; c < MU; ++c) ut[c] = u[c] + sc_c * dy[nd + 3 + c] * col_sc[nd + 3 + c];
+                            eval_full_res(qt, lt, ut, Rt, evt, true, false, false, -1.0, K_cur);
+                            double nrm_c = scaled_norm(Rt);
+                            if (nrm_c < 0.35 * cur || nrm_c < tol_cur) {
+                                q.swap(qt);
+                                for (int c = 0; c < 3; ++c) lam[c] = lt[c];
+                                for (int c = 0; c < MU; ++c) u[c] = ut[c];
+                                R0.swap(Rt);
+                                ev0 = std::move(evt);
+                                cur = nrm_c;
+                            } else {
+                                break;
+                            }
+                        }
+                    }
                     break;
                 }
                 alpha *= 0.5;
             }
             if (!accepted) {
                 reg = (reg == 0.0) ? 1e-2 : std::min(1e6, reg * 10.0);
+                fd_shrink = std::max(0.05, fd_shrink * 0.5);
                 if (reg >= 1e6) break;
             }
         }
     }
 
-    // Final detailed evaluation (populates x, w, tau, e, p, boot_to_tail_edge, outward_slip_ratio)
     eval_full_res(q, lam, u, R0, ev0, true, false, true);
     out_res_norm = scaled_norm(R0);
     return ev0;
@@ -880,7 +922,6 @@ inline SteadySkidOut solve_steady_skid(double edge, double attack, double load, 
         fres[1] = dot(ev.snow_M, h_axis);
     };
 
-    // Bracket initial height h with rigid ski so F.z ~= load
     double u[2] = {0.5 * ski.waist * std::sin(a), 0.0};
     std::vector<double> q(beam.ndof, 0.0);
     double lam[3] = {0.0, 0.0, 0.0};
@@ -943,74 +984,184 @@ inline SteadyCarveOut solve_steady_carve(double edge, double load, double speed,
         pose.w = {0.0, 0.0, uv[3]};
         return pose;
     };
-    auto eval_fres = [&](const SolePose& pose, const SteadyEvalOut& ev, double fres[4]) {
-        Vec3 x_K, y_K, z_K;
-        qaxes(pose.q, x_K, y_K, z_K);
-        // #297: F.z_K = load, F.y_K = 0, M.y_K = -cop*load, M.z_K = 0
-        fres[0] = dot(ev.snow_F, z_K) - load;
-        fres[1] = dot(ev.snow_F, y_K);
-        fres[2] = dot(ev.snow_M, y_K) + cop * load;
-        fres[3] = dot(ev.snow_M, z_K);
-    };
 
-    double u[4] = {0.5 * ski.waist * std::sin(a), 0.0, s * 0.005, om_init};
-    std::vector<double> q(beam.ndof, 0.0);
-    double lam[3] = {0.0, 0.0, 0.0};
+    double u_scale[4] = {1e-2, 1e-1, 1e-1, 1.0};
+    double u_eps[4] = {-1e-6, 1e-5, s * 1e-5, -s * 1e-4};
+    double u_max[4] = {0.01, 0.05, 0.05, 0.5};
 
-    // Initialize q near the bent carving arc (projected onto G q = 0) so the entire ski
-    // contacts snow smoothly instead of only tip+tail spikes trapping Newton!
-    {
+    auto init_curved = [&](const SkiBeam& bm, double target_load, std::vector<double>& qv, double lv[3], double uv[4]) {
+        qv.assign(bm.ndof, 0.0);
+        lv[0] = lv[1] = lv[2] = 0.0;
+        uv[0] = 0.5 * ski.waist * std::sin(a);
+        uv[1] = 0.0;
+        uv[2] = s * 0.005;
+        uv[3] = om_init;
+
         double tan_a = std::min(2.5, std::tan(a));
         double b0 = ski.half_width(0.0);
         double h0_0 = ski.rest_height(0.0);
-        // Scale by compliance ratio: softer skis bend closer to the full geometric arc
-        double flex_frac = std::clamp(load / std::max(1.0, 1.5 * ski.EI_mid), 0.25, 0.95);
-        for (int i = 0; i < beam.N; ++i) {
-            double xp = beam.x[i];
-            if (std::abs(xp) <= 0.5 * ski.sole) {
-                q[3 * i + 0] = 0.0;
-                q[3 * i + 1] = 0.0;
-            } else {
+        double flex_frac = std::clamp(target_load / std::max(1.0, 1.5 * ski.EI_mid), 0.25, 0.95);
+        for (int i = 0; i < bm.N; ++i) {
+            double xp = bm.x[i];
+            if (std::abs(xp) > 0.5 * ski.sole) {
                 double w_g = flex_frac * ((ski.half_width(xp) - b0) * tan_a - (ski.rest_height(xp) - h0_0));
                 double dw_g = flex_frac * (ski.half_width_dx(xp) * tan_a - ski.rest_height_dx(xp));
-                // Smoothly zero at boot sole boundary
                 double sgn = (xp > 0.0) ? 1.0 : -1.0;
                 double xs = sgn * 0.5 * ski.sole;
                 double w_xs = flex_frac * ((ski.half_width(xs) - b0) * tan_a - (ski.rest_height(xs) - h0_0));
                 double dw_xs = flex_frac * (ski.half_width_dx(xs) * tan_a - ski.rest_height_dx(xs));
-                q[3 * i + 0] = w_g - w_xs - dw_xs * (xp - xs);
-                q[3 * i + 1] = dw_g - dw_xs;
+                qv[3 * i + 0] = w_g - w_xs - dw_xs * (xp - xs);
+                qv[3 * i + 1] = dw_g - dw_xs;
             }
-            q[3 * i + 2] = 0.0;
         }
-    }
-
-    // Bracket initial height h with initialized curved ski so F.z_K ~= load
-    {
         double h_hi = 0.5 * ski.waist * std::sin(a) + 0.06;
         double h_lo = 0.5 * ski.waist * std::sin(a) - 0.06;
         std::vector<SteadyStripMeta> st;
         std::vector<int> fi;
         for (int b = 0; b < 14; ++b) {
-            u[0] = 0.5 * (h_lo + h_hi);
-            SolePose po = make_pose(u);
+            uv[0] = 0.5 * (h_lo + h_hi);
+            SolePose po = make_pose(uv);
             Vec3 x_K, y_K, z_K;
             qaxes(po.q, x_K, y_K, z_K);
-            build_steady_strips(beam, po, q, 0.015, st, fi);
-            auto ev = sweep_steady_strips(beam, snow, po, q, st);
-            if (dot(ev.snow_F, z_K) > load) h_lo = u[0];
-            else h_hi = u[0];
+            build_steady_strips(bm, po, qv, 0.015, st, fi);
+            auto ev = sweep_steady_strips(bm, snow, po, qv, st);
+            if (dot(ev.snow_F, z_K) > target_load) h_lo = uv[0];
+            else h_hi = uv[0];
         }
-        u[0] = 0.5 * (h_lo + h_hi);
-    }
+        uv[0] = 0.5 * (h_lo + h_hi);
+    };
 
-    double u_scale[4] = {1e-2, 1e-1, 1e-1, 1.0};
-    double u_eps[4] = {-1e-6, 1e-5, s * 1e-5, -s * 1e-4};
-    double u_max[4] = {0.01, 0.05, 0.05, 0.5};
+    auto run_on = [&](const SkiBeam& bm, std::vector<double>& qv, double lv[3], double uv[4],
+                      double target_load, double& res_out,
+                      bool skip_a, bool direct_k, double hw_m = 1.0, double tol = 1e-6, double sp_use = -1.0) {
+        auto eval_fres = [target_load, cop](const SolePose& pose, const SteadyEvalOut& ev, double fres[4]) {
+            Vec3 x_K, y_K, z_K;
+            qaxes(pose.q, x_K, y_K, z_K);
+            fres[0] = dot(ev.snow_F, z_K) - target_load;
+            fres[1] = dot(ev.snow_F, y_K);
+            fres[2] = dot(ev.snow_M, y_K) + cop * target_load;
+            fres[3] = dot(ev.snow_M, z_K);
+        };
+        return solve_steady_monolithic<4>(bm, snow, target_load, s, (sp_use > 0.0) ? sp_use : strip_spacing,
+                                          qv, lv, uv, u_scale, u_eps, u_max,
+                                          make_pose, eval_fres, res_out,
+                                          skip_a, direct_k, hw_m, tol);
+    };
+
+    auto prolong_q = [](const SkiBeam& bc, const std::vector<double>& qc,
+                        const SkiBeam& bf, std::vector<double>& qf) {
+        qf.assign(bf.ndof, 0.0);
+        for (int i = 0; i < bf.N; ++i) {
+            double xp = bf.x[i];
+            int ec = std::clamp(static_cast<int>(std::floor((xp - bc.x[0]) / bc.he)), 0, bc.N - 2);
+            double xic = std::clamp((xp - bc.x[ec]) / bc.he, 0.0, 1.0);
+            double w, dw, tau, dtau;
+            bc.eval_elem(qc, ec, xic, w, dw, tau, dtau);
+            qf[3 * i + 0] = w;
+            qf[3 * i + 1] = dw;
+            qf[3 * i + 2] = tau;
+        }
+    };
+
+    // Start on a coarse beam with load continuation and interpolate the
+    // resulting displacement and twist onto the requested beam.
+    auto solve_coarse = [&](const SkiBeam& bm, std::vector<double>& qv, double lv[3], double uv[4], double& res_out, double final_tol) -> SteadyEvalOut {
+        SteadyEvalOut se;
+        double sp_cont = std::max(strip_spacing, 0.008);
+        bool use_cont = (load < 1000.0 && snow.H >= 0.05e9 && snow.H <= 1e9);
+        if (use_cont) {
+            double ld_hi = 1200.0;
+            init_curved(bm, ld_hi, qv, lv, uv);
+            run_on(bm, qv, lv, uv, ld_hi, res_out, false, false, 1.0, 1e-4, sp_cont);
+            if (res_out < 1e-2) {
+                for (int step = 1; step <= 3; ++step) {
+                    double l_cur = ld_hi + (static_cast<double>(step) / 3.0) * (load - ld_hi);
+                    double sp_s = (step == 3) ? strip_spacing : sp_cont;
+                    double tl_s = (step == 3) ? final_tol : 1e-4;
+                    se = run_on(bm, qv, lv, uv, l_cur, res_out, true, true, 1.0, tl_s, sp_s);
+                    if (res_out > 1e-4) {
+                        se = run_on(bm, qv, lv, uv, l_cur, res_out, true, false, 0.25, tl_s, sp_s);
+                    }
+                }
+                if (res_out < 1e-4) return se;
+            }
+        }
+        std::vector<double> q_best = qv;
+        double l_best[3] = {lv[0], lv[1], lv[2]}, u_best[4] = {uv[0], uv[1], uv[2], uv[3]};
+        double r_best = use_cont ? res_out : 1e30;
+        SteadyEvalOut se_best = se;
+
+        init_curved(bm, load, qv, lv, uv);
+        se = run_on(bm, qv, lv, uv, load, res_out, false, false, 1.0, final_tol);
+        if (res_out > 1e-5) {
+            se = run_on(bm, qv, lv, uv, load, res_out, true, true, 0.2, final_tol);
+        }
+        if (res_out < r_best) {
+            r_best = res_out; q_best = qv; se_best = se;
+            for (int c = 0; c < 3; ++c) l_best[c] = lv[c];
+            for (int c = 0; c < 4; ++c) u_best[c] = uv[c];
+        }
+        if (r_best > 1e-4 && snow.H <= 1e9) {
+            double ld_hi = std::max(load * 1.5, 1400.0);
+            init_curved(bm, ld_hi, qv, lv, uv);
+            run_on(bm, qv, lv, uv, ld_hi, res_out, false, false, 1.0, 1e-4, sp_cont);
+            if (res_out < 1e-2) {
+                for (int step = 1; step <= 4; ++step) {
+                    double l_cur = ld_hi + (static_cast<double>(step) / 4.0) * (load - ld_hi);
+                    double sp_s = (step == 4) ? strip_spacing : sp_cont;
+                    se = run_on(bm, qv, lv, uv, l_cur, res_out, true, true, 0.5, (step == 4) ? final_tol : 1e-4, sp_s);
+                }
+                if (res_out < r_best) {
+                    r_best = res_out; q_best = qv; se_best = se;
+                    for (int c = 0; c < 3; ++c) l_best[c] = lv[c];
+                    for (int c = 0; c < 4; ++c) u_best[c] = uv[c];
+                }
+            }
+        }
+        qv = std::move(q_best);
+        for (int c = 0; c < 3; ++c) lv[c] = l_best[c];
+        for (int c = 0; c < 4; ++c) uv[c] = u_best[c];
+        res_out = r_best;
+        return se_best;
+    };
+
+    std::vector<double> q(beam.ndof, 0.0);
+    double lam[3] = {0.0, 0.0, 0.0};
+    double u[4] = {0.5 * ski.waist * std::sin(a), 0.0, s * 0.005, om_init};
     double res_norm = 0.0;
-    SteadyEvalOut se = solve_steady_monolithic<4>(beam, snow, load, s, strip_spacing,
-                                                  q, lam, u, u_scale, u_eps, u_max,
-                                                  make_pose, eval_fres, res_norm);
+    SteadyEvalOut se;
+
+    if (nodes > 25) {
+        SkiBeam bm_c;
+        bm_c.init(ski, 21);
+        std::vector<double> qc;
+        double lc[3] = {};
+        solve_coarse(bm_c, qc, lc, u, res_norm, 1e-4);
+
+        if (nodes > 55) {
+            SkiBeam bm_m;
+            bm_m.init(ski, 41);
+            std::vector<double> qm;
+            prolong_q(bm_c, qc, bm_m, qm);
+            double lm[3] = {lc[0], lc[1], lc[2]};
+            run_on(bm_m, qm, lm, u, load, res_norm, true, true, 1.0, 1e-4);
+            if (res_norm > 1e-4) run_on(bm_m, qm, lm, u, load, res_norm, true, false, 0.25, 1e-4);
+            prolong_q(bm_m, qm, beam, q);
+            for (int c = 0; c < 3; ++c) lam[c] = lm[c];
+        } else {
+            prolong_q(bm_c, qc, beam, q);
+            for (int c = 0; c < 3; ++c) lam[c] = lc[c];
+        }
+        se = run_on(beam, q, lam, u, load, res_norm, true, true, 1.0, 1e-6);
+        if (res_norm > 1e-5) {
+            se = run_on(beam, q, lam, u, load, res_norm, true, false, 0.25, 1e-6);
+        }
+        if (res_norm > 1e-4) {
+            se = run_on(beam, q, lam, u, load, res_norm, true, true, 0.08, 1e-6);
+        }
+    } else {
+        se = solve_coarse(beam, q, lam, u, res_norm, 1e-6);
+    }
 
     SteadyCarveOut out;
     out.depth = se.depth_boot;

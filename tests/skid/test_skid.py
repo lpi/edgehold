@@ -131,3 +131,14 @@ def test_real_labelled_recordings():
     from labelled import slip_by_recording
     _, s = slip_by_recording(out=lambda x: None)
     assert s["auc"] > 0.85 and s["swapped"] == 0
+
+
+def test_empty_half_turn_is_unknown_without_a_numeric_warning():
+    from edgehold.analysis.skid import _one
+    # A gap below MAX_BRIDGE still leaves the entire second half unsampled.
+    t = np.r_[np.arange(0., 1.31, .01), np.arange(1.75, 2., .01)]
+    xyz = np.zeros((len(t), 3))
+    boot = (t, xyz + [0, 0, 9.81], xyz, (t > 1.5).astype(int), np.array([1., 0, 0]), 1.)
+    with np.errstate(invalid="raise"):
+        r = _one({"left": boot}, [TurnSeg(1., 1.65, "left", 1.)], 0, None)
+    assert r.cls == "unknown" and "missing" in r.reason

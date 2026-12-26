@@ -17,11 +17,12 @@ from .cases import CASES, CONDITIONS, MIXED, QUIET, STRENGTHS, WASHOUT
 
 ROOT = DATA / "derived/runs"
 RATE = 104.0
-# The split is by SOURCE. Tune on "tune"; quote results on "test". Never tune on a test source and then quote it.
+# The split is by SOURCE. "edited" was meant as a test source, but by the end of round 1 metrics and attitude had constants chosen on it: treat it as development data.
+# The only faults that no estimator and no coach has met are those made from skiers D and E (CRITERIA.md section 8), and they are not in this library.
 ROLES = {"drawn": "tune", "edited": "test", "simulated": "test"}
 ABOUT = {
     "drawn": "Drawn curves with exact derivatives. No physics. Good for tuning code, no evidence about skiing.",
-    "edited": "Real giant slalom of 3 instructors (A, B, C) with one thing changed. Real timing and wobble; the change itself is ours.",
+    "edited": "Real giant slalom of 3 instructors (A, B, C) with one thing changed. Real timing and wobble; the change itself is ours. Used for tuning since round 1, so not unseen.",
     "simulated": "b1-skier-sim: skier and skis on snow, faults made by one number in its controller.",
 }
 SKIERS, RUNS = 80, 3

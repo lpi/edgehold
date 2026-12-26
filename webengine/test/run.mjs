@@ -5,10 +5,10 @@ import { spawn } from 'node:child_process';
 import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import * as pw from 'playwright';
+import { launch } from './browser.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.join(ROOT, 'out/engine');
-const kind = process.argv[2] || 'webkit', STARTS = Number(process.argv[3] || 3);
+const kind = process.argv[2] || 'webkit', STARTS = Number(process.argv[3] ?? 3); // 0 starts: only the review page and the phone's side
 
 const server = spawn('python3', [path.join(ROOT, 'webengine/serve.py'), '0'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, EDGEHOLD_SCRIPT: 'engine.js' } });
 process.on('exit', () => server.kill()); // also after a crash: a server left behind keeps the job open for ever
@@ -36,7 +36,7 @@ const differ = (a, b, at = '') => {
 const res = { browser: kind, starts: [], files: {}, outside: [], errors: [] };
 let bad = 0;
 for (let n = 0; n < STARTS; n++) {
-  const br = await pw[kind].launch(kind === 'chromium' && process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  const br = await launch(kind);
   res.version = br.version();
   const page = await br.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   page.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('blob:')) res.outside.push(r.url()); });
@@ -68,7 +68,7 @@ for (let n = 0; n < STARTS; n++) {
 }
 
 // The review page itself: a file opened by the skier, then the iPhone's side of it with the app played by this script.
-const br = await pw[kind].launch(kind === 'chromium' && process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), errs = (page) => { page.on('pageerror', e => res.errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') res.errors.push(m.text()); }); page.on('request', r => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(base)) res.outside.push(r.url()); }); };
+const br = await launch(kind), errs = (page) => { page.on('pageerror', e => res.errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') res.errors.push(m.text()); }); page.on('request', r => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(base)) res.outside.push(r.url()); }); };
 const check = (ok, what) => { console.log(ok ? 'ok   ' : 'FAIL ', what); if (!ok) bad++; };
 const size = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 };
 {
@@ -97,18 +97,20 @@ const size = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 };
   const count = () => told.filter(m => m.op === 'analysed').length, until = async (n) => { const t = Date.now(); while (count() < n && Date.now() - t < 240000) await new Promise(r => setTimeout(r, 200)); };
   await page.goto(base + '/web/index.html'); await until(2);
   let lib = JSON.parse(library);
-  check(lib.length === 2 && lib[0].reports.length > 0 && lib[1].cards[0]?.state === 'waiting', 'phone: two recordings analysed and saved, the incomplete one says it is waiting');
+  const file = (n) => lib.find(f => f.name === n);
+  check(lib.map(f => f.name).join() === 'b.skr,a.skr', 'phone: kept in the order of skiing (b.skr is from 00:00, a.skr from 09:00), not of opening');
+  check(lib.length === 2 && file('a.skr').reports.length > 0 && file('a.skr').cards[0].state !== 'waiting' && file('b.skr').cards[0]?.state === 'waiting' && !file('b.skr').cards[0].observation && !file('b.skr').cards[0].footer, 'phone: two recordings analysed and saved, the incomplete one says it is waiting');
   const ids = lib.flatMap(f => f.reports.map(r => r.run_id));
   list[1] = { name: 'b.skr', size: 2, incomplete: false };
   await page.evaluate(() => window.edgeholdPhone.check()); await until(3);
   lib = JSON.parse(library);
-  check(lib[1].cards[0]?.state !== 'waiting' && lib.flatMap(f => f.reports.map(r => r.run_id)).join() === ids.join(), 'phone: the late data arrived, the card is finished and runs kept their names');
+  check(file('b.skr').cards[0]?.state !== 'waiting' && Boolean(file('b.skr').cards[0]?.observation) && lib.flatMap(f => f.reports.map(r => r.run_id)).join() === ids.join(), 'phone: the late data arrived, the card is finished and runs kept their names');
   await page.reload(); await page.waitForFunction(() => window.edgehold && !window.edgehold.getState().isExample, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   check(count() === 3, 'phone: after the page crashed and reloaded, runs come back without a new analysis');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('edgehold:delete', { detail: { run_id: null, all: true } })));
   await page.waitForTimeout(300);
-  check(library === '[]' && told.some(m => m.op === 'delete' && m.names.join() === 'a.skr,b.skr'), 'phone: delete all tells the app which recordings to delete');
+  check(library === '[]' && told.some(m => m.op === 'delete' && [...m.names].sort().join() === 'a.skr,b.skr'), 'phone: delete all tells the app which recordings to delete');
 }
 await br.close();
 if (res.outside.length || res.errors.length) bad++;

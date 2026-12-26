@@ -16,9 +16,14 @@ What is done to the files, in this order:
    right turns (this gives pitch and yaw on the foot), and mean heading and mean roll mirror each other between left and right turns (suit yaw, and roll on the foot).
 World frame: z up, x horizontal along the mean direction of the run, origin on the snow where skiing starts.
 
+Steps 2, 3 and 5 are FITTED to the whole satellite track of the run, on the locked skiers too. The clock error is -191 to +71 ms on A to C and up to +259 ms on E3 (r-data's review).
+The total energy loss hardly feels it; the first quarter of a turn moves by up to 0.11 in one run, so quarters are only as good as this repair. MASS is the listed body mass:
+the paper adds skis, boots, poles, suit and clothes, roughly 12 kg (its text gives the rules, not the sum).
+
 NOT truth: absolute edge (offsets were removed by the symmetry rule, so a steady wedge and a true left/right difference are gone, and the inside and the outside ski have
 the same mean edge by construction), attack (50 ms of remaining sync error looks like about 3 deg), the snow normal (local direction of travel, no cross-fall).
-Skiers D and E are the locked set `gs`."""
+Skiers D and E were the locked set `gs`. The lock was opened once, on 25 December 2026, so they are SEEN data and can never again count as held out. They stay closed by default,
+so that nobody tunes on them by accident: `load_run("D1", seen=True)` opens a run for this process and stamps meta["seen_data"]. Estimators and coach have not used them (CRITERIA.md section 8)."""
 from __future__ import annotations
 
 import functools
@@ -40,7 +45,7 @@ TRACK, POSE = DATA / "zenodo-18468439", DATA / "zenodo-22125670"
 OUT = DATA / "derived/gs"
 MD5 = {TRACK / "dl/Biomechanics_AllRuns.xlsx": "afde48109aeec15daef3c090199cfc6a", POSE / "dl/FullBody_Kinematics_All_runs_raw.xlsx": "350f594c07388545cf7c0c223b3a90fe"}
 FS, FC_TRACK, FC_POSE = 240.0, 2.04, 12.0
-MASS = dict(A=67.0, B=87.0, C=83.0, D=75.0, E=56.0)  # as listed in the file; whether gear is included is not stated
+MASS = dict(A=67.0, B=87.0, C=83.0, D=75.0, E=56.0)  # as listed in the file, very likely without gear
 HEIGHT = dict(A=1.75, B=1.80, C=1.778, D=1.78, E=1.67)
 DEV = ("A1", "A2", "A3", "B1", "B2", "C1")
 LOCKED = ("D1", "D2", "D3", "E1", "E2", "E3")
@@ -59,7 +64,14 @@ def unit(x):
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-9)
 
 
-def _guard(run):
+_SEEN = set()  # runs of D and E that this process has opened on purpose, as seen data
+
+
+def _guard(run, seen=False):
+    if run in LOCKED and seen:
+        _SEEN.add(run)
+    if run in _SEEN:
+        return
     if run in LOCKED:
         from ..validate.api import require_unlocked
         require_unlocked("gs")
@@ -247,6 +259,51 @@ def _world(run, lag=True, yaw=True):
     return dict(run=run, n=n, body=body, maj=maj - o, com=com - o, i0=i0, i1=i1, pos=pos, att=att, lag=1000 * s / FS, suit=suit, course=course, names=list(raw["pos"]))
 
 
+SHIFTS = np.arange(-220, 221, 20.0)  # ms
+
+
+def least_shift(E):
+    """Shift with the smallest sum of squares, by a parabola. E: (shifts, samples)."""
+    e = E.sum(1)
+    i = int(np.clip(e.argmin(), 1, len(SHIFTS) - 2))
+    a = np.polyfit(SHIFTS[i - 1:i + 2], e[i - 1:i + 2], 2)
+    return -a[1] / 2 / a[0]
+
+
+def shift_error(E, n, seed=0, draws=200):
+    """Standard error of least_shift over n blocks of neighbouring samples."""
+    parts = np.array_split(np.arange(E.shape[1]), max(3, n))
+    rng = np.random.default_rng(seed)
+    return np.std([least_shift(E[:, np.concatenate([parts[i] for i in rng.integers(0, len(parts), len(parts))])]) for _ in range(draws)])
+
+
+@functools.lru_cache(maxsize=16)
+def snow_clock(run, knot=30.0, cross=60.0):
+    """How much later than the lean of the body says the suit should be read, ms, so that the ankles, hung below the antenna with the suit, run on a smooth snow surface. (shift, standard error over 4 s blocks, rms in m)
+    The surface: cubic spline along the course with a knot every `knot` m, plus a cross-slope that changes every `cross` m. No force, no speed, no loss and no foot heading in it. Weak spot: ruts that sit at the same place in every turn.
+    build(run, lag="snow") uses it. It moves skiers B and E by -55 to -77 ms and agrees with the skier's bobbing before and after the turns (docs/streams/b2-val-skiing.md)."""
+    from scipy.interpolate import BSpline
+
+    def basis(x, step):
+        k = np.linspace(x.min(), x.max(), max(2, int(np.ptp(x) / step)) + 1)
+        return BSpline.design_matrix(np.clip(x, k[0], k[-1] - 1e-9), np.r_[[k[0]] * 3, k, [k[-1]] * 3], 3).toarray()
+    raw = _raw(run)
+    s, yaw = alignment(run)
+    out = []
+    for q in SHIFTS:
+        maj = lowpass(_tracks(raw, s + q * FS / 1000, yaw)[0], FC_TRACK)
+        i0, i1 = skiing(derivatives(maj)[1])
+        d = maj[i1] - maj[i0]
+        p = _turned(maj, -np.arctan2(d[1], d[0]))
+        y = p[:, 1] - lowpass(p[:, 1], 0.12)
+        c = slice(i0 + 120, i1 - 120, 6)
+        A = np.hstack([basis(p[c, 0], knot), basis(p[c, 0], cross) * y[c, None]])
+        out.append(p[c, 2] - A @ np.linalg.lstsq(A, p[c, 2], rcond=None)[0])
+    n = min(map(len, out))
+    E = np.array([o[:n] ** 2 for o in out])
+    return least_shift(E), shift_error(E, n // 160), np.sqrt(E.mean(1).min())
+
+
 def path_turns(p, n, fs, i0, i1):
     """Turns of the ankle path between samples i0 and i1, by the sign of its sideways acceleration."""
     _, v, a = derivatives(p, fs)
@@ -256,8 +313,11 @@ def path_turns(p, n, fs, i0, i1):
     return [(a_, b_, 1 if acc[a_:b_].mean() > 0 else -1) for a_, b_ in zip(z[:-1], z[1:])]
 
 
-def build(run, lag=True, yaw=True, mount=True, margin=10.0):
-    """Motion of one run. lag: True (estimated) or milliseconds. yaw: True (estimated) or degrees. mount=False keeps the suit's own foot axes. margin: seconds kept before and after skiing."""
+def build(run, lag=True, yaw=True, mount=True, margin=10.0, seen=False):
+    """Motion of one run. lag: True (estimated from the lean of the body), "snow" (snow_clock) or milliseconds. yaw: True (estimated) or degrees. mount=False keeps the suit's own foot axes. margin: seconds kept before and after skiing."""
+    _guard(run, seen)
+    if isinstance(lag, str):  # "snow"
+        lag = 1000 * alignment(run)[0] / FS + snow_clock(run)[0]
     w = _world(run, lag, yaw)
     i0, i1, n = w["i0"], w["i1"], w["n"]
     turns = path_turns(w["maj"], n, FS, i0, i1)
@@ -285,6 +345,7 @@ def build(run, lag=True, yaw=True, mount=True, margin=10.0):
                 assumed=["ankle = boot hinge, 0.14 m above the snow", "snow level across the direction of travel", "suit foot = ski after constant rotations set by left/right symmetry and by a ski that lies in the snow",
                          "shin = cuff; forward flex counted from its 5th percentile, sideways flex from its median", "listed mass used as total mass",
                          "antenna 0.2 m above the head segment origin"],
+                **(dict(seen_data=True) if run in LOCKED else {}),
                 not_truth=["absolute edge", "attack", "wedge", "left/right edge difference", "mean inside/outside edge ratio"])
     tl = [dict(t0=(a - T0) / FS, t1=(b - T0) / FS, dir="left" if d > 0 else "right", style="mixed", fault=None) for a, b, d in turns]
     p, v2, a2 = (np.stack([P[0][j], P[1][j]], 1)[c] for j in range(3))
@@ -295,9 +356,9 @@ def path_of(run):
     return OUT / ("locked" if run in LOCKED else "") / f"{run}.motion.npz"
 
 
-def load_run(run):
-    """The exported file if it is there, else built from the raw tables. Locked runs open only inside `validate --locked gs`."""
-    _guard(run)
+def load_run(run, seen=False):
+    """The exported file if it is there, else built from the raw tables. Skiers D and E need seen=True, which also opens pose() and terrain() for that run in this process. Never call their numbers held out."""
+    _guard(run, seen)
     f = path_of(run)
     return Motion.load(f) if f.exists() else build(run)
 

@@ -8,7 +8,7 @@ import pathlib
 import numpy as np
 
 import law
-from law import KU, SNOW, W, base, columns, strength, tilt, wall
+from law import SNOW, W, Place, base, strength, tilt, wall
 
 R = pathlib.Path(__file__).resolve().parents[1]
 
@@ -49,39 +49,16 @@ def strips():
 SUB = 50  # equal straight steps from each listed point to the next; every one of them is committed
 
 
-def dense(points):
+def dense(points, sub=SUB):
     p = np.array(points, float)
-    return np.vstack([p[:1]] + [a + (b - a) * np.arange(1, SUB + 1)[:, None] / SUB for a, b in zip(p, p[1:])])
+    return np.vstack([p[:1]] + [a + (b - a) * np.arange(1, sub + 1)[:, None] / sub for a, b in zip(p, p[1:])])
 
 
-def trench(snow, points, dy=2e-6):
-    """One strip at rest, moved through listed points (edge angle deg, depth m, sideways position m, positive left) in SUB steps each.
+def trench(snow, points, dy=2e-6, sub=SUB, **faults):
+    """One strip at rest, moved through listed points (edge angle deg, depth m, sideways position m, positive left) in `sub` straight steps each.
     Returns base force, wall force and base moment about the edge, per metre, at the listed points."""
-    H, S0 = SNOW[snow]
-    KR = max(KU, 10 * H)
-    zl = np.zeros(int(0.2 / dy))  # grid in the left-positive coordinate, -0.1 to 0.1
-    walls, out = {}, []
-    was_in = False
-    for deg, e, y in dense(points):
-        s, a = (1 if deg >= 0 else -1), math.radians(abs(deg))
-        z = zl if s > 0 else zl[::-1]  # a view: outward is left for the right edge, right for the left edge
-        Y = s * y
-        i = int((Y + 0.1) / dy)
-        if e > 0 and not was_in and z[i] <= 0:
-            walls.pop(s, None)
-        F, M = columns(z, -0.1, dy, e, Y, a, S0, H, S0, KR)
-        Fw = 0.0
-        if e > 0:
-            Yw, ew = walls.get(s, (Y, e))
-            gap = (Y - Yw) * math.cos(a) - (e - ew) * math.sin(a)
-            Fw, l = wall(e, a, S0, H)
-            if gap <= 0:
-                walls[s] = (Y, e)
-            else:
-                Fw = max(0.0, Fw - KR * l * gap)
-        was_in = e > 0
-        out.append([float(F), float(Fw), float(M)])
-    return out[::SUB]
+    P = Place(snow, dy, **faults)
+    return [P.go(math.radians(d), e, y)[:3] for d, e, y in dense(points, sub)][::sub]
 
 
 mm = 1e-3
@@ -94,7 +71,44 @@ PATHS = {
     "tail_steeper_than_shovel": [(44, 6 * mm, 0), (47, 6 * mm, 0), (50, 6 * mm, 0), (50, 6.2 * mm, 0)],
     "edge_change": [(30, 3 * mm, 0), (30, -1 * mm, 0), (0, -1 * mm, 0), (-30, -1 * mm, 5 * mm), (-30, 3 * mm, 5 * mm), (-30, 4 * mm, 5 * mm)],
     "left_edge_mirror": [(-45, 4 * mm, 0), (-45, 4 * mm, -1 * mm), (-45, 4 * mm, -0.5 * mm), (-45, 4 * mm, -1.2 * mm)],
+    # new in SPEC 2.3. Steps of 0.2 to 0.8 mm, so a program that marks the snow only at the ends of a step is caught
+    "retreat_in_and_up": [(45, -1 * mm, 0), (45, 12 * mm, 0), (45, 4.5 * mm, -20 * mm), (45, 0.75 * mm, -30 * mm)],
+    "sink_while_sliding_out": [(30, -1 * mm, 0), (30, 8 * mm, 40 * mm), (30, 10 * mm, 40 * mm)],
+    "shallow_mark_then_deeper_tail": [(15, -0.5 * mm, -10 * mm), (15, 1 * mm, -10 * mm), (15, 4 * mm, 0), (15, 4.5 * mm, -5 * mm), (15, 4 * mm, -14 * mm)],
 }
+
+RETREAT = dict(edge_deg=45, depth=12e-3, v_in=4.0, v_up=1.5, T=0.025)  # board, r-physics finding 2
+PRISM = dict(camber=0.0, shovel_rise=0.0, sidecut=1e6, EI_mid=8.2e5, EI_end=8.2e5, damping=0.0)  # every strip of this ski is the same, so the ski is 1.55 m of one strip
+
+
+def retreat(rate):
+    """Every step of the retreat case: pressed straight down from the air in 20 steps, then T seconds inward and up."""
+    r, n = RETREAT, round(RETREAT["T"] * rate)
+    return [(r["edge_deg"], -1 * mm + (r["depth"] + 1 * mm) * k / 20, 0.0) for k in range(21)] + [(r["edge_deg"], r["depth"] - r["v_up"] * k / rate, -r["v_in"] * k / rate) for k in range(1, n + 1)]
+
+
+def roll():
+    """Edge change in the snow: from the right edge over the flat ski to the left one. The loaded edge, and so y, changes side at 0 deg."""
+    a = [(20, -1 * mm, 0), (20, 3 * mm, 0), (14, 3 * mm, 0), (7, 3 * mm, 0), (2, 3 * mm, 0), (0, 3 * mm, 0)]
+    return a + [(-d, 3 * mm + x * mm, W) for d, x in ((2, 0), (7, 0), (14, 0), (20, 0), (20, 1))] + [(-20, 2 * mm, W - 3 * mm), (-20, 2 * mm, W + 3 * mm), (-20, -1 * mm, W + 3 * mm)]
+
+
+def follow(snow, path, start=0, dy=2e-6, **faults):
+    """Answers at every step of a path, and the work on the snow after step `start` with the force at the end of each step, J per metre."""
+    P, out, w = Place(snow, dy, reach=0.2, **faults), [], 0.0
+    for i, (d, e, y) in enumerate(path):
+        out.append(P.go(math.radians(d), e, y)[:3])
+        w = P.work_end if i == start else w
+    return out, P.work_end - w
+
+
+def steps(dy=2e-6):
+    out = []
+    for s in ("recreational", "race"):
+        for name, path, start in [(f"retreat_{r}_per_s", retreat(r), 20) for r in (416, 1664, 6656)] + [("sink_while_sliding_out", [(30, -1 * mm + 1.5 * k / 416, 4 * k / 416) for k in range(4)], 0), ("edge_change_in_the_snow", roll(), 0)]:
+            f, w = follow(s, path, start, dy)
+            out.append(dict(name=name, snow=s, start=start, path=[list(map(float, p)) for p in path], base_wall_moment=[list(map(float, x)) for x in f], work_J_per_m=w))
+    return out
 
 if __name__ == "__main__":
     cases = strips()
@@ -108,6 +122,19 @@ if __name__ == "__main__":
     (R / "validation/vectors/trench.json").write_text(json.dumps(dict(
         about="SPEC.md 4.3. One strip at rest (no friction, no cutting), moved through points [edge deg, depth m, sideways position m (left positive)]. From each point to the next in `substeps` equal straight steps, all committed. "
               "Answers per metre: force along n_b, wall force along n_w, moment of the base force about the edge. SI units.", waist=W, substeps=SUB, cases=paths), indent=0))
+
+    every = steps()
+    e = max(np.abs(np.array(a["base_wall_moment"]) - b["base_wall_moment"])[:, :2].max() / np.array(b["base_wall_moment"])[:, :2].max() for a, b in zip(every, steps(1e-6)))
+    conv = {s: follow(s, retreat(832000), 20, 4e-6)[1] for s in ("recreational", "race")}
+    print(len(every), "paths with every step listed; largest change on halving the reference grid: %.3f %%" % (100 * e))
+    for c in every:
+        print("  %-26s %-13s work %7.3f J/m" % (c["name"], c["snow"], c["work_J_per_m"]), "converged %.3f" % conv[c["snow"]] if "retreat" in c["name"] else "")
+    (R / "validation/vectors/steps.json").write_text(json.dumps(dict(
+        about="SPEC.md 4.3, the path inside a step. Every step is listed: [edge deg, depth m, sideways position of the loaded edge m (left positive)], all committed, straight line from each to the next. At 0 deg the right edge is the loaded "
+              "one; where the edge changes side, y jumps by the width because it now belongs to the other edge: the ski has not moved. Answers per metre at every step: force along n_b, wall force along n_w, moment of the base force "
+              "about the edge. work_J_per_m: work done on the snow after step `start`, force at the END of each step times the movement, friction left out. SI units.", waist=W, cases=every,
+        retreat=dict(RETREAT, about="45 deg, 12 mm deep, then inward and up. converged_J_per_m: work on the snow for endless small steps. No single step may give work back. prism: changes to the default Ski that make all its "
+                                    "strips alike and stiff, so that a whole core can run the case: work = 1.55 m x the numbers of this file.", converged_J_per_m=conv, prism=PRISM)), indent=0))
 
     if not (R / "data/digitised/moessner2013_fig5.csv").exists() or not (R / "data/digitised/tada2005.csv").exists():
         raise SystemExit("The comparison with measurements needs two tables that are not in this copy: data/SOURCES.md, numbers read from papers")

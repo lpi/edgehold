@@ -1,20 +1,29 @@
 {
  "id": "r1.energy_balance",
- "value": 0.002884097661542757,
- "data": "none",
+ "value": null,
+ "data": "",
  "fitted": [],
  "baselines": {},
  "spread": "",
- "blind_to": "whether the physics is right",
- "note": "10s (4160 steps): in=1752.25J out=1747.20J (dS=-3.17, pack=58.91, cut=405.76, glide=1284.12, damp=1.54)",
+ "blind_to": "",
+ "note": "RuntimeError: core_b.steady_carve did not converge: residual=1.037e-02 (edge=45.0 deg, load=800.0 N, speed=12.0 m/s, nodes=41)",
  "core": "b",
  "split": "none",
- "crashed": false,
- "verdict": "PASS",
+ "crashed": true,
+ "verdict": "CRASHED",
+ "passed_too": [],
  "limit": 0.01,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.energy_balance",
- "seconds": 987.5
+ "seconds": 566.9,
+ "history": [
+  {
+   "value": 0.002884097661542757,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

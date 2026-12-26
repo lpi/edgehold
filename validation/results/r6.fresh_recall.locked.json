@@ -1,0 +1,24 @@
+{
+ "id": "r6.fresh_recall",
+ "value": 0.31,
+ "data": "giant slalom, skiers D and E, edited; grades ('g2', 'g3', 'g4', 'g5'), Red on",
+ "fitted": [],
+ "baselines": {
+  "never advise": 0.0,
+  "always advise": 1.0
+ },
+ "spread": "900 days in all, 2 people",
+ "blind_to": "whether real faults look like our edits; anybody who is not a racing instructor",
+ "note": "stem: right 0.42, wrong 0.00, band right 0.40; flat_inside: right 0.31, wrong 0.00, band right 0.28; wedge: right 0.33, wrong 0.01, band right 0.28; uneven_rhythm: right 0.46, wrong 0.00, band right 0.36",
+ "core": "",
+ "split": "locked",
+ "crashed": false,
+ "verdict": "MISS",
+ "passed_too": [],
+ "limit": 0.8,
+ "op": ">=",
+ "kind": "verification",
+ "commit": "1dd4164c33b2",
+ "command": "python -m edgehold validate --locked faults # r6.fresh_recall",
+ "seconds": 0.0
+}

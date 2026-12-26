@@ -2,10 +2,12 @@
 
 A rung is a module in validate/rungs with IDS (the ids it owns) and run(ids) -> list of Result.
 Rows with a "lock" are held out. Without --locked SET the rung scores them on development data and says split="dev"; opening locked files must go through
-require_unlocked(SET). Rows with the same "group" pass or fail together, and a dumb model only counts against us if it passes the whole group."""
+require_unlocked(SET). Rows with the same "group" pass or fail together, and a dumb model only counts against us if it passes the whole group; a row of a group that a
+dumb model passes says so. --seen SET scores a set again after its one opening: split "seen", never held out (CRITERIA.md section 8)."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib
 import json
@@ -73,6 +75,12 @@ def verdict(r):
     return "WEAK" if "group" not in c and any(passes(r.id, v) for v in r.baselines.values()) else "PASS"
 
 
+def passed_too(r):
+    """Dumb models that pass this row as well. In a group they do not change the row's verdict (CRITERIA.md rule 1), but they must be named."""
+    c = CRITERIA[r.id]
+    return [] if c["kind"] == "diagnostic" or not passes(r.id, r.value) else [n for n, v in r.baselines.items() if passes(r.id, v)]
+
+
 def group_verdicts(results):
     """One row per group, core and split. Missing members keep a group from passing."""
     out = []
@@ -124,17 +132,29 @@ def check_lock(name):
         raise LockedError(f"{name} has been scored already: {old}. A second scoring would make it development data")
 
 
-UNLOCKED = set()
+UNLOCKED, REOPENED = set(), set()
 
 
 def unlocked(name):
-    """True during the one locked run of this set. Rungs use it to choose their data and to set split."""
-    return name in UNLOCKED
+    """True during the one locked run of this set, and while it is reopened as seen data. Rungs use it to choose their data and to set split; the runner writes "seen" for a reopened set."""
+    return name in UNLOCKED or name in REOPENED
+
+
+@contextlib.contextmanager
+def reopened(name):
+    """Work on a locked set that has had its one scoring. Everything computed inside is SEEN data (CRITERIA.md section 8). A set without a recorded locked score stays shut."""
+    if not any(f for i, c in CRITERIA.items() if c.get("lock") == name for f in RECORD.glob(f"{i}.*locked.json")):
+        raise LockedError(f"{name} has not had its one locked scoring, so it cannot be opened as seen data")
+    REOPENED.add(name)
+    try:
+        yield
+    finally:
+        REOPENED.discard(name)
 
 
 def require_unlocked(name):
     """Call before opening a locked data set."""
-    if name not in UNLOCKED:
+    if not unlocked(name):
         raise LockedError(f"{name} is locked. Tune on development data; score it once with --locked {name} (validation/CRITERIA.md section 3)")
 
 
@@ -158,6 +178,29 @@ def _score(m, ids):
         return [Result(i, None, note=f"{type(e).__name__}: {e}", crashed=True) for i in ids]
 
 
+def with_history(path, row):
+    """The numbers a recorded row had before, oldest first, so that a change of scoring never hides the old result."""
+    if not path.exists():
+        return row
+    old = json.loads(path.read_text())
+    was = {k: old.get(k) for k in ("value", "verdict", "commit", "spread")}
+    same = old.get("verdict") == row["verdict"] and (old.get("value") == row["value"] or None not in (old.get("value"), row["value"]) and math.isclose(old["value"], row["value"], rel_tol=1e-6))
+    return row | dict(history=old.get("history", []) + ([] if same else [was]))
+
+
+def add_rivals(name, rivals, why):
+    """Score more simple models beside a recorded row, NAME.json in validation/results. The value stays; the verdict can only become worse. The old verdict goes to the history."""
+    p = RECORD / f"{name}.json"
+    old = json.loads(p.read_text())
+    r = Result(**{k: old[k] for k in Result.__dataclass_fields__})
+    r.baselines = r.baselines | rivals
+    if why not in r.note:
+        r.note += f". {why}"
+    row = with_history(p, old | asdict(r) | dict(verdict=verdict(r), passed_too=passed_too(r)))
+    p.write_text(json.dumps(row, indent=1))
+    return row
+
+
 def run(ids=None, out=None, command="python -m edgehold validate"):
     """Score the given ids (or prefixes such as r2), write one JSON file each, return the rows."""
     out = out or SCRATCH
@@ -171,12 +214,16 @@ def run(ids=None, out=None, command="python -m edgehold validate"):
             for r in _score(m, part):
                 if r.id not in part:
                     raise ValueError(f"{m.__name__} returned {r.id}, which was not asked for")
-                if r.value is not None and r.split != ("none" if lock is None else "locked" if lock in UNLOCKED else "dev"):
+                if lock in REOPENED and r.split == "locked":
+                    r.split = "seen"
+                if r.value is not None and r.split != ("none" if lock is None else "seen" if lock in REOPENED else "locked" if lock in UNLOCKED else "dev"):
                     raise ValueError(f"{r.id}: split is {r.split!r}, which is not what was run")
                 c = CRITERIA[r.id]
-                row = asdict(r) | dict(verdict=verdict(r), limit=c["limit"], op=c["op"], kind="seen" if r.split == "dev" else c["kind"],
+                row = asdict(r) | dict(verdict=verdict(r), passed_too=passed_too(r), limit=c["limit"], op=c["op"], kind="seen" if r.split in ("dev", "seen") and c["kind"] == "held_out" else c["kind"],
                                        commit=state, command=f"{command} {r.id}", seconds=round(time.time() - t, 1))
                 name = ".".join(x for x in (r.id, r.core, r.split if lock else "") if x)
+                if out == RECORD:
+                    row = with_history(out / f"{name}.json", row)
                 (out / f"{name}.json").write_text(json.dumps(row, indent=1))
                 rows.append(row)
                 results.append(r)
@@ -189,6 +236,7 @@ def report():
     """The table from recorded results, without running anything. This is how locked numbers are quoted after their one run."""
     rows = [json.loads(p.read_text()) for p in sorted(RECORD.glob("*.json"))]
     results = [Result(**{k: r[k] for k in Result.__dataclass_fields__}) for r in rows]
+    rows = [r | dict(passed_too=passed_too(q)) for r, q in zip(rows, results)]
     rows += [dict(id=i, value=None, verdict="NOT BUILT", kind=c["kind"], op=c["op"], limit=c["limit"], note="", core="", split="") for i, c in CRITERIA.items() if i not in {r["id"] for r in rows}]
     return sorted(rows, key=lambda r: list(CRITERIA).index(r["id"])) + group_verdicts(results)
 
@@ -198,7 +246,8 @@ def main(argv):
     p.add_argument("ids", nargs="*", help="rung ids or prefixes, e.g. r1 r4b.loss_total")
     p.add_argument("--record", action="store_true", help="write to validation/results; only for the stream that owns the rung")
     p.add_argument("--report", action="store_true", help="print the recorded results without running anything")
-    p.add_argument("--locked", metavar="SET", help="the one scoring of a locked set (gs, beuken, phone, hrasko); needs validation/locklog/SET.md; implies --record")
+    p.add_argument("--locked", metavar="SET", help="the one scoring of a locked set (gs, beuken, phone, hrasko, faults); needs validation/locklog/SET.md; implies --record")
+    p.add_argument("--seen", metavar="SET", help="score a set again that has had its one locked scoring, as seen data; ids choose among its rows, none = all of them")
     a = p.parse_args(argv)
     if a.report:
         rows = report()
@@ -211,10 +260,15 @@ def main(argv):
             rows = run([i for i, c in CRITERIA.items() if c.get("lock") == a.locked], RECORD, f"python -m edgehold validate --locked {a.locked} #")
         finally:
             UNLOCKED.discard(a.locked)
+    elif a.seen:
+        mine = [i for i, c in CRITERIA.items() if c.get("lock") == a.seen]
+        with reopened(a.seen):
+            rows = run([i for i in mine if not a.ids or i in a.ids], RECORD if a.record else SCRATCH, f"python -m edgehold validate --seen {a.seen}")
     else:
         rows = run(a.ids, RECORD if a.record else SCRATCH)
     for r in rows:
         v = "-" if r["value"] is None else f"{r['value']:.4g}"
         lim = "" if r["kind"] == "group" else f"{r['op']} {r['limit']:g}"
-        print(f"{r['verdict']:10s} {r['id']:22s} {r['core']:2s} {r['split']:6s} {v:>10s} {lim:10s} {r['kind']:12s} {r['note']}")
+        too = f"[a simple model passes this row too: {', '.join(r['passed_too'])}] " if r.get("passed_too") else ""
+        print(f"{r['verdict']:10s} {r['id']:22s} {r['core']:2s} {r['split']:6s} {v:>10s} {lim:10s} {r['kind']:12s} {too}{r['note']}")
     return int(any(r["verdict"] in BAD for r in rows))

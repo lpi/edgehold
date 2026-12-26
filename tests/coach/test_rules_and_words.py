@@ -195,6 +195,10 @@ def test_waiting_and_not_enough_states():
 
 def test_focus_priority_order():
     hist = [make_report("day-1"), make_report("day-2")]
+    gentle_hist = [
+        make_report("day-1", reference="flat", slope_deg=8.0, speed_mps=5.0, wedge_deg=14.0),
+        make_report("day-2", reference="flat", slope_deg=8.0, speed_mps=5.0, wedge_deg=14.0),
+    ]
     all_levels = {
         "wedge_deg": Level("present", 14.0, 5.0, ["day-1", "day-2", "day-3"]),
         "boot_lag_s": Level("present", 0.16, 0.06, ["day-1", "day-2", "day-3"]),
@@ -202,9 +206,9 @@ def test_focus_priority_order():
     }
     rhythm_up = {"rhythm_cv": Change("up", 0.16, 0.10, ["day-1", "day-2"])}
 
-    # 1. Wedge wins first when flat ref + easy ground + gentle steady speed
+    # 1. Wedge wins first when flat ref + easy ground + gentle steady speed across all 3 runs
     r1 = make_report("day-3", reference="flat", slope_deg=8.0, speed_mps=5.0, wedge_deg=14.0, boot_lag_s=0.16, inside_ski_slope=0.58, rhythm_cv=0.30, levels=all_levels, changes=rhythm_up)
-    c1 = cards.card(r1, hist)
+    c1 = cards.card(r1, gentle_hist)
     assert c1.state == "focus" and c1.rule_id == "wedge"
 
     # 2. Without flat ref (or steeper ground), rhythm wins over boot_lag and inside_ski
@@ -338,7 +342,7 @@ def test_missing_data_never_becomes_praise_and_win_requires_two_runs():
         changes={"rhythm_cv": Change("down", -0.14, 0.10, ["day-1", "day-2"])},
     )
     c_two = cards.card(r_two, hist)
-    assert c_two.state == "steady" and c_two.win != "" and "0.09" in c_two.win
+    assert c_two.state == "steady" and c_two.win != "" and "9%" in c_two.win
     assert words.check_card(c_two) == []
 
 

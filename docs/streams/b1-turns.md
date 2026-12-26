@@ -1,5 +1,7 @@
 # b1-turns: clocks and turns
 
+*Changed since by [b2-metrics](b2-metrics.md): holes of up to 0.32 s are carried, clock steps are read from the stamps, single lags are matched over the whole swing (`r5e.boot_lag` 20 ms), walks and climbing chairs are recognised, and `find_descents` keeps waits inside a descent.*
+
 Code: `src/edgehold/analysis/align.py`, `src/edgehold/analysis/turns.py`. Rungs: `r5b.turn_skill`, `r5b.phone_skill`, `r5e.boot_lag`. Tests: `tests/turns`.
 
 ```python

@@ -3,6 +3,10 @@
 Stage BUILD, 25 December 2026 (Gemini Neon).
 Owned paths: `src/edgehold/validate/saboteurs/`, `validation/saboteurs/`, `src/edgehold/validate/rungs/r6_coach.py`, `tests/saboteurs/`, `docs/streams/b1-red-team.md`, plus recorded `validation/results/r6.*.json`.
 
+*Corrected on 26 December 2026 (b2-scoring). The rung 6 numbers below pool drawn and real motion, and this page called the edited real motion "unseen". Both were wrong: drawn runs never gave a false cue, so the pooled rates are about half of those on
+real motion (a crooked strap: 13 %, not 6.5 %), and metrics and attitude had been tuned on the edited runs. `r6.parallel_null` never tested the wedge rule, and 39 of its 81 runs could not have triggered anything. The present scores and the old ones beside them are in
+[b2-scoring.md](b2-scoring.md).*
+
 ## 1. Summary: what holds, what misses, and what is open
 
 - **Saboteurs S1–S11 (`src/edgehold/validate/saboteurs/`):** All 11 saboteurs from `validation/CRITERIA.md` section 5 are implemented as tested, measurable code—recording-level `.skr -> .skr` corrupters (`quarter_cycle_shift`, `delayed_signal`, `gyro_gain`, `wrong_rate`, `clock_step`, `restart`, `swapped_boots`, `gaps` up to 5 min, `clipped_recording`) and model/motion/data saboteurs (`snow_twin`, `plain_circle_arc`, `cosine_radius`, `glide_only_motion`, `double_speed`, `explicit_bounce`, `first_order_landing`, `hidden_plane_tilt`, `hidden_mounting_roll`, `cuff_pitch_in_step`, `true_asymmetry`, `crooked_strap`, `make_duplicate_zip`). Every saboteur is verified quantitatively on `fixtures/linked_turns.skr` or analytic fixtures (`tests/saboteurs/`: 21/21 passing).
@@ -70,7 +74,7 @@ Evaluated `motion -> edgehold.sim.render -> edgehold.analysis.pipeline -> edgeho
 | **`r6.coach` (group)** | — | group | MISS | MISS | group | **MISS** |
 | `r6.parallel_null` | **0.0123** (1/81) | `<= 0.05` | 0.000 | 1.000 | seen | **WEAK** |
 
-### Per-fault × per-grade breakdown (`r6.fault_recall`, unseen `edited` real GS motion, Red ON)
+### Per-fault × per-grade breakdown (`r6.fault_recall`, `edited` real GS motion, development data, Red ON)
 
 | Fault | Overall (`n`) | `g2` (104 Hz) | `g3` (100 Hz) | `g4` (50 Hz) | `g5` (25 Hz) | Drawn diag |
 |---|---|---|---|---|---|---|
@@ -79,7 +83,7 @@ Evaluated `motion -> edgehold.sim.render -> edgehold.analysis.pipeline -> edgeho
 | `flat_inside` | **0.220** (50) | 0.31 (13) | 0.46 (13) | 0.08 (12) | 0.00 (12) | 0.333 |
 | `uneven_rhythm` | **0.420** (50) | 0.54 (13) | 0.38 (13) | 0.33 (12) | 0.42 (12) | 0.667 |
 
-Unseen-metric diagnostics (reported, not counted): `late_load = 0.083`, `skidded_entry = 0.167`.
+Faults without a metric (reported, not counted): `late_load = 0.083`, `skidded_entry = 0.167`.
 
 ### Why the misses happened (upstream estimator vs coach rules)
 

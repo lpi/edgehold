@@ -4,14 +4,14 @@ import math
 import numpy as np
 from ._jit import jit
 
-from .contact import MV, TRIM, base_force, snow_params, strength, tilt, update_profile, wall_force
+from .contact import FAR_OUT, MV, NO, TRIM, ends, face_force, fresh_side, pressed, side_ends, snow_params, strength, tilt, update_profile, update_side
 
 SIDEWALL = 0.012
 
 
 @jit
 def _strip(a, load, v, W, sn):
-    o, none = np.zeros(13), np.zeros((1, 1))
+    o, m, none = np.zeros(NO), np.zeros(6), np.zeros((1, 1))
     H, K = sn[0], sn[4]
     d, dd = tilt(a, sn)
     S = strength(a, math.tan(a), v, math.tan(d), dd, sn)[0]
@@ -22,7 +22,7 @@ def _strip(a, load, v, W, sn):
     lo, hi = 0.0, W * math.sin(a) + S / H  # everything at the ceiling
     e = hi / 2
     for _ in range(200):
-        base_force(0, none, none, 0, 0.0, 1, e, a, W, H, S, K, 0.0, o)
+        face_force(False, 0, none, none, 0, 0.0, 1, e, math.sin(a), W, math.cos(a), H, S, S, K, 0.0, e, False, none[0], o, m)
         r = o[0] * f - load
         if r > 0:
             hi = e
@@ -47,43 +47,26 @@ def strip(edge, load_per_m, v_cross, width, snow):
 def _path(edge, depth, y, W, side, sn, out):
     H, S0, K = sn[0], sn[1], sn[4]
     vy, vz, ty, tz = np.zeros((1, MV)), np.zeros((1, MV)), np.zeros(4 * MV), np.zeros(4 * MV)
-    o, ow, old, new = np.zeros(13), np.zeros(10), np.zeros(4), np.zeros(4)
-    wall, has = np.zeros((2, 2)), np.zeros(2, np.bool_)
-    n, was_in = 0, False
+    o, m, old, new, sold, snew = np.zeros(NO), np.zeros(6), np.zeros(4), np.zeros(4), np.zeros(4), np.zeros(4)
+    wz, wv, wn = np.zeros((2, MV)), np.zeros((2, MV)), np.zeros(2, np.int64)
+    n, was_in, was = 0, False, -1
     for i in range(len(edge)):
         s = 1 if edge[i] >= 0 else -1
-        a, e, Y = abs(edge[i]), depth[i], y[i]
-        base_force(n, vy, vz, 0, Y, s, e, a, W, H, S0, K, 0.0, o)
+        a, e, Y, j = abs(edge[i]), depth[i], y[i], 0 if s > 0 else 1
+        sa, ca = math.sin(a), max(math.cos(a), 1e-6)
+        face_force(False, n, vy, vz, 0, Y, s, e, sa, W, ca, H, S0, S0, K, 0.0, e, i > 0, old, o, m)
         out[i, 0], out[i, 2] = o[0], o[1]
-        j = 0 if s > 0 else 1
+        side_ends(Y, s, e, sa / ca, side, ca, snew)
         if e > 0:
-            if not was_in and fresh(n, vy[0], Y):
-                has[j] = False
-            gap = (s * Y - wall[j, 0]) * math.cos(a) - (e - wall[j, 1]) * math.sin(a) if has[j] else 0.0
-            wall_force(e, a, gap, side, W, H, S0, K, ow, 0)
-            out[i, 1] = ow[0]
-            if gap <= 0:
-                wall[j, 0], wall[j, 1], has[j] = s * Y, e, True
-        was_in = e > 0
-        ends(Y, s, e, a, W, new)
+            if not was_in and pressed(n, vy[0], vz[0], Y, Y + s * ca * (min(W, e / sa) if sa > 0 else W)) <= 0:
+                wn[j] = 0
+            face_force(True, wn[j], wz, wv, j, e, -1, snew[3], -sa, side, ca, H, S0, S0, K * ca, 0.0, e, was == j, sold, o, m)
+            out[i, 1] = max(0.0, o[0] - fresh_side(e - W * sa, ca, side, H, S0)[0])
+            wn[j] = update_side(wn[j], wz[j], wv[j], sold, snew, was == j, ty, tz, TRIM * S0 / K)
+        was_in, was = e > 0, j
+        ends(Y, s, e, sa, W, ca, new)
         n = update_profile(n, vy[0], vz[0], old, new, i > 0, ty, tz, TRIM * S0 / K, s)
-        old[:] = new
-
-
-@jit
-def ends(Y, s, e, a, W, new):
-    """Left and right end of the base as (y, z) pairs."""
-    y2, z2 = Y + s * W * math.cos(a), e - W * math.sin(a)
-    if s > 0:
-        new[0], new[1], new[2], new[3] = Y, e, y2, z2
-    else:
-        new[0], new[1], new[2], new[3] = y2, z2, Y, e
-
-
-@jit
-def fresh(n, vy, Y):
-    """No strip has touched the snow at Y yet."""
-    return n == 0 or Y < vy[0] or Y > vy[n - 1]
+        old[:], sold[:] = new, snew
 
 
 def strip_path(edge, depth, y, width, snow):

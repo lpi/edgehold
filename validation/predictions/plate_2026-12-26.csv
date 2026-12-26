@@ -1,0 +1,12 @@
+# Plate test of the first ski day: 0.10 m long, 45 deg, pushed square to its face with 5, 10, 20 and 40 kg, three times each. ratio: depth at 40 kg over depth at 5 kg, low and high with hardness and ceiling halved and doubled together or apart. The last three columns: 2000 made-up tests
+# Made by validation/predictions/make.py on commit d60cd5159534, before any ski day. low and high: H, ceiling and stiffness halved or doubled, and for grooves the second steady state. Lengths in mm.
+snow,reading,H_N_per_mm3,ceiling_at_45_MPa,depth_5kg_mm,depth_10kg_mm,depth_20kg_mm,depth_40kg_mm,ratio_40_to_5,ratio_low,ratio_high,share_of_tries_that_see_a_ceiling,fitted_ceiling_5pc_MPa,fitted_ceiling_95pc_MPa
+recreational,plateau,0.16,0.086,4.38,8.49,16.71,33.16,7.57,5.6,24.13,1.0,0.077,0.094
+recreational,none,0.16,none,2.1,2.97,4.2,5.95,2.83,2.83,2.83,0.03,0.535,1.053
+recreational,filed,0.259,0.386,1.66,2.58,4.41,8.08,4.86,2.84,7.36,0.93,0.33,0.486
+race,plateau,0.21,0.4,1.83,2.72,4.49,8.02,4.37,2.83,7.17,0.82,0.33,0.535
+race,none,0.21,none,1.83,2.6,3.67,5.19,2.83,2.83,2.83,0.02,0.59,1.16
+race,filed,0.96,1.428,0.86,1.21,1.73,2.72,3.17,2.83,6.09,0.07,0.956,2.514
+spring,plateau,0.022,0.094,5.9,9.66,17.18,32.23,5.46,2.94,24.82,1.0,0.077,0.114
+spring,none,0.022,none,5.67,8.02,11.34,16.04,2.83,2.83,2.83,0.03,0.204,0.364
+spring,filed,0.065,0.097,4.38,8.02,15.3,29.87,6.81,3.77,26.79,1.0,0.085,0.114

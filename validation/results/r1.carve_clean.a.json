@@ -1,20 +1,29 @@
 {
  "id": "r1.carve_clean",
- "value": 0.0031568641498487576,
+ "value": 0.012143601934824883,
  "data": "none",
  "fitted": [],
  "baselines": {},
  "spread": "",
  "blind_to": "whether the physics is right",
- "note": "20 deg +0.066%, 40 deg +0.128%, 60 deg +0.316%",
+ "note": "20 deg +0.141%, 40 deg +0.369%, 60 deg +1.214%",
  "core": "a",
  "split": "none",
  "crashed": false,
- "verdict": "PASS",
+ "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.01,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.carve_clean",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.0031568641498487576,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

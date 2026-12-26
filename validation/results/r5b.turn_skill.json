@@ -1,25 +1,34 @@
 {
  "id": "r5b.turn_skill",
- "value": 0.8075738916256158,
- "data": "leg run1 (left leg)",
+ "value": 0.7209432119436305,
+ "data": "leg run1 (left leg, first half, 73 turns)",
  "fitted": [
-  "camera offset of each leg, first half of run 1"
+  "camera offset of each leg, on the half that is not scored"
  ],
  "baselines": {
-  "metronome": 0.010510370863226103,
-  "shuffled": 0.001132941662730271
+  "metronome": 0.0028771717113397943,
+  "shuffled": -0.0017363533479063148
  },
- "spread": "legs 0.808 / 0.814",
+ "spread": "left second half 0.808, right second half 0.814, left first half 0.721, right first half 0.829",
  "blind_to": "a constant delay (one offset is fitted); one run, probably one skier",
- "note": "left: F1 0.830 (500 ms 0.952), chance 0.12, skill 0.808, offset +0.06 s; right: F1 0.836 (500 ms 0.973), chance 0.11, skill 0.814, offset +0.06 s; both: F1 0.863 (500 ms 1.000), chance 0.12, skill 0.845, offset +0.06 s. Second half of the run, 73 turns. Damaged input, F1: right 0.83, quarter_cycle 0.00, swapped 0.00, rate_1_percent 0.20, rate_5_percent 0.15, late_150_ms 0.88",
+ "note": "second half, left: F1 0.830 (500 ms 0.952), chance 0.12, skill 0.808, offset +0.06 s; second half, right: F1 0.836 (500 ms 0.973), chance 0.11, skill 0.814, offset +0.06 s; second half, both: F1 0.863 (500 ms 1.000), chance 0.12, skill 0.845, offset +0.06 s; first half, left: F1 0.753 (500 ms 0.986), chance 0.12, skill 0.721, offset -0.04 s; first half, right: F1 0.849 (500 ms 0.973), chance 0.12, skill 0.829, offset +0.02 s; first half, both: F1 0.877 (500 ms 0.986), chance 0.12, skill 0.860, offset -0.04 s. Until 26 December 2026 only the second half was scored. Damaged input, F1: right 0.75, quarter_cycle 0.01, swapped 0.00, rate_1_percent 0.16, rate_5_percent 0.11, late_150_ms 0.55",
  "core": "",
  "split": "none",
  "crashed": false,
- "verdict": "PASS",
+ "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.8,
  "op": ">=",
  "kind": "seen",
- "commit": "c514bec8aa59",
+ "commit": "476a8913f814",
  "command": "python -m edgehold validate r5b.turn_skill",
- "seconds": 2.8
+ "seconds": 6.6,
+ "history": [
+  {
+   "value": 0.8075738916256158,
+   "verdict": "PASS",
+   "commit": "c514bec8aa59",
+   "spread": "legs 0.808 / 0.814"
+  }
+ ]
 }

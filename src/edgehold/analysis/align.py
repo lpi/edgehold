@@ -7,10 +7,11 @@ shows a lasting jump of that lower edge; then the epoch is split and gets one li
 What this cannot see: the shortest delay itself. A message that takes 5 ms at best makes everything 5 ms late. Two boots of the same kind share that delay, so it
 mostly cancels between them.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
+from ..recording import Recording
 from .types import ClockFit
 
 PLACES = ("cuff", "shell", "leg", "ski", "body")  # where to look first when a side has several sensors
@@ -18,7 +19,10 @@ FLOOR = 0.008  # s: shortest one-way delay is unknown by about this much, and mo
 WINDOW = 2.0, 30.0  # s: one best arrival is taken from every window, which holds about 6 arrivals within these limits
 STEP = 0.015  # s: smaller lasting jumps are not split off but widen err_s
 SURE_CUT = 12.0  # log likelihood ratio asked of a cut
+SURE_STEP = 3.0  # the same for a step that the stamps show, so that its place and size are known
 MIN_PIECE = 5  # windows
+UNPLACED = 0.1  # s: a piece with a larger error is taken for a backlog if it can be, see _backlogs
+HIDDEN = 0.05  # s: a clock step of this size could hide behind a backlog
 MAX_RATE = 0.08  # a "device clock" further off than this is not a clock
 
 
@@ -125,16 +129,75 @@ def _fit(x, y, k, usual=0.0):
     return c, FLOOR + spread + few
 
 
+def _put_back(fits, steps):
+    """Fits in device time without its steps -> fits in the sensor's own stamps, one per stretch between two steps."""
+    if not steps:
+        return fits
+    at = np.r_[-np.inf, [q[0] for q in steps], np.inf]
+    moved = np.r_[0.0, np.cumsum([q[1] for q in steps])]
+    out = []
+    for f in fits:
+        for a, b, d in zip(at[:-1], at[1:], moved):
+            lo, hi = max(a, f.t_from + d), min(b, f.t_to + d)
+            if lo < hi:
+                out.append(ClockFit(f.side, f.epoch, f.offset - f.rate * d, f.rate, f.err_s, lo, hi))
+    return out
+
+
+def _backlogs(fits, p):
+    """A piece whose own arrivals scatter so much that they cannot place it is a backlog, not a new clock: the messages waited, and the device clock ran on. If none of them is early by the
+    line of a well placed neighbour, that line goes on through it. p: (device s, host s) of all arrivals of this restart. Changes fits."""
+    for i, f in enumerate(fits):
+        if not f.err_s > UNPLACED:
+            continue
+        q = p[(p[:, 0] >= f.t_from) & (p[:, 0] < f.t_to)]
+        for g in sorted((fits[j] for j in (i - 1, i + 1) if 0 <= j < len(fits) and fits[j].err_s <= UNPLACED), key=lambda g: g.err_s):
+            if len(q) and (q[:, 1] - g.offset - g.rate * q[:, 0]).min() > -g.err_s:
+                f.offset, f.rate, f.err_s = g.offset, g.rate, g.err_s + HIDDEN
+                break
+
+
+def _stamp_steps(s, ep, p):
+    """Clock steps that the stamps themselves show: device time runs on by more or less than the sample counter says, from one sample to the next. [(device s, step s)]. The same picture comes
+    from a sensor that skipped samples without counting them; then the clock is right. The arrivals decide between the two, which they can do well once place and size are known."""
+    if getattr(s, "index", None) is None:
+        return []
+    m = np.flatnonzero(s.epoch == ep)
+    t, i = s.t[m], s.index[m]
+    k = np.flatnonzero(np.diff(s.segment[m]))
+    if not len(k) or len(p) < 8:
+        return []
+    d = np.diff(t) - np.median(np.diff(t) / np.maximum(np.diff(i), 1)) * np.diff(i)
+    out = []
+    for j in k:
+        at = (t[j] + t[j + 1]) / 2
+        near = p[np.abs(p[:, 0] - at) < 60]
+        a, b = near[near[:, 0] < at], near[near[:, 0] >= at]
+        if abs(d[j]) < STEP or min(len(a), len(b)) < 4:
+            continue
+        x, y = near[:, 0] - at, near[:, 1] - near[:, 0]
+        w = _best(x, y)
+        span = float(np.ptp(x))
+        with_step = np.where(near[:, 0] < at, 0.0, d[j])
+        one, two = (_excess([((x - q)[w], (y + q)[w])], span)[0] for q in (0.0, with_step))
+        if len(w) * np.log(max(one, 1e-9) / max(two, 1e-9)) > SURE_STEP:
+            out.append((float(at), float(d[j])))
+    return out
+
+
 def align(recording):
     """-> list of ClockFit, for every boot and restart. A clock that cannot be tied has err_s = inf and offset NaN; nothing is guessed."""
     out = []
     for s in boots(recording):
-        per_epoch = []
+        per_epoch, steps = [], {}
         for ep in dict.fromkeys(s.epoch.tolist()):
             p = s.host_pairs[s.host_pairs[:, 0] == ep, 1:]
             p = p[np.isfinite(p).all(1)]
             if len(p):
                 p = p[np.argsort(p[:, 0], kind="stable")]
+            steps[ep] = _stamp_steps(s, ep, p)
+            for at, d in steps[ep][::-1]:  # from here on in device time without its steps; put back at the end
+                p[p[:, 0] >= at, 0] -= d
             per_epoch.append((ep, p))
         rate = None
         for ep, p in sorted(per_epoch, key=lambda q: -np.ptp(q[1][:, 0]) if len(q[1]) else 0):  # longest first: it teaches the short ones the clock rate
@@ -174,7 +237,8 @@ def align(recording):
                     c, err = _fit(x[m], y[m], k, usual)
                     err = err if abs(k) < MAX_RATE else np.inf
                     fits.append(ClockFit(s.side, int(ep), float(c - k * x0), float(1 + k), float(err), float(a + x0), float(z + x0)))
-            out += fits
+                _backlogs(fits, p)
+            out += _put_back(fits, steps[ep])
     order = {s.side: i for i, s in enumerate(boots(recording))}
     return sorted(out, key=lambda c: (order[c.side], c.epoch, c.t_from))
 
@@ -203,6 +267,58 @@ def pieces(clocks, stream):
             cut |= np.diff(inside.astype(int)) != 0
     e = np.r_[0, np.flatnonzero(cut) + 1, n]
     return [slice(int(a), int(b)) for a, b in zip(e[:-1], e[1:]) if np.isfinite(t[a])]
+
+
+CARRY = 0.32  # s: longest hole the estimators carry: one lost radio block. The recording keeps its hole
+CARRY_FIT = 0.3  # s of signal on either side of a hole that the curve across it is fitted to
+CARRY_DEG = 22.0, 0.3  # deg per second of hole, deg: rotation lost in a hole, rms about one axis. Holes cut into real recordings (leg, boots, skis, giant slalom): 2 at 0.1 s, 4 to 5 at 0.2, 5 to 7 at 0.3
+
+
+def carry_error_deg(h):
+    """What a carried hole of h seconds does to the orientation after it, rms deg about one axis. Measured by cutting holes into real recordings."""
+    return CARRY_DEG[0] * np.asarray(h, float) + CARRY_DEG[1]
+
+
+def holes(stream, longest=None):
+    """Where samples are missing for at most `longest` s (CARRY) inside one unbroken run of the sensor's index: indices of the last sample before each hole."""
+    longest = CARRY if longest is None else longest
+    step, dt = np.diff(stream.index), np.diff(stream.t)
+    return np.flatnonzero((np.diff(stream.segment) != 0) & (np.diff(stream.epoch) == 0) & (step > 1) & (dt > 0) & (dt <= longest))
+
+
+def carry(recording, longest=None):
+    """A copy for the ESTIMATORS in which holes of up to `longest` s (CARRY) are carried by a smooth curve (a cubic through the samples around them). The recording itself, the coverage and the
+    gaps in the report stay as they are. Every carried hole costs carry_error_deg of orientation; whoever uses the copy must allow for that."""
+    out = []
+    for s in recording.streams:
+        k = holes(s, longest) if len(s.t) > 8 else ()
+        if not len(k):
+            out.append(s)
+            continue
+        n = np.zeros(len(s.t) - 1, int)
+        n[k] = np.diff(s.index)[k] - 1
+        at = np.r_[0, np.cumsum(1 + n)]  # new place of every old sample
+        u = np.arange(at[-1] + 1)
+        old = np.searchsorted(at, u, "right") - 1
+        t = np.interp(u, at, s.t)
+        x = np.hstack([s.acc] + ([] if s.gyro is None else [s.gyro]))
+        y = x[old]
+        for i in k:
+            new = np.arange(at[i] + 1, at[i + 1])
+            mid, a, b = (s.t[i] + s.t[i + 1]) / 2, *np.searchsorted(s.t, (s.t[i] - CARRY_FIT, s.t[i + 1] + CARRY_FIT))
+            tt, seg = s.t[a:b] - mid, s.segment[a:b]
+            near = (seg == s.segment[i]) | (seg == s.segment[i + 1])
+            left, right = (near & (tt < 0)).sum(), (near & (tt > 0)).sum()
+            if min(left, right) >= 4:
+                c = np.polynomial.polynomial.polyfit(tt[near] / CARRY_FIT, x[a:b][near], 3)
+                y[new] = np.polynomial.polynomial.polyval((t[new] - mid) / CARRY_FIT, c).T
+            else:
+                y[new] = x[i] + ((t[new] - s.t[i]) / (s.t[i + 1] - s.t[i]))[:, None] * (x[i + 1] - x[i])
+        cut = np.diff(s.segment) != 0
+        cut[k] = False
+        out.append(replace(s, t=t, t_raw=np.interp(u, at, s.t_raw), acc=y[:, :3], gyro=None if s.gyro is None else y[:, 3:], index=s.index[old] + u - at[old], epoch=s.epoch[old],
+                           segment=np.r_[0, np.cumsum(cut)][old], clipped=s.clipped[old], temp_c=s.temp_c[old]))
+    return Recording(recording.head, out, recording.gnss, recording.baro, recording.events, recording.bad_bytes)
 
 
 def require(clocks, max_err_s=0.05):

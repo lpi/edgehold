@@ -1,25 +1,37 @@
 {
  "id": "r5b.phone_skill",
- "value": 0.7411451317977621,
+ "value": 0.7486699826175947,
  "data": "phone, open half, 49 recordings",
  "fitted": [
   "nothing on this half; thresholds and the labelled moment chosen on the open half"
  ],
  "baselines": {
   "metronome": 0.00640968860995202,
-  "shuffled": 0.0023186826292391784
+  "shuffled": 0.0023186826292391784,
+  "yaw rate changes sign (12 lines)": 0.5632173355422851
  },
  "spread": "11 skiers, F1 0.63 to 0.98",
- "blind_to": "skiers: the same people are in both halves; false turns outside runs, because recordings are cut to the turns",
- "note": "carving: 351 turns, 346 found, F1 0.74, recall 0.74, chance 0.25, skill 0.65; quick: 38 turns, 38 found, F1 0.89, recall 0.89, chance 0.33, skill 0.84; skidded: 397 turns, 411 found, F1 0.85, recall 0.86, chance 0.17, skill 0.81; snowplow: 48 turns, 47 found, F1 0.67, recall 0.67, chance 0.07, skill 0.65; all: 834 turns, 842 found, F1 0.79, recall 0.80, chance 0.21, skill 0.74. Worst skier: no. 2, F1 0.63. Damaged input, F1: right 0.79, quarter_cycle 0.06, swapped 0.01, rate_1_percent 0.72, rate_5_percent 0.34, late_150_ms 0.83",
+ "blind_to": "skiers: the same people, phones and days are in both halves; false turns outside runs, because recordings are cut to the turns",
+ "note": "carving: 351 turns, 346 found, F1 0.74, recall 0.74, chance 0.25, skill 0.66; quick: 38 turns, 38 found, F1 0.89, recall 0.89, chance 0.33, skill 0.84; skidded: 397 turns, 411 found, F1 0.86, recall 0.87, chance 0.17, skill 0.83; snowplow: 48 turns, 47 found, F1 0.67, recall 0.67, chance 0.07, skill 0.65; all: 834 turns, 842 found, F1 0.80, recall 0.80, chance 0.21, skill 0.75. Worst skier: no. 2, F1 0.63. Damaged input, F1: right 0.80, quarter_cycle 0.06, swapped 0.01, rate_1_percent 0.72, rate_5_percent 0.34, late_150_ms 0.83",
  "core": "",
  "split": "dev",
  "crashed": false,
- "verdict": "PASS",
+ "verdict": "WEAK",
+ "passed_too": [
+  "yaw rate changes sign (12 lines)"
+ ],
  "limit": 0.5,
  "op": ">=",
  "kind": "seen",
- "commit": "c514bec8aa59",
+ "commit": "476a8913f814",
  "command": "python -m edgehold validate r5b.phone_skill",
- "seconds": 15.9
+ "seconds": 9.6,
+ "history": [
+  {
+   "value": 0.7411451317977621,
+   "verdict": "PASS",
+   "commit": "c514bec8aa59",
+   "spread": "11 skiers, F1 0.63 to 0.98"
+  }
+ ]
 }

@@ -108,6 +108,29 @@ def rate():
     return o
 
 
+def cell():
+    """Addenda 8 and 9. Each cell has its own strength; the 45 and 15 deg forces are scaled so that the 90 deg run of the same cell is exactly 67."""
+    o = {}
+    for title, pre, lo in (("M1, 200 mm bed", "cell_base", 75), ("M1, 200 mm bed, 0.5 mm cell", "cell_fine", 75), ("M1R, 200 mm bed, 0.5 mm cell", "cellM1R_fine", 75), ("M2, 200 mm bed, 0.5 mm cell, mean over 25 to 100 mm because it comes in bursts", "cellM2_fine", 25),
+                           ("M1, small block, 1 mm", "small_base", 50), ("M1, small block, 0.5 mm", "small_fine", 50), ("M1, small block, 1/3 mm", "small_third", 50)):
+        m = {}
+        for a in (90, 45, 15):
+            r = next((x for x in (load(f"{pre}_{a}{t}") for t in ("_try2", "_try1", "")) if x and "error" not in x), None)
+            if r:
+                p = np.array([[x, h, v] for x, h, v in r["curve_mm_kPa"] if x > lo])
+                m[a] = [float(p[:, 1].mean()), float(p[:, 2].mean())]
+        if len(m) == 3:
+            e = {a: rel(m[a][0] / m[90][0] * 67, MEAS[a, 3][0]) for a in (45, 15)}
+            o[title] = dict(kPa={a: x[0] for a, x in m.items()}, factor={a: m[a][0] / m[90][0] for a in e}, err=e, within_20=all(abs(x) <= 0.2 for x in e.values()),
+                            up_minus_measured={a: up(*m[a]) - up(*MEAS[a, 3]) for a in e}, strength=load_args(f"{pre}_45"))
+    return o
+
+
+def load_args(n):
+    a = json.load(open(f"{R}{n}.json"))["args"]
+    return a["ys"] or a["py"]
+
+
 def trench(m, n=""):
     g = lambda k: (load(f"T_{m}_{k}{n}") or {}).get("segments")
     same, side, clear, fresh = g("shift0"), g("shift2"), g("shift12"), g("fresh6")
@@ -143,7 +166,7 @@ def trench(m, n=""):
 
 def main():
     s = dict(gate={os.path.basename(f)[5:-5]: {k: json.load(open(f))["result"].get(k) for k in ("slope", "ratio") if json.load(open(f))["result"].get(k)} for f in sorted(glob.glob(R + "gate_*_s?_*.json"))},
-             law_err={a: rel(law(a, 3), MEAS[a, 3][0]) for a in (45, 15)}, **{m: material(m) for m in ("M1", "M2", "M1R")}, rate=rate(),
+             law_err={a: rel(law(a, 3), MEAS[a, 3][0]) for a in (45, 15)}, **{m: material(m) for m in ("M1", "M2", "M1R")}, rate=rate(), cell=cell(),
              trench={m + n: trench(m, n) for m in ("M1", "M2") for n in ("", "_seed2", "_short")},
              failed=[os.path.basename(f) for f in glob.glob(R + "*.json") if isinstance(json.load(open(f)), dict) and "error" in json.load(open(f)).get("result", {})])
     json.dump(s, open(R + "summary.json", "w"), indent=1)

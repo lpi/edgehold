@@ -103,8 +103,8 @@ def test_planted_contact_faults_miss(fault):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("ski, law, closes", [(Ski(sidecut=1e5), ref.Law(), True), (Ski(), ref.Law(), False), (Ski(), ref.Law(wall_by_depth=True), True)],
-                         ids=["no sidecut", "sidecut: the known gap of SPEC 4.3", "sidecut, wall remembered per depth"])
+@pytest.mark.parametrize("ski, law, closes", [(Ski(sidecut=1e5), ref.Law(), True), (Ski(), ref.Law(wall_by_depth=False, path=False), False), (Ski(), ref.Law(), True)],
+                         ids=["no sidecut", "sidecut: one wall point per place, as in SPEC 2.2", "sidecut, wall remembered per depth, SPEC 2.3"])
 def test_straight_glide_leaves_as_much_work_as_it_costs(ski, law, closes):
     sn = replace(SNOWS["recreational"], mu=0.0, tilt_deg=((0, 0), (90, 0)))
     a = ref.glide(np.radians(10), 700, 5, ski, sn, 41, sub=4, law=law, lengths=2.0)

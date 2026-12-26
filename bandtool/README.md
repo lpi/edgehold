@@ -5,7 +5,7 @@ The page to follow when a band arrives is [docs/streams/band-desk.md](../docs/st
 
 ```
 cd bandtool
-uv venv .venv --python 3.12 && uv pip install -p .venv/bin/python bleak cryptography numpy pytest
+uv sync
 .venv/bin/python -m bandtool bench --fake --fast      # everything with a pretend band, about half a minute
 .venv/bin/python -m pytest -q                         # the tests, a few minutes
 ```
@@ -24,10 +24,10 @@ without a band (whether an iPhone connects to it is untested).
 
 | Folder | Holds |
 |---|---|
-| `bandtool/` | `wire` bytes and login, `allow` the list of messages that may be sent, `link` the conversation, `radio` BlueZ, `run` keeps it going, `rawlog`, `decode` to samples and `.skr`, `measure` and `bench` the report, `keyfile` |
+| `bandtool/` | `wire` bytes and login, `allow` the list of messages that may be sent, `link` the conversation, `radio` BlueZ, `run` keeps it going, `rawlog`, `timeline` which sample is which when stamps jitter and samples are lost, `decode` to samples and `.skr`, `measure` and `bench` the report, `keyfile` |
 | `fakeband/` | the pretend band. Shares no code with `bandtool` |
 | `mac/get_band_key.py` | takes the key out of the Mi Fitness export on a Mac |
-| `vectors/` | byte vectors swapped with the iPhone app, and expected values from freeband |
+| `vectors/` | byte vectors swapped with the iPhone app, and expected values from freeband. `same_file.json`: hard streams and the file both programs must make of them. `skis.py`: two pretend bands on drawn skis |
 
 Files of a run: `left.sbrl` is everything as it crossed the radio, still encrypted (format in `rawlog.py`), `left.npz` the decoded samples, `bench.skr` both bands for the
-analysis, `report.txt` and `report.json`. All are readable by your account only. Do not commit or publish `.sbrl` files: the band's encryption is weak.
+analysis (fitted sample times; the file's range is 32 g and 4000 deg/s, not the band's), `report.txt` and `report.json`. All are readable by your account only. Do not commit or publish `.sbrl` files: the band's encryption is weak.

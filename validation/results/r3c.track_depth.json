@@ -14,7 +14,7 @@
  "limit": 0.25,
  "op": "<=",
  "kind": "no_data",
- "commit": "f1c7226fe9dd",
+ "commit": "0d412237c945",
  "command": "python -m edgehold validate r3c.track_depth",
- "seconds": 473.8
+ "seconds": 0.0
 }

@@ -57,11 +57,10 @@ export function formatMetricValue(key, value) {
     case 'turn_radius_m':
       return `${Math.round(v)} m`;
     case 'rhythm_cv':
-      return v.toFixed(2);
-    case 'boot_lag_s':
-      return `${Math.round(Math.abs(v) * 1000)} ms`;
     case 'inside_ski_slope':
-      return v.toFixed(2);
+      return `${Math.round(v * 100)}%`; // the coaching card uses percent too
+    case 'boot_lag_s':
+      return `${Math.round(Math.abs(v) * 1000)} ms`; // the direction stands beside it in words, see lagDirection
     case 'wedge_deg':
       return `${Math.round(v)}°`;
     case 'lr_edge_diff_deg':
@@ -71,25 +70,28 @@ export function formatMetricValue(key, value) {
   }
 }
 
-function formatDelta(key, delta) {
-  const sign = delta > 0 ? '+' : '−';
-  const abs = Math.abs(delta);
+/** + means the boot on the inside of the new turn changed over later than the other one (report.py). Below 10 ms there is no direction to speak of. */
+export function lagDirection(value) {
+  const ms = Math.round(Number(value) * 1000);
+  return ms >= 10 ? S.day.lagInside : ms <= -10 ? S.day.lagOutside : '';
+}
+
+/** What it was before, in words. Differences are written only where a sign cannot be misread; lag and shares name the earlier value. */
+function changeText(key, value, delta) {
+  const amount = Math.abs(delta), sign = delta > 0 ? '+' : '−';
   switch (key) {
     case 'turn_duration_s':
-      return `${sign}${abs.toFixed(1)} s`;
+      return `${sign}${amount.toFixed(1)} s ${S.day.comparedToEarlier}`;
+    case 'speed_mps':
+      return `${sign}${amount.toFixed(1)} m/s ${S.day.comparedToEarlier}`;
     case 'edge_travel_deg':
     case 'wedge_deg':
     case 'lr_edge_diff_deg':
-      return `${sign}${Math.round(abs)}°`;
-    case 'speed_mps':
-      return `${sign}${abs.toFixed(1)} m/s`;
-    case 'rhythm_cv':
-    case 'inside_ski_slope':
-      return `${sign}${abs.toFixed(2)}`;
-    case 'boot_lag_s':
-      return `${sign}${Math.round(abs * 1000)} ms`;
-    default:
-      return `${sign}${abs.toFixed(1)}`;
+      return `${sign}${Math.round(amount)}° ${S.day.comparedToEarlier}`;
+    default: {
+      const before = value - delta, way = key === 'boot_lag_s' ? lagDirection(before) : '';
+      return S.day.earlierWas(formatMetricValue(key, before) + (way ? `, ${way}` : ''));
+    }
   }
 }
 
@@ -157,66 +159,39 @@ export function buildRunMetrics(report, earlierReports = []) {
     }
 
     const val = Number(m.value);
-    const valForDelta = key === 'boot_lag_s' ? Math.abs(val) : val;
+    const change = report?.changes?.[key];
+    const level = report?.levels?.[key];
+    const said = [];
+    let moved = false;
 
-    // Collect valid earlier values from the skier's own comparable runs
-    const earlierVals = [];
-    let skippedMount = false;
-    for (const prev of earlierReports) {
-      if (!areComparable(report, prev, key)) {
-        skippedMount = true;
-        continue;
+    // A level that is there in every run never shows as a change, so it is said first: the coach may be speaking about it.
+    // Whether this run itself still shows it is decided in one place, analysis/metrics.py level(); the coach reads the same state.
+    const present = level?.state === 'present';
+    if (present) said.push(S.day.levelPresent(formatMetricValue(key, level.value), level.runs?.length || 1));
+    if (change?.state) {
+      if ((change.state === 'up' || change.state === 'down') && Number.isFinite(Number(change.delta))) {
+        said.push(changeText(key, val, Number(change.delta)));
+        moved = true;
+      } else if (!said.length) {
+        said.push(change.state === 'same' ? S.day.steadyTag : change.reason || S.day.baselineTag);
       }
-      const pm = prev?.metrics?.[key];
-      if (!pm || !pm.valid || pm.value === null || !Number.isFinite(Number(pm.value))) continue;
-      if (pol.policy === 'flat' && prev.reference !== 'flat') continue;
-      earlierVals.push(key === 'boot_lag_s' ? Math.abs(Number(pm.value)) : Number(pm.value));
+    } else if (!said.length && level?.state) {
+      said.push(level.state === 'absent' ? S.day.steadyTag : level.reason || S.day.trendNote);
+    } else if (!said.length) {
+      // A report without comparisons (turn count and radius never have one): the skier's own earlier runs, as they are here
+      const same = earlierReports.filter((r) => areComparable(report, r, key));
+      const values = same.filter((r) => pol.policy !== 'flat' || r.reference === 'flat').map((r) => r?.metrics?.[key]).filter((x) => x?.valid && Number.isFinite(Number(x.value ?? NaN))).map((x) => Number(x.value));
+      const delta = values.length ? val - median(values) : 0;
+      if (pol.policy === 'trend' && values.length < 2) said.push(S.day.trendNote);
+      else if (!values.length) said.push(same.length < earlierReports.length ? S.day.diffMountNote : S.day.baselineTag);
+      else if (pol.mdc === null) said.push(S.day.earlierWas(formatMetricValue(key, median(values))));
+      else if (Math.abs(delta) >= pol.mdc) { said.push(changeText(key, val, delta)); moved = true; }
+      else said.push(S.day.steadyTag);
     }
-
-    let comparison = '';
-    let meaningful = false;
-    const repChange = report?.changes?.[key];
-    const repLevel = report?.levels?.[key];
-
-    if (repChange && repChange.state) {
-      if ((repChange.state === 'up' || repChange.state === 'down') && Number.isFinite(Number(repChange.delta))) {
-        comparison = `${formatDelta(key, Number(repChange.delta))} ${S.day.comparedToEarlier}`;
-        meaningful = true;
-      } else if (repChange.state === 'same') {
-        comparison = S.day.steadyTag;
-      } else if (repChange.reason) {
-        comparison = repChange.reason;
-      } else {
-        comparison = S.day.baselineTag;
-      }
-    } else if (repLevel && repLevel.state) {
-      if (repLevel.state === 'present' && Array.isArray(repLevel.runs) && repLevel.runs.length) {
-        comparison = `Seen across ${repLevel.runs.length} runs`;
-        meaningful = true;
-      } else if (repLevel.state === 'absent') {
-        comparison = S.day.steadyTag;
-      } else if (repLevel.reason) {
-        comparison = repLevel.reason;
-      } else {
-        comparison = S.day.trendNote;
-      }
-    } else if (pol.policy === 'trend' && earlierVals.length < 2) {
-      comparison = S.day.trendNote;
-    } else if (!earlierVals.length) {
-      comparison = skippedMount ? S.day.diffMountNote : S.day.baselineTag;
-    } else if (pol.mdc !== null) {
-      const base = median(earlierVals);
-      const delta = valForDelta - base;
-      if (Math.abs(delta) >= pol.mdc) {
-        comparison = `${formatDelta(key, delta)} ${S.day.comparedToEarlier}`;
-        meaningful = true;
-      } else {
-        comparison = S.day.steadyTag;
-      }
-    } else {
-      const base = median(earlierVals);
-      comparison = `Earlier median ${formatMetricValue(key, base)}`;
-    }
+    const way = key === 'boot_lag_s' ? lagDirection(val) : '';
+    const about = key === 'inside_ski_slope' ? S.day.ofOutside : way && way[0].toUpperCase() + way.slice(1);
+    const comparison = [about, ...said].filter(Boolean).join('. ');
+    const meaningful = pol.use === 'technique' && (moved || present); // what only describes the run is never highlighted
 
     rows.push({
       key,

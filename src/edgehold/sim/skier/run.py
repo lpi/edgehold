@@ -56,7 +56,7 @@ def run(intent, core="fast", speed=7.0, slope=8.0, T=15.0, dt=1 / 416, snow="rec
     snow = SNOWS[snow] if isinstance(snow, str) else snow
     first = start(terrain, speed, (intent.heading if intent.plan == "traverse" else 0.0) if heading is None else heading, intent, P)
     fast = core == "fast"
-    b = FastBody(terrain, ski, snow, P, *first) if fast else Body(cores(core, ski, snow, terrain, nodes, **options), P, *first)
+    b = FastBody(terrain, ski, snow, P, *first, **options) if fast else Body(cores(core, ski, snow, terrain, nodes, **options), P, *first)
     ctl = Control(intent, terrain, ski, snow, P.m_trunk + 2 * P.m_boot + 2 * ski.mass, np.random.default_rng(seed), gains)
     if intent.plan == "traverse":  # already leaning uphill
         r = b.p[0] - (b.p[1] + b.p[2]) / 2

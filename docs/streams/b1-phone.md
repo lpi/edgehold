@@ -1,5 +1,7 @@
 # b1-phone: the iPhone side
 
+> **Added by [b2-page](b2-page.md):** the library is kept in the order of skiing, example recordings stay out of every history, a deletion names its recordings, and half a recording goes to the coach as waiting. The page side also has faster tests in `webengine/test/page.mjs`.
+
 **No real Smart Band has been connected, and the iPhone app has never been compiled.** What follows was tested on Linux.
 Start here: [ios/README.md](../../ios/README.md) for the Mac and the first band test, [webengine/README.md](../../webengine/README.md) for the analysis in a browser.
 

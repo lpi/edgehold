@@ -1,4 +1,4 @@
-"""Figures for docs/streams/b1-val-snow.md. python validation/predictions/plots.py plate|grooves"""
+"""Figures for docs/streams/b1-val-snow.md and b2-val-snow.md. python validation/predictions/plots.py plate | grooves DATE"""
 import csv
 import math
 import pathlib
@@ -40,12 +40,12 @@ def plate():
     fig.savefig(HERE / "plate_evidence.png", dpi=130)
 
 
-def grooves():
-    files = [c for c in "ab" if (HERE / f"grooves_{c}.csv").exists()]
-    snows, names = ("race", "recreational", "spring"), {"plateau": "ceiling as in the simulator", "plate": "ceiling from plate tests", "none": "no ceiling"}
+def grooves(date):
+    files = [c for c in "ab" if (HERE / f"grooves_{c}_{date}.csv").exists()]
+    snows, names = ("race", "recreational", "spring"), {"plateau": "ceiling as in the simulator", "filed": "ceiling from plate tests", "none": "no ceiling"}
     fig, ax = plt.subplots(len(files), 3, figsize=(9.5, 3.4 * len(files) + 0.6), squeeze=False, sharex=True, layout="constrained")
     for i, c in enumerate(files):
-        rows = list(csv.DictReader(l for l in open(HERE / f"grooves_{c}.csv") if l[0] != "#"))
+        rows = list(csv.DictReader(l for l in open(HERE / f"grooves_{c}_{date}.csv") if l[0] != "#"))
         for j, s in enumerate(snows):
             for col, (r, label), dx in zip(LINE, names.items(), (-0.8, 0, 0.8)):
                 g = [x for x in rows if x["snow"] == s and x["reading"] == r and x["load_N"] == "900" and x["depth_mm"]]
@@ -56,8 +56,8 @@ def grooves():
     fig.supxlabel("edge angle, degrees", color=SOFT, fontsize=9)
     fig.supylabel("groove depth under the boot, mm", color=SOFT, fontsize=9)
     fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=3, frameon=False, title="Predicted depth of a carved groove, 900 N on one ski. Bars: snow and stiffness halved or doubled")
-    fig.savefig(HERE / "grooves.png", dpi=130)
+    fig.savefig(HERE / f"grooves_{date}.png", dpi=130)
 
 
 if __name__ == "__main__":
-    {"plate": plate, "grooves": grooves}[sys.argv[1]]()
+    {"plate": plate, "grooves": grooves}[sys.argv[1]](*sys.argv[2:])

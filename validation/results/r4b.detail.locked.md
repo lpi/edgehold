@@ -46,3 +46,12 @@ Other snows and the simple edge law, headline numbers, and how far they move the
 | race_052, core a | 0.011 | 0.055 | 0.081 | 0.046 | 0.400 | 0.011 |
 | race_twin, core a | 0.012 | 0.051 | 0.053 | 0.037 | 0.533 | 0.007 |
 | race, simple edge law | 0.014 | 0.068 | 0.071 | 0.039 | 0.778 | 0.023 |
+
+## Correction, 26 December 2026, by b1-val-skiing (no number above was changed, nothing was scored again)
+
+- The line "nothing fitted to these runs" at the top is wrong. **No snow number** was fitted. But the loader solves the suit's clock error, its north and three angles per foot for each run, from that run's whole satellite track,
+  and D1, E1, E2 and E3 went through it too. The clock shifts found by r-data's review are +138 ms on E2 and +259 ms on E3.
+- The simulated skier is given the attitude of the real boots all along, so the timing of the turns is mostly given and not predicted.
+- The real first and last quarters depend on the clock repair. With the file's own sync, skier E's first-half error is 0.061 instead of 0.049 (r-data). The group misses either way.
+- Skier D's real numbers above cover only the 7 turns the simulated skier finished. Over all 15 turns the real total is 0.167 and the last quarter 0.043 (r-data). Against those, the total error would be 0.021 and not 0.007,
+  and the last-quarter error 0.048 and not 0.068. CRITERIA.md asks for the same turns, so the recorded values stand.

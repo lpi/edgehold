@@ -32,12 +32,12 @@ The band test works without anything else. For the Runs tab, run `ios/prepare.sh
 ## First test: one Smart Band 10
 
 1. Pair the band with the **Mi Fitness** app on the iPhone and let it finish. The band makes its login key only there. Do not install a firmware update if you can avoid it: the raw stream is not an official feature.
-2. Get the key. On the iPhone: Files, On My iPhone, hold **Mi Fitness**, Compress, AirDrop the .zip to the Mac. On the Mac: `python3 ios/band_key.py "Mi Fitness.zip"`. Copy the 32 characters; with the same Apple Account on both, you can paste on the iPhone.
-   Delete the .zip on both: it also holds health data.
+2. Get the key. On the iPhone: Files, Browse, On My iPhone, **Mi Fitness**, **MHWCahe** (spelled like that), the folder with a long number. Hold **VirtualDevice_registerList**, Compress, AirDrop the .zip to the Mac.
+   On the Mac: `python3 ios/band_key.py VirtualDevice_registerList.zip`. Copy the 32 characters; with the same Apple Account on both, you can paste on the iPhone. Delete the .zip on both.
 3. Close Mi Fitness completely (swipe it away). Two apps cannot talk to the band at once.
-4. In Edgehold, tab **Band test**: choose the band in the list, choose the boot, paste the key, Save.
+4. In Edgehold, tab **Band test**, "Add a band": choose the band in the list, choose the boot, paste the key, "Save this band".
 5. **Start the test.** The line should go "Searching", "Connected, logging in", "Receiving", then "100 acc/s, 100 gyro/s". The band shows a workout meanwhile; that is how the stream is opened.
-6. For ten minutes: one minute lying still, then turn it slowly about each axis, then knock it hard on a table a few times. Lock the phone for part of the time.
+6. For ten minutes, with the phone locked for part of the time. What to do in which minute, and how to get the full report from the `.csv`: [band-desk.md](../docs/streams/band-desk.md), step 6.
 7. **Stop**, then **Share files** to your own computer. Keep the files to yourself: please do not post recordings, reports or keys. An issue with the measured rate, range and gaps, typed in, is enough.
 
 | It says | Meaning |
@@ -46,13 +46,15 @@ The band test works without anything else. For the Runs tab, run `ios/prepare.sh
 | "The key does not fit" | Resetting or pairing again changes the key. Read it again |
 | "Look at the band" | Accept the connection on its screen |
 | No band in the list | Bluetooth permission; or the band is not paired with this iPhone |
+| "The band started over, logging in again" | Nothing to do. It costs a second or two. After the fourth time the app connects anew |
 | "No motion data" | Login works but the stream does not open. This is the unproven step. The report lists what the band sent instead; tell us in words |
 
 The report answers what nobody knows yet: true rate, unit of the time stamps, gaps, the largest value before the sensor clips, and whether the gyro speaks rad/s. The `.skr` uses 32 g and 4000 °/s as file range; that is not a fact about the band.
 
 ## The rest of the app
 
-1. **Example.** Tab Runs, Sensors: switch the example on, the band off. Press **Record**, wait 20 seconds, press **Review**. A run with 5 turns should appear.
+1. **Example.** It is off at the start. Tab Runs, Sensors: switch the bands off and the example on. Press **Record**, wait 20 seconds, press **Review**. A run with a few turns should appear, marked as an example. It is drawn,
+   not skied, and never becomes one of your runs. It ends by itself when a real sensor is switched on.
 2. **Engine times.** Sensors, "Show the engine test page", "Analyse the test recording". Write down start time, analysis time and memory.
 3. **Pocket test.** Record with the band for an hour with the phone locked in a pocket and music playing, then look for gaps in the report.
 
@@ -92,6 +94,7 @@ sensor ── SensorSource ──► Recorder ──► day_001.skr, day_002.skr
 
 - A new sensor type is one class behind `SensorSource` (`Source.swift`). If it keeps its own copy of the data, it may let go of it only in `persisted()`.
 - **Review** closes the current file and starts the next, so each analysis stays short. A file is also closed after 10 minutes at the next long stop, and after 30 minutes in any case; a run that is cut there counts as two.
+- Band samples are written about a second late, and the first ones after ten seconds: only the samples that follow show whether a late time stamp was a loss. Review and Stop write what is waiting.
 - Data that a boot delivers late goes into the file where it belongs. Until it has come, or for at most 15 minutes, the card says that it is waiting.
 - The web view gets its files from `edgehold://app/…`, handled inside the app. There is no server, and the content policy forbids every other address.
 

@@ -1,6 +1,6 @@
 {
  "id": "r1.tangent",
- "value": 0.00013711860902015628,
+ "value": 0.000503350783295876,
  "data": "none",
  "fitted": [],
  "baselines": {},
@@ -11,10 +11,19 @@
  "split": "none",
  "crashed": false,
  "verdict": "PASS",
+ "passed_too": [],
  "limit": 0.001,
  "op": "<=",
  "kind": "verification",
- "commit": "f1c7226fe9dd",
+ "commit": "515068f8cd6b9b48a652dd4e4c8758e5b0342fa6",
  "command": "python -m edgehold validate r1.tangent",
- "seconds": 484.8
+ "seconds": 499.5,
+ "history": [
+  {
+   "value": 0.00013711860902015628,
+   "verdict": "PASS",
+   "commit": "f1c7226fe9dd",
+   "spread": ""
+  }
+ ]
 }

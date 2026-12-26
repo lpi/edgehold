@@ -4,7 +4,12 @@ import EdgeholdCore
 
 /// Owns the recorder and the sensors. Everything here runs on `queue`, whatever the screen or the web page does: a page that hangs or crashes cannot stop a recording.
 final class RecorderCore: @unchecked Sendable {
-    struct Wanted: Equatable { var boots = false, phone = false, example = false, bands = false; var any: Bool { boots || phone || example || bands } }
+    struct Wanted: Equatable {
+        var boots = false, phone = false, example = false, bands = false
+        var real: Bool { boots || phone || bands }
+        /// The example never plays beside a real sensor. The recorder enforces the same; here it keeps the switches honest.
+        var settled: Wanted { var w = self; if real { w.example = false }; return w }
+    }
 
     // Called on the main thread.
     var onStatus: @MainActor (String, String) -> Void = { _, _ in }
@@ -12,10 +17,11 @@ final class RecorderCore: @unchecked Sendable {
     var onFinished: @MainActor () -> Void = {}
     var onReports: @MainActor ([(String, String)]) -> Void = { _ in }
     var onNearby: @MainActor (UUID, String) -> Void = { _, _ in }
+    var onDetail: @MainActor (String) -> Void = { _ in }  // the system's own words for an error: for the log, never for the status line
     var savedBands: @Sendable () -> [BandBluetooth.Band] = { [] }
 
     private let queue = DispatchQueue(label: "edgehold.recorder", qos: .userInitiated), clock = HostClock()
-    private var recorder: Recorder?, problem: String?
+    private var recorder: Recorder?, problem: String?, detail = ""
     private var timer: DispatchSourceTimer?, ticks = 0
     private var bands: BandBluetooth?, finder: BandBluetooth?, boots: BootBluetooth?, phone: PhoneMotion?, place: PlaceSource?, example: ReplaySource?
 
@@ -27,17 +33,18 @@ final class RecorderCore: @unchecked Sendable {
         do {
             let r = try Recorder(folder: folder, now: { c.now() })
             r.onStatus = { [weak self] name, text in DispatchQueue.main.async { self?.onStatus(name, text) } }
+            r.onDetail = { [weak self] text in DispatchQueue.main.async { self?.onDetail(text) } }
             r.onFinished = { [weak self] in DispatchQueue.main.async { self?.onFinished() } }
             recorder = r
-        } catch { problem = "This phone cannot store recordings: \(error.localizedDescription)" }
+        } catch { problem = "This phone cannot store recordings. Is it full?"; detail = "\(error)" }
     }
 
     func with(_ work: @escaping @Sendable (Recorder) -> Void) { queue.async { if let r = self.recorder { work(r) } } }
 
     func start(_ w: Wanted) {
         queue.async { [self] in
-            guard let r = recorder else { return tell(false, problem) }
-            do { try r.startDay() } catch { return tell(false, "Recording did not start: \(error)") }
+            guard let r = recorder else { log(detail); return tell(false, problem) }
+            do { try r.startDay() } catch { log("\(error)"); return tell(false, "Recording did not start. Is this phone full?") }
             r.event(Event(hostNs: clock.now(), kind: .runStart))
             use(w)
             timer?.cancel()
@@ -78,6 +85,7 @@ final class RecorderCore: @unchecked Sendable {
 
     private func nearby(_ id: UUID, _ name: String) { DispatchQueue.main.async { self.onNearby(id, name) } }
     private func reports(_ l: [(String, String)]) { DispatchQueue.main.async { self.onReports(l) } }
+    private func log(_ words: String) { DispatchQueue.main.async { self.onDetail(words) } }
     private func tell(_ on: Bool, _ words: String?) { DispatchQueue.main.async { self.onRecording(on, words) } }
 
     private func beat() {
@@ -93,9 +101,11 @@ final class RecorderCore: @unchecked Sendable {
 
     private func use(_ w: Wanted) {
         guard let r = recorder else { return }
-        // Location first: it gives speed, and it is what keeps the app alive with the screen off.
-        if w.any, place == nil { let s = PlaceSource(queue: queue, clock: clock); place = s; r.add(s) }
-        if !w.any, let s = place { r.remove(s); place = nil }
+        let w = w.settled
+        if !w.example, let s = example { r.remove(s); example = nil }  // before the first real sensor, which would end it anyway
+        // Location first: it gives speed, and it is what keeps the app alive with the screen off. An example needs neither.
+        if w.real, place == nil { let s = PlaceSource(queue: queue, clock: clock); place = s; r.add(s) }
+        if !w.real, let s = place { r.remove(s); place = nil }
         if w.boots, boots == nil { let b = BootBluetooth(queue: queue, clock: clock, recorder: r); boots = b; b.start() }
         if !w.boots, let b = boots { b.stop(); boots = nil }
         if w.bands, bands == nil { let b = BandBluetooth(queue: queue, clock: clock, recorder: r, bands: savedBands(), logs: folder.appendingPathComponent("raw", isDirectory: true)); bands = b; b.start() }
@@ -106,6 +116,5 @@ final class RecorderCore: @unchecked Sendable {
             let c = clock
             if let s = try? ReplaySource(d, now: { c.now() }) { example = s; r.add(s) }
         }
-        if !w.example, let s = example { r.remove(s); example = nil }
     }
 }

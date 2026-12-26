@@ -116,7 +116,8 @@ def test_broken_links(tmp_path):
     o = go(tmp_path, 60, Trouble(drop_link_at=(1015.0, 1030.0)))
     assert o.run.total["connected"] == 3 and o.take.count["disconnects"] == 3
     tm = decode.times(o.take)
-    assert tm.piece[-1] == 2 and o.band.open_sport is None
+    hole = np.diff(tm.index) > 1  # two holes on one clock, as long as the silences
+    assert tm.piece[-1] == 0 and len(tm.silences) == 2 and np.allclose(np.diff(tm.index)[hole], np.array(tm.silences) / tm.period, atol=1) and o.band.open_sport is None
     assert o.take.conn[-1] == 3
 
 

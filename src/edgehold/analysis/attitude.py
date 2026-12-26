@@ -4,14 +4,17 @@ How it works, one boot at a time:
 1. Gyro bias over time, from moments when the boot is truly still and from the run itself: the force on the boot, turned into a fixed frame and
    summed up, must equal gravity plus a velocity that points roughly where the ski points.
 2. The gyro is integrated inside each unbroken segment. Nothing crosses a gap.
-3. The ski's long axis is the one direction, fixed in the sensor, that stays in the snow surface while the ski turns. It is pooled over all data
-   given, and over the day through `mount`. Its sign: people lean INTO their turns while they move forwards, and mostly travel downhill.
+3. Only skiing teaches the mounting: stretches where the boot tips to the side slowly and in step with its turning rate, and where the phone, if it knows, says "faster than 3 m/s and not
+   climbing". Walking, lifts and queues in the same file are left out. That step also shows which side is left, and so which end is the toe.
+   The ski's long axis is the direction, fixed in the sensor, that stays in the snow surface while the ski turns. It is fitted together with a forward bend of the cuff that
+   grows with the tilt. With small tilts the two look alike, so the fit also knows that a ski points downhill by about the slope. Pooled over the day through `mount`.
 4. The snow plane at each moment is the plane that the long axis sweeps in the seconds around it. No sweep, no plane, no tilt.
 5. tilt = asin(n . y), y being the ski's left. Which way "left" points (a roll about the long axis) cannot be found from turns.
 
 What it cannot know, whatever the filter: a constant roll of the strap, cuff bend in step with heading, sideways cuff bend, the plane while going
 straight. reference "boot" puts zero at the middle of the range. That REMOVES a steady wedge and a true left/right difference. They are listed in
-quality["withheld"]; they are not zero. reference "flat" needs several still moments at opposite headings.
+quality["withheld"]; they are not zero. reference "flat" needs stops at opposite headings that hang together in one stretch of signal.
+If the sensor turns on the boot during a recording, the part before and the part after disagree, and the boots with each other: then nothing is given.
 """
 from __future__ import annotations
 
@@ -26,8 +29,7 @@ PRIOR = 0.06  # weight of the phone's slope beside the plane fit, see _slope_pri
 WIN = 4.0  # s, length of the windows in which the long axis must stay in one plane
 SPAN = 6.0  # s, full width of the bell in which the snow plane is fitted around each moment
 SKIRT = (2.5, 0.3)  # a bell this many times wider is mixed in, up to this weight, only where the narrow one sees too little change of heading
-STEEP = 40 * D  # the mean force over a window stands closer than this to the snow normal; steeper planes come from a wrong axis
-UNCLEAR = 10 * D  # two halves of the data that disagree by twice this about the long axis: no angles
+UNCLEAR, UNCLEAR_ALL = 15 * D, 30 * D  # a long axis less sure than this (95 %) gives no angles: in pitch, which spoils edge travel, and in any direction. Tilt does not mind a twist
 MIN_SWEEP = 0.03  # smaller in-plane eigenvalue: +-14 deg of sine-shaped heading change
 WORK_HZ = 25.0  # attitude is thinned to this rate for the fits; integration always uses every sample
 CHUNK = 30.0  # s, longest stretch over which one bias is assumed inside the velocity fit
@@ -37,6 +39,31 @@ WANDER = 0.4 * D  # rad, how far a "still" boot may still creep during a stop
 TRUST = 0.02  # the run-only bias was 4 to 8 times further from the resting bias than its formal error on 18 real ski-runs (docs/streams/b1-attitude.md)
 GAIN = 0.05  # how wrong the gyro scale may be. A 10 % gain error looks like 2.5 deg/s of bias about the ski's sideways axis, so the run alone must not claim to tell them apart
 SLIP = 2.5  # m/s, how far the boot's velocity may be from pointing along the ski
+# Which part of a recording is skiing. In a ski turn the boot tips to the side IN STEP with its turning rate, both slowly. Walking rocks it forwards and back, fast.
+SKI_WIN, SKI_WIN_SLOW, SKI_HOP = 8.0, 24.0, 2.0  # s
+SLOW_HZ = 0.8  # ski turns are slower than this, steps in ski boots mostly faster
+SKI = dict(step=0.35, share=0.7, tip=3 * D, yaw=4 * D)  # correlation of tilt and turning rate, share of the tilt that is slow, rms tilt, rms turning rate (rad/s)
+FAST, FIXES = 3.0, 11.0  # m/s, s: the phone's median speed over this long; single fixes are off by metres per second
+CLIMB = 0.7  # m/s upwards over 30 s: a lift
+SAME_LEFT = 35 * D  # windows whose "left" is further than this from the common one do not vote
+# The long axis: what is known besides "it stays in the snow"
+PLANE_SD, LOOKS = 1.5 * D, 4.0  # how far the axis really leaves the plane, and the most independent looks we claim: a bending cuff does not average out
+SLOPE, SLOPE_SD, SLOPE_SD_GNSS = 11 * D, 6 * D, 3.5 * D  # the ski points downhill by about the slope: assumed, and with the phone's height
+WINDING = 0.88  # the ski winds more than the track, so on average it points down a little less steeply than the track falls
+BEND, BEND_SD = 3 * D, 6 * D  # forward bend of the cuff at a usual peak tilt. Real shins against boot soles (suit, giant slalom): -5 to +18 deg
+STEP_SD = 1.5 * D  # forward bend in step with edge (not with its size): looks exactly like a twisted sensor, by this over the sine of the peak tilt
+LEFT_SD = 12 * D
+PULL = -0.1 * G  # below zero by more than tilt and offset errors explain. One real ski unit reached -0.15 to -0.3 g; every other real file stays above +0.1
+# Has the sensor moved? Smaller changes are what healthy real recordings show
+MOVED = np.array([11.5, 12.5, 12.5]) * D  # pitch, twist, roll, one boot against the other. How often they cry wolf: docs/streams/b2-attitude.md
+MOVED_ALONE = np.array([18.0, 15.0, 15.0]) * D  # the same with a single boot
+MOVED_AXIS = 12 * D  # the long axis against a carried mounting
+STAYED = 8 * D  # a sensor that turned by 20 deg does not look this much the same at rest
+DAY_ZERO = 3 * D  # how far the middle of the range may wander from run to run on a sensor that stays put
+TRAVEL_ERR = 4.0  # deg: edge travel less sure than this is not shown
+ROUND = 120 * D  # two stops at headings this far apart make a side slope cancel
+ONE_STOP = 30 * D  # the skier shuffles on the spot by less than this
+HOLE, HOLE_RATE, HOLE_ERR = 1.5, 10 * D, 25 * D  # s, rad/s, rad: a heading is carried over holes this short, at this error per second, up to this much
 WITHHELD = ("wedge_deg", "lr_edge_diff_deg", "peak_edge_deg")  # names of report.METRICS
 ALL_ANGLES = ["edge_travel_deg", "boot_lag_s", "inside_ski_slope", *WITHHELD]
 
@@ -215,15 +242,14 @@ def velocity_fit(t, R, F, x, speed=None, still=None, extra=None, sd=0.1):
 
 
 # ---------------------------------------------------------------- the ski's long axis
-def _tensors(R, t, f):
-    """Mean of R_ij R_kl over each window of WIN seconds, hop WIN / 2, and the direction of the mean force in the same frame. Even spacing assumed."""
+def _tensors(R, t, bend):
+    """Mean of C_ij C_kl over each window of WIN seconds, hop WIN / 2, with C = [R, bend R] (3 x 6), the middle sample of each window, and its length. Even spacing assumed."""
     n = int(round(WIN * (len(t) - 1) / (t[-1] - t[0])))
     if n < 8 or len(t) < n:
-        return np.zeros((0, 3, 3, 3, 3)), np.zeros((0, 3))
-    k = np.arange(0, len(t) - n + 1, max(1, n // 2))[:, None] + np.arange(n)
-    r = R.reshape(-1, 9)[k]
-    F = np.einsum("nij,nj->ni", R, f)[k].mean(1)
-    return (r.transpose(0, 2, 1) @ r / n).reshape(-1, 3, 3, 3, 3), _unit(F)
+        return np.zeros((0, 3, 6, 3, 6)), np.zeros(0, int), 0
+    a = np.arange(0, len(t) - n + 1, max(1, n // 2))
+    C = np.concatenate([R, bend[:, None, None] * R], 2).reshape(-1, 18)[a[:, None] + np.arange(n)]
+    return (C.transpose(0, 2, 1) @ C / n).reshape(-1, 3, 6, 3, 6), a + n // 2, n
 
 
 def _low_eigenvalues(S):
@@ -239,69 +265,68 @@ def _low_eigenvalues(S):
 
 
 def _axis_cost(M, a):
-    """(out-of-plane, in-plane) eigenvalues for every window (rows) and candidate axis (columns)."""
-    aa = (a[:, :, None] * a[:, None]).reshape(-1, 9)
-    M4 = M.transpose(0, 1, 3, 2, 4).reshape(-1, 9, 9)  # w, ik, jl
+    """(out-of-plane, in-plane) eigenvalues for every window (rows) and candidate (columns). a: (c, 6), the axis and the bend times the way it bends."""
+    aa = (a[:, :, None] * a[:, None]).reshape(len(a), -1)
+    M4 = M.transpose(0, 1, 3, 2, 4).reshape(len(M), 9, -1)  # w, ik, jl
     return _low_eigenvalues((M4 @ aa.T).transpose(0, 2, 1).reshape(len(M), len(a), 3, 3))
 
 
-def fit_axis(M, up=None, start=None, force=None):
-    """The unit vector a (sensor axes, sign open) whose track R a stays nearest to one plane per window. up: mean force direction in the sensor;
-    the long axis is within 45 deg of square to it. force: mean force of each window, which must stand within STEEP of square to that plane.
-    Returns (axis, median out-of-plane angle rad, windows used)."""
-    if not len(M):
-        return None, np.nan, 0
-    M = np.asarray(M)
-    cap, soft = np.sin(8 * D)**2, np.sin(4 * D)**2
+def fit_axis(M, dips, start, up, dip_sd, left=None, bend=(BEND, BEND_SD), looks=LOOKS):
+    """The ski's long axis in the sensor and the forward bend of the cuff, together.
 
-    def cost(a, k=slice(None)):
-        aa = np.einsum("wijkl,cj,cl->wcik", M[k], a, a, optimize=True)
-        lam, n = np.linalg.eigh(aa)
-        ok = lam[..., 1] >= MIN_SWEEP
-        if force is not None:
-            ok &= abs(np.einsum("wi,wci->wc", np.asarray(force)[k], n[..., 0])) > np.cos(STEEP)
-        return np.where(ok, np.minimum(lam[..., 0], cap), cap).mean(0)
+    The axis stays in one plane per window. With small tilts that alone cannot tell a cuff that bends with every turn from an axis that points up or down by a lot
+    (5 deg of bend at 20 deg of tilt look like 40 deg), so what else is known goes in: dips, one row per window as from _Boot.windows: a ski points
+    downhill by about the slope, on average, give or take dip_sd. left: the sensor's left as the turns show it. bend: expected size at a usual peak tilt and its sd.
+    Returns dict(axis, bend, cov 2x2 along (pitch, twist), residual, windows) or None."""
+    if len(M) < 2:
+        return None
+    M, a, K = np.asarray(M), _unit(np.asarray(start, float)), bend[0]
+    dips = np.mean(dips, 0)
+    U, Us, dip = dips[:3], dips[3:6], dips[6]
+    soft = np.sin(4 * D)**2
 
-    if start is None:
-        k = np.arange(400) + 0.5  # even spread of directions over half a sphere
-        z, ph = 1 - k / 400, np.pi * (1 + 5**0.5) * k
-        c = np.stack([np.sqrt(1 - z * z) * np.cos(ph), np.sqrt(1 - z * z) * np.sin(ph), z], 1)
-        if up is not None:
-            c = c[abs(c @ up) < np.sin(45 * D)]
-        starts = c[np.argsort(cost(c, slice(None, None, max(1, len(M) // 60))))[:6]]
-    else:
-        starts = [np.asarray(start, float)]
-    grid = np.array([(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)], float)
-    best = (np.inf, None, np.nan, 0)
-    for a in starts:
-        h, last = 0.02, np.inf
-        for _ in range(25):  # Newton on the sphere from a seven-point stencil
-            e1 = _unit(np.cross(a, np.eye(3)[np.argmin(abs(a))]))
-            E = np.stack([e1, np.cross(a, e1)])
-            lo, mid = _axis_cost(M, _unit(a + h * grid @ E))
-            w = np.where(mid[:, :1] >= MIN_SWEEP, 1 / (1 + np.maximum(lo[:, :1], 0) / soft)**2, 0)
-            if w.sum() == 0:
-                break
-            J = (w * lo).sum(0) / w.sum()
-            g = np.array([J[1] - J[2], J[3] - J[4]]) / (2 * h)
-            xx, yy = (J[1] + J[2] - 2 * J[0]) / h**2, (J[3] + J[4] - 2 * J[0]) / h**2
-            xy = (J[5] + J[6] - J[1] - J[2] - J[3] - J[4] + 2 * J[0]) / (2 * h * h)
-            lam, V = np.linalg.eigh(np.array([[xx, xy], [xy, yy]]))
-            step = -V @ ((V.T @ g) / np.maximum(abs(lam), 1e-3))
-            size = np.linalg.norm(step)
-            step *= min(1, 0.2 / max(size, 1e-12))
-            a = _unit(a + step @ E)
-            if size < 2e-5 or size > 0.9 * last and size < 1e-3:
-                break
-            h, last = np.clip(size, 0.002, 0.02), size
-        if up is not None and abs(a @ up) > np.sin(55 * D):
-            continue
-        lo, mid = _axis_cost(M, a[None])
+    def frame(a):
+        z = _unit(up - (up @ a) * a)
+        return z, np.cross(z, a)
+
+    def vectors(p):  # p: (c, 3) steps along pitch, twist and bend
+        z, y = frame(a)
+        x = _unit(a + p[:, :1] * z + p[:, 1:2] * y)
+        zz = _unit(up - (x @ up)[:, None] * x)
+        return x, np.hstack([x, (K + p[:, 2:]) * zz])
+
+    def rest(p):
+        x, v = vectors(p)
+        c = ((v[:, :3] @ U + v[:, 3:] @ Us + dip) / dip_sd)**2 + ((K + p[:, 2] - bend[0]) / bend[1])**2
+        return c if left is None else c + (x @ left / LEFT_SD)**2
+
+    h = 0.02
+    S = np.array([(0, 0, 0), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 1, 0), (-1, -1, 0), (1, 0, 1), (-1, 0, -1), (0, 1, 1), (0, -1, -1)], float) * h
+    last = np.inf
+    for _ in range(20):  # Newton from a stencil
+        lo, mid = _axis_cost(M, vectors(S)[1])
         use = mid[:, 0] >= MIN_SWEEP
-        J = cost(a[None])[0]
-        if use.any() and J < best[0]:
-            best = (J, a, float(np.arcsin(np.sqrt(np.median(np.maximum(lo[use, 0], 0))))), int(use.sum()))
-    return best[1:]
+        w = np.where(use, 1 / (1 + np.maximum(lo[:, 0], 0) / soft)**2, 0)
+        if use.sum() < 2:
+            return None
+        n = min(w.sum() / 2, looks)
+        J = n * (w @ lo) / w.sum() / PLANE_SD**2 + rest(S)
+        g = (J[1:7:2] - J[2:7:2]) / (2 * h)
+        H = np.diag((J[1:7:2] + J[2:7:2] - 2 * J[0]) / h**2)
+        for (i, j), k in zip(((0, 1), (0, 2), (1, 2)), (7, 9, 11)):
+            e = lambda q: J[1 + 2 * q] + J[2 + 2 * q]
+            H[i, j] = H[j, i] = (J[k] + J[k + 1] - e(i) - e(j) + 2 * J[0]) / (2 * h * h)
+        lam, V = np.linalg.eigh(H)
+        lam = np.maximum(abs(lam), 1.0)
+        step = -V @ ((V.T @ g) / lam)
+        size = np.linalg.norm(step)
+        step *= min(1, 0.15 / max(size, 1e-12))
+        a, K = vectors(step[None])[0][0], K + step[2]
+        if size < 1e-4 or size > 0.9 * last and size < 2e-3:
+            break
+        last = size
+    cov = 2 * (V / lam) @ V.T
+    return dict(axis=a, bend=float(K), cov=cov[:2, :2], residual=float(np.arcsin(np.sqrt(np.median(np.maximum(lo[use, 0], 0))))), windows=int(use.sum()))
 
 
 # ---------------------------------------------------------------- the snow plane
@@ -343,15 +368,17 @@ def snow_plane(X, up, fs, span=None, prior=None):
 class _Boot:
     """A stream with its segments integrated. Everything later works on the thinned copy."""
 
-    def __init__(self, stream, clocks, periods, speed=None):
+    def __init__(self, stream, clocks, periods, speed=None, gate=None, slope=None):
         self.s, self.side = stream, stream.side
         self.t, self.known, self.segment = _host_time(stream, clocks)
         c = np.flatnonzero(np.diff(self.segment)) + 1
         self.segs = [slice(a, b) for a, b in zip(np.r_[0, c], np.r_[c, len(self.t)])]
-        self.speed = speed
+        self.speed, self.gate, self.slope = speed, gate, slope
         self.still = still_moments(self.t, stream.acc, stream.gyro, self.segs)
         self.bias = _smooth_bias([(0.5 * (a + b), w, np.eye(3) / e**2) for a, b, w, e, _ in self.still])
-        self.periods = periods
+        self.periods = periods  # times of mount_changed. The phone repeats old ones in every file, so the mounting a file starts with need not be number 0
+        self.first = int(self.period(self.t[0]))
+        self.pulled = False  # True: this accelerometer cannot be trusted while skiing
         self.integrate()
 
     def integrate(self):
@@ -366,24 +393,119 @@ class _Boot:
             if T >= 2.0:
                 m = max(1, int(round((g.stop - g.start) / T / WORK_HZ)))
                 self.thin.append(np.arange(g.start, g.stop, m))
+        self.bend = np.zeros(len(self.t))  # shape of the cuff's forward bend: (tilt / usual peak)^2, once a tilt is known
+        self.find_skiing()
 
     def period(self, t):
         return np.searchsorted(self.periods, t, side="right")
 
+    def find_skiing(self):
+        """Mark the samples where the boot turns on skis, and note which way "left" is there. Turns of 6 s and more need longer windows: with half a turn in it a window
+        points anywhere. They are tried when the usual ones do not agree."""
+        self.skiing, self.rows = self._skiing(SKI_WIN)
+        share = _common_left(self.rows)[1]
+        if share < 0.75 and self.rows:
+            mask, rows = self._skiing(SKI_WIN_SLOW)
+            if _common_left(rows)[1] > share + 0.1:
+                self.skiing, self.rows = mask, rows
+
+    def _skiing(self, width):
+        """Needs no mounting: gravity seen by the sensor is the tilt, and in a ski turn it swings slowly and in step with the turning rate.
+        Returns the mask and rows (time, left (3), weight), one per window that looks like skiing."""
+        skiing, rows = np.zeros(len(self.t), bool), []
+        for i in self.thin:
+            T = self.t[i[-1]] - self.t[i[0]]
+            if T < width / 2:
+                continue
+            fs = (len(i) - 1) / T
+            F = np.einsum("nij,nj->ni", self.R[i], self.s.acc[i])
+            h = int(width / 2 * fs)
+            up = np.einsum("nji,nj->ni", self.R[i], _unit(_bell(F, 0.5 + 0.5 * np.cos(np.pi * np.arange(-h, h + 1) / (h + 1)))))
+            yaw = ((self.s.gyro[i] - self.bias(self.t[i])) * up).sum(1)
+            slow, turn = lowpass(up, fs, SLOW_HZ), lowpass(yaw, fs, SLOW_HZ)
+            n = min(len(i), int(width * fs))
+            starts = list(range(0, len(i) - n + 1, max(1, int(SKI_HOP * fs))))
+            if starts[-1] < len(i) - n:
+                starts.append(len(i) - n)
+            for a in starts:
+                k = slice(a, a + n)
+                u, w = slow[k] - slow[k].mean(0), turn[k] - turn[k].mean()
+                c = -(u.T @ w)
+                left = c / max(np.linalg.norm(c), 1e-12)  # tipped right (left side up) turns right (rate below 0)
+                tip, rate = u @ left, np.sqrt((w @ w) / n)
+                step = -(tip @ w) / max(np.sqrt((tip @ tip) * (w @ w)), 1e-12)
+                size = np.sqrt((tip @ tip) / n)
+                share = (u**2).sum() / max(((up[k] - up[k].mean(0))**2).sum(), 1e-12)
+                tm = self.t[i[a + n // 2]]
+                if step < SKI["step"] or share < SKI["share"] or size < SKI["tip"] or rate < SKI["yaw"] or self.gate is not None and not self.gate(tm):
+                    continue
+                rows.append((tm, left, step * size))
+                q = max(1, int(SKI_HOP * fs))  # the middle of the window, or up to the end of the stretch
+                skiing[i[0 if a == 0 else a + n // 2 - q]:i[len(i) - 1 if a + n >= len(i) else a + n // 2 + q] + 1] = True
+        return skiing, rows
+
     def windows(self, p):
-        """Tensors and mean force directions of all windows in mounting period p."""
-        M, force = [], []
+        """(tensors, times, dips) of all windows of skiing in mounting period p. Dips are what says how far the axis points below the horizon: mean direction of the force, mean bend x
+        force (both in the sensor), sine of the slope. Over a few turns the force averages to straight up; on drawn turns and real shins that was good to 2 deg, twice as
+        good as the up that fit_velocity finds, and it does not lean on the gyro staying true across a slip."""
+        M, tm, U = [], [], []
         for i in self.thin:
             i = i[self.period(self.t[i]) == p]
-            if len(i) > 2 and self.t[i[-1]] - self.t[i[0]] >= WIN * 0.95:
-                a, b = _tensors(self.R[i], self.t[i], self.s.acc[i])
-                M += list(a)
-                force += list(b)
-        return M, force
+            for a, b in _spans(self.skiing[i]):
+                j = i[a:b]
+                if len(j) > 2 and self.t[j[-1]] - self.t[j[0]] >= WIN * 0.95:
+                    m, k, n = _tensors(self.R[j], self.t[j], self.bend[j])
+                    if not n:
+                        continue
+                    M += list(m)
+                    tm += list(self.t[j[k]])
+                    u = np.einsum("nji,nj->ni", self.R[j], self.force[j])
+                    d = WINDING * np.sin(np.full(len(j), np.nan) if self.slope is None else self.slope(self.t[j]))
+                    c = np.vstack([np.zeros(7), np.cumsum(np.hstack([u, self.bend[j, None] * u, np.where(np.isfinite(d), d, np.sin(SLOPE))[:, None]]), 0)])
+                    U += list((c[k - n // 2 + n] - c[k - n // 2]) / n)
+        return M, tm, U
+
+    def shape_bend(self, axes):
+        """After a first axis: how the tilt runs, hence how a cuff that gives way under load would bend. Clipped at twice the usual peak."""
+        push = []
+        for p, ax in enumerate(axes):
+            if ax is None:
+                continue
+            y, z = _sides(ax["axis"], ax["up"])
+            for i, n, spread, fs, _ in _planes(self, p, ax):
+                h = max(1, int(0.25 * fs))
+                f = np.einsum("nij,nj->n", n[:, :, None] * self.R[i], self.s.acc[i])
+                push.append((np.convolve(f, np.ones(2 * h + 1) / (2 * h + 1), "same"))[(spread >= MIN_SWEEP) & self.skiing[i]])
+            parts = [(i, _roll(self.R[i], n, y, z)[0], (spread >= MIN_SWEEP) & self.skiing[i]) for i, n, spread, _, _ in _planes(self, p, ax)]
+            r = np.concatenate([r[ok] for _, r, ok in parts]) if parts else np.zeros(0)
+            if len(r) < 50:
+                continue
+            lo, hi = np.percentile(r, [5, 95])
+            ax["tip"] = (hi - lo) / 2  # usual peak tilt
+            for i, r, ok in parts:
+                v = np.interp(np.arange(len(r)), np.flatnonzero(ok), r[ok]) if ok.any() else np.full(len(r), (hi + lo) / 2)
+                full = np.arange(i[0], i[-1] + 1)
+                self.bend[full] = np.interp(full, i, np.minimum(((v - (hi + lo) / 2) / max(ax["tip"], 5 * D))**2, 2.0))
+        push = np.concatenate(push) if push else np.zeros(0)
+        self.pulls = len(push) > 200 and float(np.percentile(push, 1)) < PULL  # over half a second snow only pushes. If not, this accelerometer errs when it is shaken
+
+    def peaks(self, p, ax, y, z, parts=None):
+        """Peaks of the tilt while skiing in mounting period p, one list per unbroken stretch: (time, tilt about the given left, +1 right-hand or -1 left-hand)."""
+        out = []
+        for i, n, spread, fs, _ in _planes(self, p, ax) if parts is None else parts:
+            ok = (spread >= MIN_SWEEP) & self.skiing[i]
+            r = _roll(self.R[i], n, y, z)[0]
+            for a, c in _spans(ok):
+                if c - a > 2 * fs:
+                    v = np.unwrap(r[a:c])
+                    out.append(_swings(self.t[i[a:c]], v - 2 * np.pi * np.round(np.median(v) / (2 * np.pi)), fs))  # unwrap starts at the first sample, which may be a turn off
+        return out
 
     def mean_up(self, p):
         """Mean force direction in the sensor: roughly out of the boot, whatever the skier does."""
         m = self.period(self.t) == p
+        if (m & self.skiing).any():
+            m &= self.skiing
         return _unit(self.s.acc[m].mean(0)) if m.any() else np.array([0, 0, 1.0])
 
     def fit_velocity(self, axis_of, update=True):
@@ -432,10 +554,22 @@ class _Boot:
         """Axis per mounting period, bias and up, going round until they agree."""
         n = len(self.periods) + 1
         self.axes = [None] * n
+        self.fit_velocity(lambda t: None, update=False)  # only the direction of the mean force
         for k in range(3):
-            self.axes = [_axis_for(self, p, mount, self.axes[p], k == 2) for p in range(n)]
+            self.axes = [_axis_for(self, p, mount) for p in range(n)]
             of = lambda t: (self.axes[self.period(t)] or {}).get("axis")
             self.fit_velocity(of, update=k < 2)
+            self.shape_bend(self.axes)
+        self.pulled = self.pulls  # judged once, on an axis that is already good; on a poor one any force seems to pull
+        for _ in range(3):  # tilt, bend and axis go on settling after bias and up have
+            self.axes = [_axis_for(self, p, mount) for p in range(n)]
+            self.shape_bend(self.axes)
+        for ax in self.axes:
+            if ax is not None and "tip" not in ax:  # no skiing in this file itself
+                tips = [o.axes[o.first]["tip"] for o in self.pool if o.axes[o.first] and "tip" in o.axes[o.first]]
+                ax.update(dict(tip=float(np.median(tips))) if tips else {})
+            if ax is not None and not ax["given"]:
+                ax["err"] = _axis_error(ax)
         return self
 
 
@@ -477,6 +611,23 @@ def _speed(rec):
                               np.interp(x, t, v), np.nan)
 
 
+def _gate(rec):
+    """time -> may this be skiing, as far as the phone knows? The median speed over FIXES seconds must pass FAST and the height must not climb. True where it knows nothing."""
+    g = rec.gnss
+    g = g[np.isfinite(g[:, 4])] if len(g) else g
+    if len(g) < 5:
+        return None
+
+    def f(x):
+        k = abs(g[:, 0] - x) <= FIXES / 2
+        if k.sum() < 4:
+            return True
+        c = g[(abs(g[:, 0] - x) <= 15) & np.isfinite(g[:, 3])]
+        up = np.polyfit(c[:, 0] - x, c[:, 3], 1)[0] if len(c) > 10 and np.ptp(c[:, 0]) > 15 else 0.0
+        return bool(np.median(g[k, 4]) > FAST and up < CLIMB)
+    return f
+
+
 def _sides(x, up):
     """Left and base vectors for a long axis, taking `up` as roughly out of the boot. The roll about x is arbitrary."""
     y = _unit(np.cross(up, x))
@@ -488,17 +639,19 @@ def _roll(R, n, y, z):
     return np.arctan2(ns @ y, ns @ z), ns
 
 
-def _swings(roll, fs, least=12 * D):
-    """Heights of the peaks to either side of a tilt trace: (right-hand peaks, left-hand peaks)."""
+def _swings(t, roll, fs, least=12 * D):
+    """Peaks to either side of a tilt trace, in time order: (time, height, +1 right-hand or -1 left-hand)."""
     x = lowpass(roll, fs, min(2.0, 0.4 * fs))
     d = max(1, int(0.5 * fs))
-    return x[find_peaks(x, d, least)], x[find_peaks(-x, d, least)]
+    return sorted((float(t[i]), float(x[i]), k) for k in (1, -1) for i in find_peaks(k * x, d, least))
 
 
 def _middle(right, left):
     """Middle of the range from the peaks on both sides, and its standard error."""
-    if len(right) < 2 or len(left) < 2:
+    if not len(right) or not len(left):
         return np.nan, np.nan
+    if min(len(right), len(left)) < 2:
+        return 0.5 * (np.median(right) + np.median(left)), 4 * D  # one peak on a side: enough to go on, too little to judge the spread
     se = lambda v: 1.25 * 1.48 * np.median(abs(v - np.median(v))) / np.sqrt(len(v))
     return 0.5 * (np.median(right) + np.median(left)), 0.5 * float(np.hypot(se(right), se(left)))
 
@@ -510,12 +663,29 @@ def attitude(recording, clocks=None, mount=None, history=(), gnss=False):
     mounting over the day. history: earlier (recording, clocks) pairs to pool the long axis and the zero with, when no mount is given.
     gnss: use the phone's descent as a weak prior on the snow plane.
 
-    quality: numbers a reviewer can check (zero_err_deg is a 95 % figure, and for reference "boot" only says how well the middle repeats),
-    reasons (short sentences), withheld (names nobody may compute from this), mount (what learn_mount returns)."""
-    out = {}
-    for s, b in _each(recording, clocks, mount, history):
-        out[s.side] = _empty(s, b) if isinstance(b, str) else _attitude(b, recording if gnss else None)
-    return out
+    quality, all errors 95 %:
+      trust           "ok"; "unsure": a carried mounting does not fit, only travel may be shown; "no": reference is "none" and nothing may be shown
+      withheld        names of report.METRICS that nobody may compute from this
+      reasons         short sentences for the skier, the most important first
+      axis_err_deg    long axis in any direction. Large with small tilts. pitch_err_deg is the part that matters for tilt
+      travel_err_deg  what that does to edge travel. A sideways bend of the cuff, about +1 deg in our sensor model, comes on top and cannot be seen
+      zero_err_deg    for reference "boot" it only says how well the middle of the range repeats
+      slip_t, slip_deg    host time at which the sensor turned on the boot, good to 5 to 10 s, and by how much; None if nothing was seen. slip_checked: False if there was too
+                      little skiing to notice 20 deg
+      with mount=:    axis_shift_deg, zero_shift_deg against the carried mounting, each with its _err_deg. moved: the axis no longer fits. The zero is for the caller to
+                      judge over both boots, because a steady wedge moves it too
+      accelerometer_ok    False if it says that the snow pulled on the ski, which snow cannot do
+      skiing_s        seconds taken for skiing; bend_deg: fitted forward bend at a usual peak tilt; mount: what learn_mount returns, None if trust is "no"."""
+    out, mids = list(_each(recording, clocks, mount, history)), {}
+    for s, b in out:
+        if not isinstance(b, str):
+            mids[s.side] = np.vstack([np.zeros((0, 2)), *(_mids(b.peaks(p, ax, *_sides(ax["axis"], ax["up"]))) for p, ax in enumerate(b.axes) if ax)])
+    slips, told = _slips({s.side: b for s, b in out if s.side in mids}, mids)
+    return {s.side: _empty(s, b) if isinstance(b, str) else _attitude(b, recording if gnss else None, slips.get(s.side), told) for s, b in out}
+
+
+def _phone(rec):
+    return _speed(rec), _gate(rec), _descent(rec)
 
 
 def _each(recording, clocks, mount, history):
@@ -530,8 +700,8 @@ def _each(recording, clocks, mount, history):
             yield s, "Too few samples"
         else:
             ev = sorted(e["t_host_ns"] * 1e-9 for e in recording.events if e.get("type") == "mount_changed")
-            b = _Boot(s, clocks, np.array(ev), _speed(recording))
-            b.pool = [_Boot(h, c, np.zeros(0), _speed(r)) for r, c in history for h in r.streams
+            b = _Boot(s, clocks, np.array(ev), *_phone(recording))
+            b.pool = [_Boot(h, c, np.zeros(0), *_phone(r)) for r, c in history for h in r.streams
                       if h.side == s.side and h.head["place"] == s.head["place"] and h.gyro is not None and len(h.t) >= 16]
             for o in b.pool:
                 o.pool = []
@@ -554,35 +724,63 @@ def learn_mount(recordings, clocks=None):
 def _empty(s, why):
     nan = np.full(len(s.t), np.nan)
     return Attitude(s.side, s.t.copy(), nan, nan.copy(), s.segment, np.full(3, np.nan), "none", np.full(3, np.nan),
-                    dict(valid=0.0, reasons=[why], withheld=ALL_ANGLES, mount=None))
+                    dict(valid=0.0, reasons=[why], withheld=ALL_ANGLES, mount=None, trust="no", axis_err_deg=np.nan, travel_err_deg=np.nan, slip_t=None, slip_deg=0.0, slip_checked=False, accelerometer_ok=True, moved=False, skiing_s=0.0))
 
 
-def _axis_for(b, p, mount, before=None, last=True):
-    """Long axis for mounting period p, pooled with the day's earlier recordings while the mounting is still the first one."""
+def _common_left(rows):
+    """The "left" that most windows of skiing (rows of find_skiing) agree on, and their share by weight."""
+    if not rows:
+        return None, 0.0
+    L, w = np.array([r[1] for r in rows]), np.array([r[2] for r in rows])
+    near = L @ L.T > np.cos(SAME_LEFT)
+    k = near[np.argmax(near @ w)]
+    return _unit((L[k] * w[k, None]).sum(0)), float(w[k].sum() / w.sum())
+
+
+def _axis_for(b, p, mount):
+    """Long axis for mounting period p from its skiing, pooled with the day's earlier recordings (or taken from `mount`) in the period the file starts with. None: no skiing found."""
+    given = (mount or {}).get(b.side) if p == b.first else None
+    M, tm, U = b.windows(p)
+    rows = [r for r in b.rows if b.period(r[0]) == p]
     up = b.mean_up(p)
-    M, force = b.windows(p)
-    given = (mount or {}).get(b.side) if p == 0 else None
+    for o in b.pool if p == b.first and not given else ():
+        m, t, u = o.windows(o.first)
+        M, tm, U = m + M, [-np.inf] * len(t) + tm, u + U
+        if not rows and o.rows:  # the boot did not ski in this file: take "up" from one in which it did
+            up = o.mean_up(o.first)
+        rows = [r for r in o.rows if o.period(r[0]) == o.first] + rows
+    left, agree = _common_left(rows)
+    own = None
+    if left is not None:
+        dip_sd = SLOPE_SD if b.slope is None else SLOPE_SD_GNSS
+        stiff = b.s.head["place"] == "ski"  # no cuff, no bend: then every window counts
+        kw = dict(up=up, dip_sd=dip_sd, left=left, **(dict(bend=(0.0, 0.2 * D), looks=np.inf) if stiff else {}))
+        if stiff:
+            kw["dip_sd"] = 10 * D  # a ski is itself bent where the sensor sits, and the plane alone does better there
+        if b.pulled:
+            kw["dip_sd"] = 30 * D  # as good as unknown. On a cuff the axis then stays unsure, and that is right
+        own = fit_axis(M, U, np.cross(left, up), **kw)
+        if own is not None:
+            own.update(up=up, agree=agree, given=None, kw=kw, M=M, dips=U, tm=tm)
     if given:
-        a = np.array(given["axis"], float)
-        lo, mid = _axis_cost(np.array(M), a[None]) if M else np.zeros((2, 0, 1))
-        lo = lo[mid >= MIN_SWEEP]
-        return dict(axis=a, residual=float(np.arcsin(np.sqrt(max(np.median(lo), 0)))) if len(lo) else np.nan, windows=len(lo),
-                    err=given["axis_err_deg"] * D, up=up, given=given)
-    for o in b.pool if p == 0 else ():
-        a, f = o.windows(0)
-        M, force = a + M, f + force
-    a, res, n = fit_axis(M, up, None, force) if before is None or last else fit_axis(M, up, before["axis"], force)
-    if a is None or n < 2:
-        return None
-    err = np.nan
-    if last and n >= 8:  # interleaved quarters: half the difference between two halves of the data is an honest size of the error of the whole
-        pick = lambda v, k: [m for i, m in enumerate(v) if i // 4 % 2 == k]
-        h = [fit_axis(pick(M, k), up, None, pick(force, k))[0] for k in (0, 1)]
-        if h[0] is not None and h[1] is not None:
-            err = float(np.arccos(np.clip(abs(h[0] @ h[1]), 0, 1)) / 2)
-        else:
-            err = np.pi / 2
-    return dict(axis=a, residual=res, windows=n, err=err, up=up, given=None)
+        x = np.array(given["axis"], float)
+        return dict(axis=x, bend=given.get("bend_deg", 0.0) * D, cov=np.diag([given.get("pitch_err_deg", given["axis_err_deg"]) * D / 1.5, 0.0])**2, err=given["axis_err_deg"] * D, up=up, given=given, own=own,
+                    residual=own["residual"] if own else np.nan, windows=own["windows"] if own else 0)
+    if own is not None:
+        own["err"] = np.nan
+    return own
+
+
+def _pitch_error(ax):
+    """95 % error of the axis upwards or downwards, rad. The fit is more careful than it needs to be: against the truth the 95 % point lies at 1.4 of its sigmas (203 boots, drawn and
+    giant slalom motion, with and without Red)."""
+    return 1.5 * float(np.sqrt(ax["cov"][0, 0]))
+
+
+def _axis_error(ax):
+    """95 % error of the long axis. A bend in step with the edge looks like a twisted sensor, the more so the less the boot tips."""
+    twist = STEP_SD / np.sin(np.clip(ax.get("tip", 10 * D), 5 * D, 60 * D))
+    return 2 * float(np.sqrt(np.linalg.eigvalsh(ax["cov"] + np.diag([STEP_SD**2, twist**2]))[-1]))
 
 
 def _descent(rec):
@@ -613,7 +811,7 @@ def _slope_prior(X, up, slope, fs):
     return PRIOR * np.isfinite(slope)[:, None, None] * (np.eye(3) - n[:, :, None] * n[:, None])
 
 
-def _planes(b, p, x, rec=None):
+def _planes(b, p, ax, rec=None):
     """Snow plane along every thinned segment part of mounting period p: (sample indices, normal, spread). rec: use the phone's slope as well."""
     slope = None if rec is None else _descent(rec)
     for i in b.thin:
@@ -621,13 +819,15 @@ def _planes(b, p, x, rec=None):
         if len(i) < 8:
             continue
         fs = (len(i) - 1) / (b.t[i[-1]] - b.t[i[0]])
-        X = b.R[i] @ x
+        x = ax["axis"]
+        X = _unit(b.R[i] @ x + (ax["bend"] * b.bend[i])[:, None] * (b.R[i] @ _sides(x, ax["up"])[1]))
         prior = None if slope is None else _slope_prior(X, b.up[i], slope(b.t[i]), fs)
         n, spread = snow_plane(X, b.force[i], fs, prior=prior)
         yield i, n, spread, fs, X
 
 
-def _attitude(b, rec):
+def _attitude(b, rec, slip=None, told=False):
+    """slip, told: what _slips says about this boot."""
     s, T = b.s, len(b.t)
     tilt, heading = np.full(T, np.nan), np.full(T, np.nan)
     reasons, info, plane_up = [], [], []
@@ -636,60 +836,58 @@ def _attitude(b, rec):
             info.append(None)
             continue
         x, given = ax["axis"], ax["given"]
-        parts = list(_planes(b, p, x, rec))
-        # Which end is the toe? Skiers lean into their turns while moving forwards; and the sweep points downhill.
+        parts = list(_planes(b, p, ax, rec))
         y, z = _sides(x, ax["up"])
+        if given:
+            y, z = np.array(given["left"], float), np.cross(x, given["left"])
+        # Peaks of the tilt while skiing, and two signs that the toe points the right way: people lean into their turns while moving forwards, and mostly travel downhill
         lean = down = norm = weight = 0.0
-        for q, own in ((q, o) for o in [b, *(b.pool if p == 0 else ())] for q in (parts if o is b else _planes(o, 0, x))):
-            i, n, spread, fs, X = q
-            ok = spread >= MIN_SWEEP
-            if ok.sum() < 8:
-                continue
-            r, _ = _roll(own.R[i], n, y, z)
-            r = lowpass(np.where(ok, r, np.median(r[ok])), fs, min(2, 0.4 * fs)) - np.median(r[ok])
-            w = np.einsum("nij,nj->ni", own.R[i], own.s.gyro[i] - own.bias(own.t[i]))
-            w = lowpass((w * n).sum(1), fs, min(2, 0.4 * fs))
-            lean -= (r * w)[ok].sum()
-            norm += np.sqrt((r**2)[ok].sum() * (w**2)[ok].sum())
-            down -= (X * own.up[i]).sum(1)[ok].sum()
-            weight += ok.sum()
+        own_peaks = b.peaks(p, ax, y, z, parts)
+        peaks = [v for o in [b, *(b.pool if p == b.first else ())] for q in (own_peaks if o is b else o.peaks(o.first, ax, y, z)) for v in q]
+        for own in [b, *(b.pool if p == b.first else ())]:
+            for i, n, spread, fs, X in parts if own is b else _planes(own, own.first, ax):
+                ok = (spread >= MIN_SWEEP) & own.skiing[i]
+                if ok.sum() < 8:
+                    continue
+                r, _ = _roll(own.R[i], n, y, z)
+                q = lowpass(np.where(ok, r, np.median(r[ok])), fs, min(2, 0.4 * fs)) - np.median(r[ok])
+                w = np.einsum("nij,nj->ni", own.R[i], own.s.gyro[i] - own.bias(own.t[i]))
+                w = lowpass((w * n).sum(1), fs, min(2, 0.4 * fs))
+                lean -= (q * w)[ok].sum()
+                norm += np.sqrt((q**2)[ok].sum() * (w**2)[ok].sum())
+                down -= (X * own.up[i]).sum(1)[ok].sum()
+                weight += ok.sum()
         if not weight:
             info.append(None)
             continue
         lean, down = lean / max(norm, 1e-9), down / weight
-        if given is None and lean + np.clip(down / 0.2, -0.3, 0.3) < 0:
-            x, lean, down = -x, -lean, -down
-            y, z = _sides(x, ax["up"])
-            parts = [(i, n, k, fs, -X) for i, n, k, fs, X in parts]
-        if given is None and lean + np.clip(down / 0.2, -0.3, 0.3) < 0.3:  # leaning in is the strong sign, downhill the weak one
-            reasons.append("Not sure which way the toe points")
-        if ax["err"] > UNCLEAR:
-            reasons.append("The way the sensor sits on the boot is not clear yet: more turns needed")
-        # Zero
-        peaks = [[], []]
-        for q, own in ((q, o) for o in [b, *(b.pool if p == 0 else ())] for q in (parts if o is b else _planes(o, 0, x))):
-            i, n, spread, fs, X = q
-            r, _ = _roll(own.R[i], n, y, z)
-            ok = spread >= MIN_SWEEP
-            for a, c in _spans(ok):
-                if c - a > 2 * fs:
-                    for side, v in zip(peaks, _swings(np.unwrap(r[a:c]), fs)):
-                        side.extend(v)
-        peaks = [np.array(v) for v in peaks]
-        zero, zerr = _middle(*peaks)
-        ref = "boot"
-        flat = _flat(b, p, x, y, z)
-        if given is not None:
-            y, z = np.array(given["left"], float), np.cross(x, given["left"])
-            shift, zero = zero, 0.0
-            r0 = _middle(*[v - np.arctan2(_sides(x, ax["up"])[0] @ z, _sides(x, ax["up"])[0] @ y) for v in peaks])[0]
-            ref, zerr, shift = given["reference"], given["zero_err_deg"] * D / 2, r0
+        zero, zerr = _middle(np.array([v for _, v, k in peaks if k > 0]), np.array([v for _, v, k in peaks if k < 0]))
+        ref, middle, flat = "boot", 0.0, _flat(b, p, x, y, z)
+        shift = dict(zero_shift_deg=0.0, zero_shift_err_deg=np.nan, axis_shift_deg=0.0, axis_shift_err_deg=np.nan)
+        if given:
+            now, now_err = zero, zerr
+            zero, ref, zerr, middle = 0.0, given["reference"], given["zero_err_deg"] * D / 2, given.get("middle_deg", 0.0) * D
+            o = ax["own"]
+            shift.update(zero_shift_deg=(now - middle) / D, zero_shift_err_deg=2 * float(np.hypot(now_err, DAY_ZERO)) / D)
+            if o is not None:
+                shift.update(axis_shift_deg=float(np.arccos(np.clip(o["axis"] @ x, -1, 1))) / D, axis_shift_err_deg=float(np.hypot(_axis_error(dict(o, tip=ax.get("tip", 10 * D))), ax["err"])) / D)
         elif flat["ok"]:
+            middle = zero - flat["zero"]
             zero, zerr, ref = flat["zero"], flat["err"], "flat"
         elif not np.isfinite(zero):
             v = np.concatenate([_roll(b.R[i], n, y, z)[0][k >= MIN_SWEEP] for i, n, k, _, _ in parts])
             zero, zerr, ref = float(np.median(v)), np.nan, "none"
             reasons.append("Too few turns to both sides for a zero")
+        changed = shift["axis_shift_deg"] > max(shift["axis_shift_err_deg"], MOVED_AXIS / D)
+        if changed:
+            reasons.insert(0, f"The {s.side} sensor sits differently than before: was it clipped on again?")
+        trust = "ok"
+        if lean < 0.3 or ax["err"] > UNCLEAR_ALL or _pitch_error(ax) > UNCLEAR or not given and ax["agree"] < 0.6:
+            trust = "no"
+            reasons.append("The way the sensor sits on the boot is not clear yet: more turns needed")
+        elif changed:
+            trust = "unsure"
+        travel_err = _travel_error(b, p, ax, y, z)
         y, z = y * np.cos(zero) - z * np.sin(zero), z * np.cos(zero) + y * np.sin(zero)
         # Every sample
         good = []
@@ -704,16 +902,18 @@ def _attitude(b, rec):
             XX = b.R[full] @ x
             e1 = _unit(XX[0] - nn * (nn @ XX[0])[:, None])
             heading[full] = np.unwrap(np.arctan2((np.cross(nn, e1) * XX).sum(1), (e1 * XX).sum(1)))
-            good.append(spread[spread >= MIN_SWEEP])
-            plane_up.append(np.arccos(np.clip((n * b.up[i]).sum(1), -1, 1))[spread >= MIN_SWEEP])
+            ski = (spread >= MIN_SWEEP) & b.skiing[i]
+            good.append(spread[ski])
+            plane_up.append(np.arccos(np.clip((n * b.up[i]).sum(1), -1, 1))[ski])
         good = np.concatenate(good) if good else np.zeros(0)
-        info.append(dict(axis=x, left=y, reference=ref, residual_deg=ax["residual"] / D, windows=ax["windows"], axis_err_deg=ax["err"] / D,
-                         zero_err_deg=2 * zerr / D, lean_in=float(lean), downhill=float(down), swings=[len(v) for v in peaks],
-                         sweep=float(np.median(good)) if len(good) else 0.0, flat=dict(moments=flat["n"], err_deg=flat["err"] / D, why=flat["why"]),
-                         zero_shift_deg=shift / D if given is not None else 0.0))
+        sweep = float(np.median(good)) if len(good) else 0.0
+        tip = ax.get("tip", np.nan)
+        info.append(dict(axis=x, left=y, reference=ref, trust=trust, residual_deg=ax["residual"] / D, windows=ax["windows"], axis_err_deg=ax["err"] / D, pitch_err_deg=_pitch_error(ax) / D, bend_deg=ax["bend"] / D,
+                         travel_err_deg=travel_err / D, tip_deg=tip / D, zero_err_deg=2 * zerr / D, lean_in=float(lean), downhill=float(down), middle_deg=middle / D,
+                         swings=[sum(k > 0 for _, _, k in peaks), sum(k < 0 for _, _, k in peaks)], sweep=sweep, flat=dict(moments=flat["n"], err_deg=flat["err"] / D, why=flat["why"]), moved=bool(changed), **shift))
     live = [k for k in info if k]
     if not live:
-        e = _empty(s, "No turns with enough change of direction to find the ski and the snow")
+        e = _empty(s, "No linked ski turns found that show how the sensor sits")
         e.t, e.segment, e.bias = np.where(b.known, b.t, np.nan), b.segment, b.bias(b.t).mean(0)
         return e
     main = max(live, key=lambda k: k["windows"])
@@ -724,19 +924,128 @@ def _attitude(b, rec):
     valid = float(np.isfinite(tilt).mean())
     if ref != "flat":
         reasons.append("Zero is the middle of this boot's range: a steady wedge and a true left/right difference are removed, not measured")
+    if b.pulled:
+        reasons.append(f"The accelerometer of the {s.side} sensor reads forces that snow cannot give. Tilt rests on the gyro")
     if s.clipped.mean() > 0.001:
         reasons.append("Sensor hit its limit")
     plane_up = np.concatenate(plane_up) if plane_up else np.zeros(0)
-    if any(ax is not None and ax["err"] > UNCLEAR for ax in b.axes):
+    trust = min((k["trust"] for k in live), key=["no", "unsure", "ok"].index)
+    if slip:
+        trust = "no"
+        reasons.insert(0, "One of the two sensors seems to have moved during this recording" if slip["both"] else f"The {s.side} sensor seems to have moved during this recording")
+    if trust == "no":
         ref = "none"
-    q = {k: v for k, v in main.items() if k not in ("axis", "left", "reference")}
+    withheld = {"flat": ["peak_edge_deg"], "boot": list(WITHHELD), "none": ALL_ANGLES}[ref]
+    if trust == "unsure":
+        withheld = [n for n in ALL_ANGLES if n != "edge_travel_deg"]
+    if not main["travel_err_deg"] <= TRAVEL_ERR:
+        withheld = [*withheld, *(n for n in ("edge_travel_deg",) if n not in withheld)]
+    q = {k: v for k, v in main.items() if k not in ("axis", "left", "reference", "trust")}
     last = info[-1]
-    q.update(valid=valid, reasons=reasons, withheld=["peak_edge_deg"] if ref == "flat" else list(WITHHELD) if ref == "boot" else ALL_ANGLES,
+    q.update(valid=valid, reasons=reasons, withheld=withheld, trust=trust, slip_t=slip and slip["t"], slip_deg=slip["deg"] if slip else 0.0, slip_checked=told, accelerometer_ok=not b.pulled, skiing_s=float(sum(b.t[g[1]] - b.t[g[0]] for g in ((c.start + u, c.start + v - 1) for c in b.segs for u, v in _spans(b.skiing[c])))),
              still_moments=len(b.still), clipped=float(s.clipped.mean()), slope_deg=float(np.median(plane_up)) / D if len(plane_up) else np.nan,
              rate_hz=float(1 / np.median(np.diff(b.t))), mountings=len(b.axes),
-             mount=None if last is None or ref == "none" else dict(axis=last["axis"].tolist(), left=last["left"].tolist(), reference=last["reference"],
-                                                  axis_err_deg=last["axis_err_deg"], zero_err_deg=last["zero_err_deg"], windows=last["windows"]))
+             mount=None if last is None or ref == "none" else dict(axis=last["axis"].tolist(), left=last["left"].tolist(), reference=last["reference"], axis_err_deg=last["axis_err_deg"], pitch_err_deg=last["pitch_err_deg"],
+                                                                   zero_err_deg=last["zero_err_deg"], windows=last["windows"], bend_deg=last["bend_deg"], middle_deg=last["middle_deg"]))
     return Attitude(s.side, np.where(b.known, b.t, np.nan), tilt, heading, b.segment, main["axis"], ref, b.bias(b.t).mean(0), q)
+
+
+def _mids(spans):
+    """(time, middle) of every pair of neighbouring opposite peaks."""
+    return np.array([((a[0] + c[0]) / 2, (a[1] + c[1]) / 2) for v in spans for a, c in zip(v[:-1], v[1:]) if a[2] != c[2]]).reshape(-1, 2)
+
+
+def _reach(b, p, ax, y, z):
+    """Half the way from the 5 % to the 95 % point of the tilt while skiing, rad: moves like edge travel, and needs no peaks."""
+    r = [_roll(b.R[i], n, y, z)[0][(spread >= MIN_SWEEP) & b.skiing[i]] for i, n, spread, _, _ in _planes(b, p, ax)]
+    r = np.concatenate(r) if r else np.zeros(0)
+    return float(np.diff(np.percentile(r, [5, 95]))[0]) / 2 if len(r) > 50 else np.nan
+
+
+def _travel_error(b, p, ax, y, z):
+    """95 % error of edge travel that comes from the long axis: the tilt is worked out again with the axis pitched up and down by its error. A twist of the axis hardly matters."""
+    x, e = ax["axis"], _pitch_error(ax)
+    v = [_reach(b, p, dict(ax, axis=_unit(x + k * e * _sides(x, ax["up"])[1])), y, z) for k in (-1, 0, 1)]
+    return float(max(abs(v[0] - v[1]), abs(v[2] - v[1])))
+
+
+def _step(mids, t):
+    """How much the middle changes at time t, and its 95 % error. nan with fewer than three on a side."""
+    a, b = (mids[q, 1] for q in (mids[:, 0] < t, mids[:, 0] >= t))
+    if min(len(a), len(b)) < 3:
+        return np.nan, np.nan
+    return float(np.median(b) - np.median(a)), 2 * float(np.hypot(*[1.25 * 1.48 * np.median(abs(v - np.median(v))) / np.sqrt(len(v)) for v in (a, b)]))
+
+
+def _change(ax, mids, t):
+    """How the sensor sits after time t against before, rad: (pitch, its error), (twist, error), (roll, error), and the number of windows on the shorter side.
+    Pitch from the plain force, which needs no gyro across the slip. Twist from the long axis. Roll from the middle between right-hand and left-hand peaks."""
+    late = np.array(ax["tm"]) >= t
+    n = int(min(late.sum(), (~late).sum()))
+    out = np.full((3, 2), np.nan)
+    if n < 4:
+        return out, n
+    x = ax["axis"]
+    y = np.cross(_unit(ax["up"] - (ax["up"] @ x) * x), x)
+    M, U = np.array(ax["M"]), np.array(ax["dips"])
+    dip = [U[q, :3] @ x for q in (~late, late)]
+    out[0] = float(dip[0].mean() - dip[1].mean()), 2 * float(np.sqrt(sum(d.var() / (len(d) / 2) for d in dip)))  # neighbouring windows overlap by half
+    f = [fit_axis(M[q], U[q], x, **dict(ax["kw"], bend=(ax["bend"], 1 * D), left=None)) for q in (~late, late)]
+    if f[0] and f[1] and n >= 5:
+        out[1] = float((f[1]["axis"] - f[0]["axis"]) @ y), 2 * float(np.sqrt(f[0]["cov"][1, 1] + f[1]["cov"][1, 1]))
+    if n >= 5:
+        out[2] = _step(mids, t)
+    return out, n
+
+
+def _at_rest(b, ax, t):
+    """Change of the resting boot's pitch and roll at time t, rad; nan without a stop on both sides."""
+    a, c = ([q[4] for q in b.still if (q[0] >= t) == late] for late in (False, True))
+    if not a or not c:
+        return np.full(2, np.nan)
+    d = np.median(c, 0) - np.median(a, 0)
+    return np.array([-d @ ax["axis"], d @ np.cross(ax["up"], ax["axis"])])
+
+
+def _slips(boots, mids):
+    """Did a sensor turn on its boot during the recording? The part before is compared with the part after, at up to 16 places. What both boots share is the skier or the
+    slope, so with two boots only the difference counts; with one boot more is asked. boots: side -> solved _Boot. Returns side -> dict(t, deg, both) for those that moved
+    (t is good to about 5 s; both: the data do not say which of the two it was), and whether there was enough skiing to notice 20 deg in every direction."""
+    out, best, told = {}, 1.0, False
+    if not boots:
+        return out, told
+    for p in range(max(len(b.axes) for b in boots.values())):
+        ax = {k: b.axes[p] for k, b in boots.items() if b.axes[p] is not None}
+        ax = {k: a["own"] if a["given"] else a for k, a in ax.items()}
+        ax = {k: dict(a, **{n: [v for v, t in zip(a[n], a["tm"]) if np.isfinite(t)] for n in ("M", "dips", "tm")}) for k, a in ax.items() if a is not None}
+        ax = {k: a for k, a in ax.items() if len(a["tm"]) >= 8}
+        if not ax:
+            continue
+        tm = np.sort(max((a["tm"] for a in ax.values()), key=len))
+        for t in tm[4:-3:max(1, len(tm) // 16)] - WIN / 4:
+            c = {k: _change(a, mids[k], t) for k, a in ax.items()}
+            if min(n for _, n in c.values()) < 4:
+                continue
+            v = [q for q, _ in c.values()]
+            d = v[0][:, 0] - (v[1][:, 0] if len(v) == 2 else 0)
+            e = np.hypot(v[0][:, 1], v[1][:, 1] if len(v) == 2 else 0)
+            least = np.maximum([1.3, 1.0, 1.3] * e, MOVED if len(v) == 2 else MOVED_ALONE)  # the largest of 16 places: more than 2 sigma. The error of the twist is generous as it is
+            if any(b.pulled or b.s.head["place"] == "ski" for b in boots.values()):
+                d[0] = 0.0  # a ski bends under load just where the sensor sits, and a bad accelerometer reads anything: then pitch says nothing about a slip
+            rest = np.array([_at_rest(boots[k], a, t) for k, a in ax.items()])
+            if not abs(d[1]) > STAYED:  # a twist shows in the peaks but not at rest
+                d[[0, 2]] = np.where((abs(rest) < STAYED).all(0), 0.0, d[[0, 2]])  # standing, both sit as before
+            told |= bool(np.isfinite(d).all() and (least < 20 * D).all())
+            d = np.where(least < 25 * D, d, 0.0)  # a difference this unsure decides nothing, however large
+            score = np.nan_to_num(abs(d) / least)
+            k = int(np.argmax(score))
+            if score[k] > best:
+                best = score[k]
+                own = {side: abs(q[k, 0]) for side, (q, _) in c.items()}
+                far = max(own.values())
+                guilty = [side for side, q in own.items() if q > 0.6 * far]
+                out = {side: dict(t=float(t), deg=float(abs(d[k])) / D, both=len(guilty) == 2) for side in guilty}
+    return out, told
 
 
 def _spans(ok):
@@ -744,30 +1053,61 @@ def _spans(ok):
     return list(zip(e[::2], e[1::2]))
 
 
+def _chains(b, x):
+    """Heading of the ski carried from one unbroken stretch into the next across short holes. Returns (chain number, heading offset, its accumulated error) per stretch,
+    and a function giving the heading of sample i within its own stretch."""
+    def heading(i, u):
+        e1 = _unit(np.cross(u, np.eye(3)[np.argmin(abs(u))]))
+        X = b.R[i] @ x
+        return np.arctan2(np.cross(u, e1) @ X, e1 @ X)
+    chain, off, err = [0], [0.0], [0.0]
+    base = [b.up[(g.start + g.stop) // 2] for g in b.segs]
+    for k in range(1, len(b.segs)):
+        a, c = b.segs[k - 1], b.segs[k]
+        hole = b.t[c.start] - b.t[a.stop - 1]
+        q = max(1, int(0.2 / max(np.median(np.diff(b.t[c])), 1e-3))) if c.stop - c.start > 1 else 1
+        i, j = np.arange(max(a.start, a.stop - q), a.stop), np.arange(c.start, min(c.stop, c.start + q))
+        rate = [float(np.mean(((b.s.gyro[m] - b.bias(b.t[m])) * (b.R[m].transpose(0, 2, 1) @ u)).sum(1))) for m, u in ((i, base[k - 1]), (j, base[k]))]
+        e = err[-1] + hole * (abs(rate[1] - rate[0]) + HOLE_RATE)
+        if hole > HOLE or e > HOLE_ERR or not (b.known[a.stop - 1] and b.known[c.start]):
+            chain.append(chain[-1] + 1)
+            off.append(0.0)
+            err.append(0.0)
+        else:
+            chain.append(chain[-1])
+            off.append(off[-1] + heading(a.stop - 1, base[k - 1]) + hole * sum(rate) / 2 - heading(c.start, base[k]))
+            err.append(e)
+    return chain, off, lambda i, k: heading(i, base[k])
+
+
 def _flat(b, p, x, y, z):
-    """Roll zero from several still moments at opposite headings, so that the side slope cancels. The skier must stand with the skis flat on the snow;
-    nothing in the data proves that, so moments that disagree refuse the zero, and 1.5 deg is always added for stance."""
-    no = dict(ok=False, zero=np.nan, err=np.nan, n=0, why="Needs several still moments at opposite headings")
-    rows = []
+    """Roll zero from stops at opposite headings, so that the side slope cancels. A stop counts once, however long it is and however often the radio dropped out. Two
+    stops at least ROUND apart must hang together: same stretch, or holes so short that the heading survives, and no skiing in between. The skier must stand with the skis flat on the snow; nothing in
+    the data proves that, so stops that disagree refuse the zero, and 1.5 deg is always added for stance."""
+    no = dict(ok=False, zero=np.nan, err=np.nan, n=0, why="Needs stops at opposite headings")
+    if not b.still:
+        return no
+    chain, off, heading = _chains(b, x)
+    stops = []  # place, heading, seconds, seconds x roll
+    end, place = None, (0, 0)  # a place: one chain without skiing in it. The side slope is the same only there
     for a, c, _, _, up in b.still:
         if b.period(a) != p or b.period(c) != p:
             continue
-        i = np.searchsorted(b.t, 0.5 * (a + c))
-        X = b.R[i] @ x
-        u = b.up[i]
-        g = s0 = b.segment[i]
-        e = np.eye(3)[np.argmin(abs(u))]
-        e1 = _unit(np.cross(u, e))
-        rows.append((g, np.arctan2(np.cross(u, e1) @ X, e1 @ X), np.arctan2(up @ y, up @ z), c - a, s0))
-    # pieces of one stop at one heading are one moment
-    m = []
-    for r in rows:
-        if m and m[-1][0] == r[0] and abs(np.angle(np.exp(1j * (m[-1][1] - r[1])))) < 20 * D and abs(m[-1][2] - r[2]) < 3 * D:
-            continue
-        m.append(r)
-    if len(m) < 4:
+        i = min(np.searchsorted(b.t, 0.5 * (a + c)), len(b.t) - 1)
+        k = int(np.searchsorted([g.start for g in b.segs], i, side="right")) - 1
+        h, r, w = heading(i, k) + off[k], np.arctan2(up @ y, up @ z), c - a
+        place = chain[k], place[1] + (end is not None and bool(b.skiing[end:i].any()))
+        if stops and stops[-1][0] == place and abs(np.angle(np.exp(1j * (stops[-1][1] - h)))) < ONE_STOP:
+            stops[-1][2] += w
+            stops[-1][3] += w * r
+        else:
+            stops.append([place, h, w, w * r])
+        end = i
+    good = {c for c in {q[0] for q in stops} if max(abs(np.angle(np.exp(1j * (u[1] - v[1])))) for u in stops for v in stops if u[0] == v[0] == c) >= ROUND}
+    m = [(q[0], q[1], q[3] / q[2]) for q in stops if q[0] in good]
+    if len(m) < 3:
         return dict(no, n=len(m))
-    seg = sorted({r[0] for r in m})
+    seg = sorted(good)
     H = np.zeros((len(m), 1 + 2 * len(seg)))
     H[:, 0] = 1
     for k, r in enumerate(m):
@@ -777,7 +1117,7 @@ def _flat(b, p, x, y, z):
     P = np.diag(np.r_[0, np.full(H.shape[1] - 1, (2 * D / (8 * D))**2)])  # side slope 8 deg, scatter 2 deg
     C = np.linalg.pinv(H.T @ H + P)
     c = C @ H.T @ v
-    sd = max(np.sqrt(((v - H @ c)**2).sum() / max(len(m) - 3, 1)), 2 * D)
+    sd = max(np.sqrt(((v - H @ c)**2).sum() / max(len(m) - 3, 1)), 2 * D if len(m) > 3 else 2.5 * D)  # three stops leave nothing over that could disagree
     err = float(np.hypot(sd * np.sqrt(C[0, 0]), 1.5 * D))
     ok = err < 2.5 * D and sd < 4 * D
-    return dict(ok=ok, zero=float(c[0]), err=err, n=len(m), why="" if ok else "Still moments disagree or face the same way")
+    return dict(ok=ok, zero=float(c[0]), err=err, n=len(m), why="" if ok else "Stops disagree or face the same way")

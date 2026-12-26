@@ -1,24 +1,23 @@
 id,item,price,currency,url,opened,result
-A1,Xiaomi Smart Band 10,51.90,USD,https://us.smartprix.com/fitness_bands/xiaomi-smart-band-10-ppd1z7uvxa4m,2026-12-25,price comparison page; $51.90 at Amazon and $69.99 at Walmart
-A2,Waveshare ESP32-S3-Touch-AMOLED-2.06 with battery,31.99,USD,https://www.waveshare.com/esp32-s3-touch-amoled-2.06.htm,2026-12-25,maker's shop; add to cart offered
-R1,Seeed Studio XIAO nRF52840 Sense,15.90,USD,https://www.seeedstudio.com/Seeed-XIAO-BLE-Sense-nRF52840-p-5253.html,2026-12-25,in stock
-R2,"LiPo cell 3.7 V 350 mAh, 36 x 19.6 x 5.2 mm, with JST-PH plug",6.95,USD,https://www.adafruit.com/product/2750,2026-12-25,in stock
-R3,"JST-PH lead, 2 pins, male header, 200 mm",0.75,USD,https://www.adafruit.com/product/3814,2026-12-25,in stock
-R4,"Hammond 1551WHFLBK box, 60 x 35 x 22 mm, flanged lid",7.69,USD,https://www.digikey.com/en/products/detail/hammond-manufacturing/1551WHFLBK/16675377,2026-12-25,the shop refuses our script; price and 353 in stock come from a search result; the maker's drawing did open
-S1,Movesense HR2 sensor,99.00,EUR,https://www.movesense.com/product/movesense-sensor-hr2/,2026-12-25,in stock; price without VAT; page says business customers only
-S2,Axivity AX6 logger,199.00,GBP,https://axivity.com/products,2026-12-25,"listed at 199 to 209, no stock figure"
-M1,"PETG filament, 1 kg, or a printing service",18.99,USD,https://shop.polymaker.com/products/petg,2026-12-25,in stock
+A1,Xiaomi Smart Band 10,51.90,USD,https://us.smartprix.com/fitness_bands/xiaomi-smart-band-10-ppd1z7uvxa4m,2026-12-26,price comparison page; $51.90 at Amazon and $69.99 at Walmart
+R1,Seeed Studio XIAO nRF52840 Sense,15.90,USD,https://www.seeedstudio.com/Seeed-XIAO-BLE-Sense-nRF52840-p-5253.html,2026-12-26,price read again; in stock on 2026-12-25
+R2,"LiPo cell 3.7 V 350 mAh, 36 x 19.6 x 5.2 mm, with JST-PH plug",6.95,USD,https://www.adafruit.com/product/2750,2026-12-26,price read again; in stock on 2026-12-25
+R3,"JST-PH lead, 2 pins, male header, 200 mm",0.75,USD,https://www.adafruit.com/product/3814,2026-12-26,price read again; in stock on 2026-12-25
+R4,"Hammond 1551WHFLBK box, 60 x 35 x 22 mm, flanged lid",7.69,USD,https://www.digikey.com/en/products/detail/hammond-manufacturing/1551WHFLBK/16675377,2026-12-25,the shop refuses our script; price and 353 in stock come from a search result; the maker's drawing did open; NOT checked again: the shop refused us on 2026-12-26
+S1,Movesense HR2 sensor,99.00,EUR,https://www.movesense.com/product/movesense-sensor-hr2/,2026-12-26,price read again; in stock on 2026-12-25; price without VAT; page says business customers only
+S2,Axivity AX6 logger,199.00,GBP,https://axivity.com/products,2026-12-26,"listed at 199 to 209, no stock figure"
+M1,"PETG or ASA filament, 1 kg, or a printing service",18.99,USD,https://shop.polymaker.com/products/petg,2026-12-25,in stock; NOT checked again: the shop refused us on 2026-12-26
 M2,"M3 stainless bolts x 10 mm, nuts and washers, see list",,,,,any hardware shop; not priced
-M3,"Hook-and-loop strap, 20 mm wide, 200 mm long or more",3.50,GBP,https://shop.pimoroni.com/products/velcro-brand-one-wrap-reusable-ties-multi-colour-pack-of-5,2026-12-25,pack of 5 in stock; the page does not give the size: check it
+M3,"Hook-and-loop strap, 20 mm wide, 200 mm long or more",3.50,GBP,https://shop.pimoroni.com/products/velcro-brand-one-wrap-reusable-ties-multi-colour-pack-of-5,2026-12-25,pack of 5 in stock; the page does not give the size: check it; NOT checked again: the shop refused us on 2026-12-26
 M4,"Thin non-slip rubber sheet, 0.5 to 1 mm",,,,,any hardware shop; not priced
 M5,"Thin double-sided tape, not foam",,,,,any hardware shop; not priced
 M6,"Outdoor double-sided foam tape, about 1 mm thick, 25 mm wide",,,,,any hardware shop; not priced
-M7,"Cord, 2 to 3 mm, 10 m",,,,,any hardware or outdoor shop; not priced
+M7,"Cord, 2 to 3 mm, 2 m",,,,,any hardware or outdoor shop; not priced
 M8,"Thin foam sheet, 2 mm, and small silica gel bags",,,,,any craft shop; not priced
-T1,Multimeter,21.50,USD,https://www.sparkfun.com/digital-multimeter-basic.html,2026-12-25,page opened; stock not clear; any meter will do
-T2,"Digital angle gauge, Wixey WR300 Type 2",34.99,USD,https://wixey.com/anglegauge/,2026-12-25,maker's shop; buy button offered
+T1,Multimeter,21.50,USD,https://www.sparkfun.com/digital-multimeter-basic.html,2026-12-26,price read again; stock not clear; any meter will do
+T2,"Digital angle gauge, Wixey WR300 Type 2",34.99,USD,https://wixey.com/anglegauge/,2026-12-26,maker's shop; buy button offered
 T3,"Luggage scale, 50 kg",,,,,"about 11 to 18 USD in search results, pages did not open"
 T4,"Caliper with depth rod, and a 300 mm steel ruler",,,,,any hardware shop; not priced
 T5,Bright tape in two colours,,,,,any hardware shop; not priced
-T6,USB-A to USB-C data cable,2.95,USD,https://www.adafruit.com/product/4472,2026-12-25,in stock; most people own one
+T6,USB-A to USB-C data cable,2.95,USD,https://www.adafruit.com/product/4472,2026-12-26,price read again; in stock on 2026-12-25; most people own one
 T7,"Soldering iron, solder, flush cutters, small screwdrivers",,,,,the reader is assumed to own these

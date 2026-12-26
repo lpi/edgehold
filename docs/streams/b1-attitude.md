@@ -3,6 +3,9 @@
 Code: `src/edgehold/analysis/attitude.py` (numpy only), rungs `r5c_axis.py` and `r5e_suit.py`, tests and study in `tests/attitude/`.
 Written 25 December 2026. No sensor of ours has been on snow, and nowhere is there a boot sensor beside an angle reference.
 
+**Changed on 26 December by [b2-attitude](b2-attitude.md):** how the long axis is found (section 2, point 3), the flat reference, the check that the sensor has not moved, and the stated errors. The numbers below are those of
+round 1. The newer ones are in b2-attitude.md, section 4.
+
 ## 1. What you get
 
 ```python

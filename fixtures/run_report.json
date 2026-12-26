@@ -64,7 +64,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   },
   {
    "index": 1,
@@ -87,7 +88,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   },
   {
    "index": 2,
@@ -110,7 +112,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   },
   {
    "index": 3,
@@ -133,7 +136,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   },
   {
    "index": 4,
@@ -156,7 +160,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   },
   {
    "index": 5,
@@ -179,7 +184,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   },
   {
    "index": 6,
@@ -202,7 +208,8 @@
      "sd": null
     }
    },
-   "excluded": ""
+   "excluded": "",
+   "number": null
   }
  ],
  "traces": [
@@ -904,5 +911,10 @@
    "runs": [],
    "reason": "Needs a flat reference today"
   }
- }
+ },
+ "checks": [],
+ "descent": "",
+ "speed_change": [],
+ "bridged": [],
+ "height": []
 }

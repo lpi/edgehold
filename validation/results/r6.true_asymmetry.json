@@ -14,10 +14,12 @@
  "split": "none",
  "crashed": false,
  "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.0,
  "op": "<=",
  "kind": "verification",
- "commit": "5249bf01dc48",
+ "commit": "4f4445bbf1ba",
  "command": "python -m edgehold validate r6.true_asymmetry",
- "seconds": 43.6
+ "seconds": 0.0,
+ "history": []
 }

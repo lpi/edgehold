@@ -29,6 +29,6 @@ window.edgeholdPhone = { check: () => busy = (busy || Promise.resolve()).then(ch
 
 let saved = [];
 try { saved = await (await get('/library.json')).json(); } catch (e) { tell({ op: 'log', text: 'library: ' + e }); }
-restore(saved);
+restore(saved, { keeps: true });
 start().then(i => tell({ op: 'log', text: 'engine ' + JSON.stringify(i) }), e => tell({ op: 'log', text: 'engine: ' + e }));
 window.edgeholdPhone.check();

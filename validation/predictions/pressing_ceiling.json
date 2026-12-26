@@ -1,0 +1,12 @@
+{
+  "filed": "2026-12-26",
+  "by": "b2-val-snow",
+  "name": "race_plate",
+  "what": "Pressure a groomed racing piste can take from a ski base pressed into it. Candidate preset; no scored row uses it",
+  "law": "p(z) = min(H z, S(a)), S(a) = P (1 + pi/2 - a) under the base at edge a (rad); on the sidewall, whose face stands at pi/2 - a, S = P (1 + a)",
+  "H_Pa_per_m": 0.96e9,
+  "P_Pa": 0.80e6,
+  "fitted_on": "Federolf 2005, fig 68 only (racing piste, 8 runs, 20 to 60 deg, 1 to 19 mm deep), relative least squares, H and P free, rounded to two digits",
+  "sweep_P_Pa": [0.55e6, 1.1e6],
+  "status": "SEEN DATA. b1-val-snow had computed errors on Moessner fig 5 and Federolf fig 40 before this was filed. The commit fixes the numbers; it does not make the tests blind"
+}

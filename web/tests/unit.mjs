@@ -5,8 +5,9 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { S } from '../js/strings.js';
@@ -16,10 +17,15 @@ import {
   computeLagBrackets,
   contrastRatio,
   frameTurnPair,
+  pairTitle,
+  pickLag,
   reduceTrace,
+  tiltRange,
+  tiltTravel,
 } from '../js/trace.js';
 import { buildRunMetrics, RESEARCH_METRICS } from '../js/metrics.js';
 import { buildExportZip } from '../js/zip.js';
+import { contentId } from '../js/content-id.js';
 import { createExampleDay } from '../js/example-day.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -141,28 +147,56 @@ const statesPresent = new Set(ex.cards.map((c) => c.state));
 for (const st of ['warmup', 'steady', 'not_enough', 'focus', 'waiting']) {
   assert(statesPresent.has(st), `Example day missing state: ${st}`);
 }
-const r4 = ex.reports[3];
-const r4L = buildBootSamples(r4.traces.find((t) => t.side === 'left'), r4.gaps);
-const r4R = buildBootSamples(r4.traces.find((t) => t.side === 'right'), r4.gaps);
-const lags = computeLagBrackets(r4L.samples, r4R.samples, 8.8, 13.8, 0.16);
-assert(lags.length >= 1, 'Expected lag bracket on example run 4');
-assert(Math.abs(lags[0].lagMs - 170) <= 30, `Expected ~170 ms lag, got ${lags[0].lagMs}`);
+const stem = ex.reports[ex.defaultIndex], stemCard = ex.cards[ex.defaultIndex];
+assert.equal(stemCard.rule_id, 'boot_lag', 'The run shown first is the stem that the card coaches');
+const side = (r, name) => buildBootSamples(r.traces.find((t) => t.side === name), r.gaps);
+const [stemL, stemR] = [side(stem, 'left'), side(stem, 'right')];
+const lags = computeLagBrackets(stemL.samples, stemR.samples, 0, stem.duration_s, Math.max(stemL.gapLimitSec, stemR.gapLimitSec));
+// A stem is late in the boot on the INSIDE of the new turn, so the late boot changes with the direction. A clock error is late in the same boot every time.
+const late = lags.map((l) => ({ dir: l.dir === 'L->R' ? 'right' : 'left', boot: l.firstBoot === 'Left' ? 'right' : 'left' }));
+assert(late.length >= 8 && late.filter((l) => l.dir === l.boot).length >= 0.9 * late.length, `Not a stem: ${JSON.stringify(late)}`);
+// Day view and card of the same run, side by side
+const stemRows = Object.fromEntries(buildRunMetrics(stem, ex.reports.slice(0, ex.defaultIndex)).map((r) => [r.key, r]));
+assert(stemRows.boot_lag_s.meaningful && /Average of 3 similar runs/.test(stemRows.boot_lag_s.comparison), `Day view must show what the card coaches: ${stemRows.boot_lag_s.comparison}`);
+assert(stemCard.observation.includes(`${Math.round(stem.levels.boot_lag_s.value * 1000)} ms`), `Card and level differ: ${stemCard.observation}`);
+
+// One number of turns: metric, list, and every "N turns" on the card (review r-app 7: one run, three counts)
+ex.reports.forEach((r, i) => {
+  const count = r.metrics.turn_count.value, listed = Math.max(...r.turns.map((t) => t.number ?? 0));
+  const said = [ex.cards[i].observation, ex.cards[i].footer].flatMap((x) => [...x.matchAll(/(\d+) turns/g)].map((q) => Number(q[1])));
+  assert.deepEqual([...new Set([count, listed, ...said])], [count], `Run ${i + 1}: more than one number of turns: ${[count, listed, ...said]}`);
+});
+
+// 6b. Largest tilt sets the scale, travel needs no zero, and chart and text get one switch
+assert.equal(tiltRange([{ deg: 41 }, { deg: null }]), 60);
+assert.equal(tiltRange([{ deg: 41 }], [{ deg: -72 }]), 90);
+assert.equal(tiltTravel([{ t: 1, deg: 50 }, { t: 2, deg: -40 }, { t: 3, deg: null }], 0, 4), 45);
+assert.equal(tiltTravel([{ t: 1, deg: 50 }], 0, 4), null, 'One side only is no travel');
+const twoLags = [{ startSec: 1, endSec: 1.2, lagMs: 204, firstBoot: 'Left', dir: 'L->R' }, { startSec: 2.9, endSec: 3.24, lagMs: 339, firstBoot: 'Right', dir: 'R->L' }];
+assert.deepEqual([pickLag(twoLags, { startSec: 0, endSec: 6, spanSec: 6 }, [{ t0: 1, dir: 'right' }, { t0: 3, dir: 'left' }]).lagMs, pickLag([], { startSec: 0, endSec: 6, spanSec: 6 }, [])], [340, null]);
+assert.equal(pairTitle([{ dir: 'left', number: 7 }, { dir: 'right', number: 8 }], [0, 1], 18), 'Turns 7–8 of 18 · Left, Right');
+assert.equal(pairTitle([{ dir: 'left' }, { dir: 'right' }], [0, 1], 1), 'Turns 1–2 · Left, Right', 'An old report whose list and count differ: no total');
+
+// 6c. The same content has the same id, another content another one
+const bytesA = new Uint8Array([1, 2, 3]), bytesB = new Uint8Array([1, 2, 4]);
+assert.equal(contentId(bytesA), contentId(new Uint8Array(bytesA)));
+assert.notEqual(contentId(bytesA), contentId(bytesB));
 
 // 7. Metrics allowlist & flat-reference withholding
-const r4Rows = buildRunMetrics(ex.reports[3], ex.reports.slice(0, 3));
-for (const row of r4Rows) {
-  assert(!RESEARCH_METRICS.has(row.key), `Research metric leaked into UI: ${row.key}`);
-}
-const wedgeRow = r4Rows.find((r) => r.key === 'wedge_deg');
-assert(wedgeRow && !wedgeRow.valid && wedgeRow.displayValue === S.day.withheldValue, 'Wedge must be withheld without flat reference');
-const r5Rows = buildRunMetrics(ex.reports[4], ex.reports.slice(0, 4));
-const wedgeFlat = r5Rows.find((r) => r.key === 'wedge_deg');
-assert(wedgeFlat && wedgeFlat.valid && wedgeFlat.displayValue === '2°', 'Wedge shown when flat reference passed');
+const m = (value) => ({ value, valid: true, reason: '', n: 9, sd: null });
+const all = { reference: 'boot', metrics: { turn_count: m(18), wedge_deg: m(0), vibration_ratio: m(1.4), peak_edge_deg: m(47), skid_index: m(0.2), slip_growth_deg: m(8), extra_turning_deg: m(5) } };
+const rows = buildRunMetrics(all, []);
+assert.deepEqual(rows.map((r) => r.key), ['turn_count', 'wedge_deg'], 'Only metrics on the list are shown, never a research metric');
+assert(!rows[1].valid && rows[1].displayValue === S.day.withheldValue, 'Wedge must be withheld without flat reference, never 0');
+assert.equal(buildRunMetrics({ ...all, reference: 'flat', metrics: { wedge_deg: m(2) } }, [])[0].displayValue, '2°', 'Wedge shown when flat reference passed');
+assert(![...ex.reports].some((r) => Object.keys(r.metrics).some((k) => RESEARCH_METRICS.has(k))), 'No research number in the page\'s files');
 
 // 8. Validate every Example Day report & card against Python edgehold.report schema
-const pyExe = fs.existsSync(path.join(repoRoot, '.venv', 'bin', 'python'))
-  ? path.join(repoRoot, '.venv', 'bin', 'python')
-  : 'python3';
+const pyExe = path.join(repoRoot, '.venv', 'bin', 'python');
+if (!fs.existsSync(pyExe)) {
+  console.error('The unit tests ask the Python analysis and coach too. Run `uv sync` in the repository first.');
+  process.exit(1);
+}
 const schemaOut = execFileSync(
   pyExe,
   [
@@ -182,6 +216,11 @@ print("schema-ok", len(payload["reports"]))`,
 ).trim();
 assert.equal(schemaOut, 'schema-ok 6', `Python report.py schema check failed: ${schemaOut}`);
 
+// 8b. The coach's own text check, and the lag worked out again from the picture alone
+const day = spawnSync(pyExe, [path.join(repoRoot, 'web', 'tools', 'make_example.py'), '--check'], { encoding: 'utf8' });
+assert.equal(day.status, 0, `Example day contradicts itself:\n${day.stdout}${day.stderr}`);
+if (/^note:/m.test(day.stdout)) console.log(day.stdout.match(/^note:.*/m)[0]);
+
 // 9. ZIP creation & Python zipfile verification
 const skrSample = fs.readFileSync(path.join(repoRoot, 'fixtures', 'linked_turns.skr'));
 const archive = buildExportZip({
@@ -191,7 +230,7 @@ const archive = buildExportZip({
   isExample: true,
 });
 assert(archive.bytes[0] === 0x50 && archive.bytes[1] === 0x4b, 'ZIP magic bytes PK');
-const tmpZip = path.join('/tmp', `edgehold-unit-test-${process.pid}.zip`);
+const tmpZip = path.join(os.tmpdir(), `edgehold-unit-test-${process.pid}.zip`);
 fs.writeFileSync(tmpZip, archive.bytes);
 try {
   const pyOut = execFileSync(

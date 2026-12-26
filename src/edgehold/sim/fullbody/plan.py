@@ -5,12 +5,47 @@ edge that is pushed inward holds). That yields a path, a speed and the force til
 through its mass centre, so the offset foot -> body follows from the force, and its rate changes the speed of the feet and with it their slip. Both are solved
 together by repetition. Inputs are those the criteria allow: slope, mass, start state, suit pose. The measured path is not used.
 The plan is only a target: the simulated body has to reach it with its joints, on the real snow model."""
+import functools
+
 import numpy as np
 from numba import njit
+from scipy.signal import butter, sosfilt_zi
 
-from ...frames import G
+from ...frames import G, qmatrix
 
 TILT_X, TILT_Y = np.radians([0.0, 15, 45, 63, 90]), np.radians([3.0, 9, 6, 3, 3])  # the skier's feel for the snow
+
+
+@functools.lru_cache
+def _sos(fc):
+    sos = butter(2, fc, fs=240.0, output="sos")
+    return np.ascontiguousarray(sos[0]), np.ascontiguousarray(sosfilt_zi(sos)[0])
+
+
+@njit(cache=True)
+def _low(x, b, zi, pad):
+    """data.gs.lowpass (second order, forward and backward, odd padding) for the columns of x, without scipy's overhead. tests/fullbody compares the two."""
+    T, n = x.shape
+    pad = min(T - 1, pad)
+    out = np.empty((T, n))
+    y = np.empty(T + 2 * pad)
+    for c in range(n):
+        for i in range(pad):
+            y[i] = 2 * x[0, c] - x[pad - i, c]
+            y[T + pad + i] = 2 * x[T - 1, c] - x[T - 2 - i, c]
+        for i in range(T):
+            y[pad + i] = x[i, c]
+        for way in range(2):
+            z0, z1 = zi[0] * y[0], zi[1] * y[0]
+            for i in range(len(y)):
+                v = y[i]
+                w = b[0] * v + z0
+                z0 = b[1] * v - b[4] * w + z1
+                z1 = b[2] * v - b[5] * w
+                y[i] = w
+            y = y[::-1].copy()
+        out[:, c] = y[pad:pad + T]
+    return out
 
 
 @njit(cache=True)
@@ -18,42 +53,43 @@ def _slide(v0, psi, e, share, dd, gx, gn, drag, mu, wall, tx, ty, dt, sub, kd):
     """Plane coordinates: x down the fall line, y left. dd: rate of the offset body minus foot per boot (T,2,2). Returns velocity and snow force per mass."""
     T = len(psi)
     V, F, S = np.zeros((T, 2)), np.zeros((T, 2)), np.zeros((T, 2))
-    v = v0.copy()
+    vx, vy = v0[0], v0[1]
     d0 = np.arctan(mu)
     h = dt / sub
+    N, c, s, tan0, tan1, sign, stop = np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2)
     for i in range(T):
+        for k in range(2):
+            N[k] = gn[i] * (share[i] if k == 0 else 1 - share[i])
+            c[k], s[k] = np.cos(psi[i, k]), np.sin(psi[i, k])
+            a = min(abs(e[i, k]), 1.3)
+            tan0[k], tan1[k] = a + d0, kd * (max(np.interp(a, tx, ty), d0) - d0)
+            sign[k], stop[k] = e[i, k], mu + wall * np.tanh(a / 0.05)
         for _ in range(sub):
-            f = np.zeros(2)
+            fx = fy = 0.0
             for k in range(2):
-                N = gn[i] * (share[i] if k == 0 else 1 - share[i])
-                c, s = np.cos(psi[i, k]), np.sin(psi[i, k])
-                ux, uy = v[0] - dd[i, k, 0], v[1] - dd[i, k, 1]
-                left = -s * ux + c * uy
-                along = c * ux + s * uy
-                a = min(abs(e[i, k]), 1.3)
+                ux, uy = vx - dd[i, k, 0], vy - dd[i, k, 1]
+                left = -s[k] * ux + c[k] * uy
+                along = c[k] * ux + s[k] * uy
                 sat = np.tanh(left / 0.05)
-                if left * e[i, k] > 0:
-                    cap = np.tan(min(a + d0 + kd * (max(np.interp(a, tx, ty), d0) - d0) * abs(sat), 1.4))
-                else:
-                    cap = mu + wall * np.tanh(a / 0.05)
-                q = -N * cap * sat
-                g = -mu * np.sqrt(N * N + q * q) * np.tanh(along / 0.05)
-                f[0] += -s * q + c * g
-                f[1] += c * q + s * g
+                cap = np.tan(min(tan0[k] + tan1[k] * abs(sat), 1.4)) if left * sign[k] > 0 else stop[k]
+                q = -N[k] * cap * sat
+                g = -mu * np.sqrt(N[k] * N[k] + q * q) * np.tanh(along / 0.05)
+                fx += -s[k] * q + c[k] * g
+                fy += c[k] * q + s[k] * g
                 S[i, k] = left * (1.0 if e[i, k] >= 0 else -1.0)
-            sp = np.sqrt(v @ v)
-            v[0] += h * (f[0] + gx - drag * sp * v[0])
-            v[1] += h * (f[1] - drag * sp * v[1])
-            F[i] += f / sub
-        V[i] = v
+            sp = np.sqrt(vx * vx + vy * vy)
+            vx, vy = vx + h * (fx + gx - drag * sp * vx), vy + h * (fy - drag * sp * vy)
+            F[i, 0] += fx / sub
+            F[i, 1] += fy / sub
+        V[i, 0], V[i, 1] = vx, vy
     return V, F, S
 
 
 def make(t, heading, edge, d, lift, v0, slope, drag, share=0.7, mu=0.054, cut=3.5, rounds=200, relax=0.05, kd=1.0, wall=1.0, first=None):
     """d (T,2,3): suit's offset ankle -> body, used for height, stance and lead only. Returns dict: d (T,2,3), v (T,2), share (T,), slip (T,2)."""
-    from ...data.gs import lowpass
     dt = t[1] - t[0]
-    low = lambda x: lowpass(x, cut)
+    sos = _sos(cut)
+    low = lambda x: _low(x, *sos, 240)
     w = 0.5 + (share - 0.5) * np.tanh(edge.mean(1) / 0.15)  # share on the left ski: outside in a right turn (edge > 0)
     W = np.stack([w, 1 - w], 1)[..., None]
     mean = (W * d).sum(1)
@@ -76,7 +112,7 @@ class Skier:
     """Holds the plan of a Targets piece and renews it from the skier's own present motion, as a skier does. Changes T.d, T.course and T.share in place."""
 
     def __init__(self, T, params):
-        self.T, self.suit = T, T.d.copy()
+        self.T, self.suit, self.S = T, T.d.copy(), qmatrix(T.terrain.q_ws).T.copy()
         self.drag = 0.5 * params.rho_air * params.CdA / T.mass
         self.share0, self.every, self.ahead, self.back = params.share, int(params.replan * 240), int(2.5 * 240), 60
         p = make(T.t, T.heading, T.edge, self.suit, T.lift, self._plane(T.v0), T.terrain.slope, self.drag, self.share0)
@@ -86,8 +122,7 @@ class Skier:
         self.next = self.every
 
     def _plane(self, v):
-        from ...frames import qmatrix
-        return (qmatrix(self.T.terrain.q_ws).T @ v)[:2]
+        return (self.S @ v)[:2]
 
     def renew(self, k, v):
         """k: present sample of the pose, v: present velocity of the body, world."""

@@ -13,13 +13,17 @@ What a simulated skier hands in: a list of Motion pieces for one real run, each 
     meta["saturated_share"]             share of steps with a joint at its limit, or leave it out
     meta["pose_misfit_deg"]             dict with trunk_twist, trunk_twist95, trunk_tilt, heading, edge: distance from the suit, printed beside the result
 edgehold.sim.fullbody.pieces(run, snow="race", core="a") must return that list; it is also called with the cases of SWEEP.
+Two targets, and the worse error counts (26 December 2026). The mass centre in the files is that of the body WITHOUT skis and boots, although the paper adds them to the feet; the simulated skier's mass
+centre includes its own. `with_gear` puts them back. Until that date rows were scored against the files as they are; both errors are printed, so no row got easier.
 Pieces need not cover the whole run, but every turn of the run that no piece finishes counts as not finished.
 
     python -m edgehold.validate.rungs.r4b_skiing targets     real numbers and dumb models for skiers A to C
+    python -m edgehold.validate.rungs.r4b_skiing seen        skiers D and E, seen data since their one locked scoring: detail page only, no rows
     python -m edgehold.validate.rungs.r4b_skiing plot        loss by quarter, to validation/results/r4b.loss_by_quarter.png
 """
 from __future__ import annotations
 
+import dataclasses
 import functools
 import importlib.util
 import multiprocessing as mp
@@ -39,6 +43,9 @@ CDA, RHO, MU = 0.31, 1.13, 0.054
 CDA_BAND = (0.2, 0.31, 0.5)
 TURN_S = (1.2, 2.8)  # s: real turns that are scored
 LOCKED_RUNS = ("D1", "E1", "E2", "E3")  # D2 and D3 have no usable right leg (CRITERIA.md section 2, rung 4)
+MU_BAND = (0.023, 0.054)  # range measured on snow, printed beside the result; scoring stays at MU
+SKI_KG_M, SKI_M, BOOT_SHARE = 2.18, 1.85, 0.029  # the paper's rules: kg per metre of ski, boot mass over body mass. The length of the skis is not given: ASSUMED
+EDGE_S = 0.3  # s: next to the ends of a piece the low-pass filter bends force and path differently, so the force check leaves that out
 FORCE_GAP = 0.05  # g: larger unexplained force on the body means helper work was not declared
 
 
@@ -86,7 +93,8 @@ def per_turn(b, windows):
         s = (b["t"] >= w[0]) & (b["t"] <= w[1])
         r = dict(lost=-d("energy"), air=d("air"), work=d("work"), at_ski=d("at_ski"), peak_load=b["load"][s].max(), peak_tilt=b["tilt"][s].max(), seconds=w[1] - w[0], speed=b["speed"][s].mean())
         r |= {k: None if b[k] is None else d(k) for k in ("cut_W", "pack_W", "glide_W", "helper")}
-        r["gap"] = float(np.sqrt((b["gap"][s] ** 2).mean())) if "gap" in b else None
+        inner = s & (b["t"] >= b["t"][0] + EDGE_S) & (b["t"] <= b["t"][-1] - EDGE_S)
+        r["gap"] = float(np.sqrt((b["gap"][inner] ** 2).mean())) if "gap" in b and inner.any() else None
         out.append(r)
     return out
 
@@ -108,6 +116,22 @@ def summary(rows):
                 seconds=float(np.median([r["seconds"] for r in rows])), speed=float(np.mean([r["speed"] for r in rows])),
                 booked={k: x / work for k, x in zip(("cut", "pack", "glide"), booked)} if known else None,
                 cut_share=float(booked[0].sum() / sum(x.sum() for x in booked)) if known else None, gap=max(gap) if gap else None)
+
+
+def with_gear(m, kg=None):
+    """A real run with the mass of skis and boots at the ankles. In the files the mass centre is 1 to 2 cm from that of the bare body of de Leva 1996 and 10 to 12 cm from where the gear would put it."""
+    M = m.meta["mass_kg"]
+    kg = 2 * SKI_KG_M * SKI_M + 2 * BOOT_SHARE * M if kg is None else kg
+    return dataclasses.replace(m, com=(M * m.com + kg * m.p.mean(1)) / (M + kg), meta=m.meta | dict(mass_kg=M + kg, gear_kg=kg))
+
+
+TARGETS = {"as in the files": lambda m: m, "gear added": with_gear}
+
+
+def worse(a, b):
+    """Of two sets of headline numbers the one further from passing, row by row. None stays None."""
+    from ..api import CRITERIA
+    return {i: None if a[i] is None or b[i] is None else (max if CRITERIA[i]["op"] == "<=" else min)(a[i], b[i]) for i in a}
 
 
 # ---------------------------------------------------------------- which turns
@@ -222,11 +246,12 @@ def on_real_path(run, mu, cda=CDA, start_factor=1.0, real=None):
     return d, [(when(a), when(b)) for a, b, _ in real_windows(m)]
 
 
-def dumb(runs, mu):
+def dumb(runs, mu, target=TARGETS["as in the files"]):
     out = []
     for r in runs:
-        d, w = on_real_path(r, mu)
-        out.append(score(r, [d], windows=w))
+        m = target(gs.load_run(r))
+        d, w = on_real_path(r, mu, real=m)
+        out.append(score(r, [d], windows=w, real=m))
     return out
 
 
@@ -243,7 +268,26 @@ def tuned_friction():
 
 
 def baselines(runs):
-    return {"glide friction only": headline(compare(dumb(runs, MU))), "point mass, tuned friction": headline(compare(dumb(runs, tuned_friction())))}
+    return {n: worse(*(headline(compare(dumb(runs, mu, f))) for f in TARGETS.values())) for n, mu in (("glide friction only", MU), ("point mass, tuned friction", tuned_friction()))}
+
+
+def friction_range(cmp, runs):
+    """Rows for the friction band: errors of pure gliding, and of the simulated skier if its booked glide loss were smaller and all else the same."""
+    out = ["| friction | who | total | first half | last quarter | contrast |", "|---|---|---|---|---|---|"]
+    show = lambda h: " | ".join("-" if h[i] is None else f"{h[i]:.3f}" for i in IDS[:4])
+    for mu in MU_BAND:
+        out.append(f"| {mu} | glide friction only | {show(headline(compare(dumb(runs, mu))))} |")
+        new = {}
+        for k, c in cmp.items():
+            u = c["sim"]
+            if not u or not u["booked"]:
+                break
+            less = u["booked"]["glide"] * (1 - mu / MU)
+            q = u["quarters"] - less
+            new[k] = c | dict(sim=u | dict(total=u["total"] - float(less.mean()), quarters=q, early=float(q[:2].mean()), late=float(q[3]), contrast=float(q[:2].mean() - q[3])))
+        else:
+            out.append(f"| {mu} | simulated skier{'' if mu == MU else ', same motion, less glide loss (estimate)'} | {show(headline(new))} |")
+    return out
 
 
 # ---------------------------------------------------------------- rung
@@ -298,15 +342,52 @@ def _row(name, u):
     return f"| {name} | {u['turns']} | {u['total']:.3f} | {u['snow']:.3f} | " + " | ".join(f"{q:.3f}" for q in u["quarters"]) + f" | {u['peak_load']:.2f} | {u['peak_tilt']:.0f} | {u['speed']:.1f} |"
 
 
+def as_published(run):
+    """The run with the suit's clock and north as they are in the files."""
+    return gs.build(run, lag=0.0, yaw=0.0, mount=False)
+
+
+def by_snow_clock(run):
+    """The run with the suit read by a clock that has no force in it, gs.snow_clock."""
+    return gs.build(run, lag="snow")
+
+
+def fitted_to_run(run):
+    """What the loader solves from the whole track of a run before the simulated skier sees the pose. These are fitted values, on locked skiers too."""
+    m = gs.load_run(run).meta
+    foot = lambda k: "/".join(f"{x:.0f}" for x in m["feet"][k]["mount_yaw_pitch_roll_deg"])
+    return f"{run}: suit clock {m['pose_lag_ms']:.0f} ms, suit yaw {m['suit_yaw_deg']:.1f} deg, foot yaw/pitch/roll left {foot('left')}, right {foot('right')} deg" if "feet" in m else f"{run}: not given"
+
+
+def real_bands(runs):
+    """How far the real numbers themselves move: over all turns, by the file's own sync, by the mass of the gear and by the drag area."""
+    cases = {"as scored, all turns": lambda r: score(r)}
+    cases["sync and suit yaw as in the files"] = lambda r: score(r, real=as_published(r))
+    cases["gear added at the ankles"] = lambda r: score(r, real=with_gear(gs.load_run(r)))
+    cases["gear added, suit clock by smooth snow"] = lambda r: score(r, real=with_gear(by_snow_clock(r)))
+    cases |= {f"drag area {c}": (lambda r, c=c: score(r, cda=c)) for c in CDA_BAND if c != CDA}
+    out = ["| real skier | case | turns | total | snow | Q1 | Q2 | Q3 | Q4 | first half | last quarter |", "|" + "---|" * 11]
+    for k in dict.fromkeys(r[0] for r in runs):
+        for name, f in cases.items():
+            u = summary([x for r in runs if r[0] == k for x in f(r)["real"]])
+            out.append(f"| {k} | {name} | {u['turns']} | {u['total']:.3f} | {u['snow']:.3f} | " + " | ".join(f"{q:.3f}" for q in u["quarters"]) + f" | {u['early']:.3f} | {u['late']:.3f} |")
+    return out
+
+
 def detail(runs, pieces, sweep, title):
     """Markdown page with everything CRITERIA.md wants beside the result. pieces: run -> list of Motion; sweep: name -> the same."""
     head = "| who | turns | total | snow | Q1 | Q2 | Q3 | Q4 | peak load, g | peak tilt, deg | m/s |\n|---|---|---|---|---|---|---|---|---|---|---|"
     S = [score(r, pieces[r]) for r in runs]
-    out = [f"# {title}", "", "Real and simulated over the same turns. Drag area 0.31 m2, snow preset `race`, core A, nothing fitted to these runs.", "", head]
+    G2 = compare([score(r, pieces[r], real=with_gear(gs.load_run(r))) for r in runs])
+    out = [f"# {title}", "", "Real and simulated over the same turns. Drag area 0.31 m2, snow preset `race`, core A. No snow number is fitted. The skier is given slope, mass, start state and the suit's boot and body attitude all along; the attitude carries the timing of the turns."]
+    out += ["", "Fitted to each of these runs, from its whole satellite track: " + "; ".join(fitted_to_run(r) for r in runs) + ".", "", head]
     cmp = compare(S)
     for k, c in cmp.items():
-        out += [_row(f"{k} real", c["real"]), _row(f"{k} simulated", c["sim"])] if c["sim"] else [f"| {k} simulated | 0 | no turn finished |"]
-    out += ["", "Run by run:", "", head]
+        out += [_row(f"{k} real, as in the files", c["real"]), _row(f"{k} real, gear added", G2[k]["real"]), _row(f"{k} simulated", c["sim"])] if c["sim"] else [f"| {k} simulated | 0 | no turn finished |"]
+    errors = headline(cmp), headline(G2)
+    out += ["", "Errors, worst skier. The mass centre in the files leaves out skis and boots, the simulated one has them; the worse of the two counts:", "", "| real mass centre | total | first half | last quarter | contrast |", "|---|---|---|---|---|"]
+    out += [f"| {n} | " + " | ".join("-" if h[i] is None else f"{h[i]:.3f}" for i in IDS[:4]) + " |" for n, h in zip((*TARGETS, "worse, counts"), (*errors, worse(*errors)))]
+    out += ["", "Run by run, mass centre as in the files:", "", head]
     for s in S:
         done = [(a, b) for a, b in zip(s["real"], s["sim"]) if b is not None]
         out += [_row(f"{s['run']} real, {len(done)} of {len(s['real'])}", summary([a for a, _ in done])), _row(f"{s['run']} simulated", summary([b for _, b in done]))] if done else [f"| {s['run']} | no turn finished |"]
@@ -327,10 +408,8 @@ def detail(runs, pieces, sweep, title):
     else:
         out += ["", "Body against suit: NOT GIVEN, so nobody checked that the body moves like a human."]
     out += ["", "Pieces without a fall: " + ", ".join(f"{r} {sum('fell_at' not in p.meta for p in pieces[r])} of {len(pieces[r])}" for r in runs) + "."]
-    out += ["", "Real snow loss if the drag area is not 0.31:", "", "| drag area | " + " | ".join(f"{k} early | {k} late" for k in cmp) + " |", "|---" * (1 + 2 * len(cmp)) + "|"]
-    for c in CDA_BAND:
-        u = {k: summary([x for r in runs if r[0] == k for x in score(r, cda=c)["real"]]) for k in cmp}
-        out.append(f"| {c} | " + " | ".join(f"{x['early']:.3f} | {x['late']:.3f}" for x in u.values()) + " |")
+    out += ["", "How far the real numbers move with what is assumed or fitted. The limits on first half and last quarter are 0.05:", ""] + real_bands(runs)
+    out += ["", f"Friction. Scoring uses {MU}; measured on snow: {MU_BAND[0]} to 0.139, field mean {MU}. Errors against the files as they are:", ""] + friction_range(cmp, runs)
     out += ["", "Other snows and the simple edge law, headline numbers, and how far they move the simulated total:", "", "| snow | total | early | late | contrast | finished | largest move of the total |", "|---|---|---|---|---|---|---|"]
     moves = {}
     for name, p in {label(HEAD): pieces, **sweep}.items():
@@ -339,7 +418,24 @@ def detail(runs, pieces, sweep, title):
         both = [k for k in c if c[k]["sim"] and cmp[k]["sim"]]
         moves[name] = max(abs(c[k]["sim"]["total"] - cmp[k]["sim"]["total"]) for k in both) if both else np.nan
         out.append(f"| {name} | " + " | ".join("-" if h[i] is None else f"{h[i]:.3f}" for i in (*IDS[:4], IDS[5])) + f" | {moves[name]:.3f} |")
-    return "\n".join(out) + "\n", cmp, moves
+    return "\n".join(out) + "\n", cmp, moves, worse(*errors)
+
+
+def _two(runs, pieces):
+    """Total, first-half and last-quarter error against each target."""
+    return [[headline(compare([score(r, pieces[r], real=f(gs.load_run(r))) for r in runs]))[i] for i in IDS[:3]] for f in TARGETS.values()]
+
+
+def seen():
+    """Skiers D and E with the simulated skier as it is now. Seen data: the lock was used on 25 December 2026. Writes a detail page and no rows."""
+    for r in LOCKED_RUNS:
+        gs.load_run(r, seen=True)  # before the workers fork
+    sims, crashes = simulate_all(LOCKED_RUNS, (HEAD, *SWEEP))
+    text, *_ = detail(LOCKED_RUNS, sims[HEAD], {label(c): sims[c] for c in SWEEP}, "r4b, skiers D and E, SEEN data, not a held-out score")
+    out = SCRATCH / "r4b.detail.seen.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text + "".join(f"\n{c}\n" for c in crashes))
+    print(text)
 
 
 def run(ids):
@@ -353,12 +449,12 @@ def run(ids):
     per_run = [summary(score(r)["real"]) for r in runs]
     if have:
         sims, crashes = simulate_all(runs, (HEAD, *SWEEP))
-        text, cmp, moves = detail(runs, sims[HEAD], {label(c): sims[c] for c in SWEEP}, f"r4b, skiers {'D and E, the one locked run' if locked else 'A to C, development'}")
+        text, cmp, moves, val = detail(runs, sims[HEAD], {label(c): sims[c] for c in SWEEP}, f"r4b, skiers {'D and E, the one locked run' if locked else 'A to C, development'}")
         for d in [SCRATCH, RECORD][:1 + locked]:
             d.mkdir(parents=True, exist_ok=True)
             (d / f"r4b.detail.{'locked' if locked else 'dev'}.md").write_text(text + "".join(f"\n{c}\n" for c in crashes))
-        val = headline(cmp)
-        note = "; ".join(f"{k}: " + (f"{c['sim']['turns']} turns, total real {c['real']['total']:.3f} sim {c['sim']['total']:.3f}, snow by quarter real {np.round(c['real']['quarters'], 3).tolist()} sim {np.round(c['sim']['quarters'], 3).tolist()}"
+        note = "errors are the worse of two targets, real mass centre without and with skis and boots; " + "; ".join(f"{i[4:]} {a:.3f} / {b:.3f}" for i, a, b in zip(IDS[:3], *_two(runs, sims[HEAD]))) + "; " if all(c["sim"] for c in cmp.values()) else ""
+        note += "; ".join(f"{k}: " + (f"{c['sim']['turns']} turns, total real {c['real']['total']:.3f} sim {c['sim']['total']:.3f}, snow by quarter real {np.round(c['real']['quarters'], 3).tolist()} sim {np.round(c['sim']['quarters'], 3).tolist()}"
                          if c["sim"] else "no turn finished") for k, c in cmp.items())
         twin = moves[label(SWEEP[2])]
         if twin < 0.01:
@@ -374,7 +470,7 @@ def run(ids):
     ends = lambda k: f"{min(u[k] for u in per_run):.3f} to {max(u[k] for u in per_run):.3f}"
     spread_text = f"real runs, all turns: total {ends('total')}, early {ends('early')}, late {ends('late')}, contrast {ends('contrast')}"
     return [Result(i, val[i], data=", ".join(f"derived/gs {r}" for r in runs), split=("locked" if locked else "dev") if i in held else "none",
-                   fitted=[f"friction of the point-mass baseline {tuned_friction():.4f}, on skiers A to C"], baselines={k: b[i] for k, b in base.items() if b[i] is not None},
+                   fitted=[f"friction of the point-mass baseline {tuned_friction():.4f}, on skiers A to C", *(fitted_to_run(r) + ", on its whole track" for r in runs)], baselines={k: b[i] for k, b in base.items() if b[i] is not None},
                    core="a" if have else "", spread=spread_text, blind_to="H and S0 (snow strength); beginners, soft snow, cross-slope tilt", note=note) for i in ids]
 
 
@@ -406,15 +502,17 @@ def targets(runs=gs.DEV):
         print(f"{n:28s} " + "  ".join(f"{i[4:]} {'-' if v is None else format(v, '.3f')}" for i, v in h.items()))
 
 
-def plot(path=None, runs=gs.DEV):
+def plot(path=None, runs=gs.DEV, pieces=None):
+    """Real skiers over all turns; the simulated skier over the turns it finished. pieces: run -> list of Motion, else simulated here."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     ink, grey, grid = "#191919", "#666666", "#e7e7e7"
     lines = {"point mass, tuned friction": ("#eb6834", "s", dumb(runs, tuned_friction())), "glide friction only": ("#1baf7a", "^", dumb(runs, MU))}
-    if importlib.util.find_spec("edgehold.sim.fullbody"):
+    if pieces is None and importlib.util.find_spec("edgehold.sim.fullbody"):
         pieces = simulate_all(runs, (HEAD,))[0][HEAD]
-        lines = {"simulated skier": ("#257de0", "D", [score(r, pieces[r]) for r in runs])} | lines
+    if pieces:
+        lines = {"simulated skier, turns it finished": ("#257de0", "D", [score(r, pieces[r]) for r in runs])} | lines
     real = {r: score(r)["real"] for r in runs}
     who = list(dict.fromkeys(r[0] for r in runs))
     fig, ax = plt.subplots(1, len(who), figsize=(3.6 * len(who) + 0.6, 4.4), sharey=True, layout="constrained")
@@ -450,4 +548,4 @@ def plot(path=None, runs=gs.DEV):
 
 
 if __name__ == "__main__":
-    {"targets": targets, "plot": plot}[sys.argv[1] if len(sys.argv) > 1 else "targets"]()
+    {"targets": targets, "plot": plot, "seen": seen}[sys.argv[1] if len(sys.argv) > 1 else "targets"]()

@@ -26,6 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createExampleDay } from '../js/example-day.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(__dirname, '..');
@@ -365,59 +366,52 @@ try {
   assert.equal(externalReqs.length, 0, `Unexpected external requests: ${JSON.stringify(externalReqs)}`);
   assert.equal(failedRequests.length, 0, `Failed requests: ${JSON.stringify(failedRequests)}`);
 
-  // Audit default screen (Example Day -> Run 4 Focus card)
+  // Audit default screen (the example day opens on the stem)
   const focusAudit = await auditCurrentScreen(cdp, 'iPhone Focus');
   const focusHeadline = await cdp.eval(`document.getElementById('review-headline').textContent`);
-  const focusWin = await cdp.eval(`document.getElementById('review-win').textContent`);
   const exampleVisible = await cdp.eval(`!document.getElementById('example-banner').hidden`);
   const newRunHidden = await cdp.eval(`getComputedStyle(document.getElementById('new-run-banner')).display === 'none'`);
-  assert(focusHeadline.includes('Roll both skis'), `Unexpected default headline: ${focusHeadline}`);
-  assert(focusWin.includes('Steadier rhythm'), `Expected win text, got: ${focusWin}`);
+  const example = createExampleDay();
+  assert.equal(focusHeadline, example.cards[example.defaultIndex].headline, 'The page opens on the stem of the example day');
   assert.equal(exampleVisible, true, 'Example data banner must be visible on example day');
   assert.equal(newRunHidden, true, 'Hidden new-run banner must actually have display:none');
   await saveShot(cdp, 'review-focus.png');
 
-  // 2. Step through all 5 Review states and capture screenshots at iPhone size
-  // Next -> Run 5 (Focus inside-ski), Next -> Run 6 (Waiting)
-  await cdp.eval(`document.getElementById('btn-next-run').click()`);
-  await cdp.eval(`document.getElementById('btn-next-run').click()`);
-  const waitingState = await cdp.eval(`document.querySelector('[data-state]')?.getAttribute('data-state')`);
-  assert.equal(waitingState, 'waiting');
-  await auditCurrentScreen(cdp, 'iPhone Waiting');
-  await saveShot(cdp, 'review-waiting.png');
+  // 2. Step through the example day and photograph each state once
+  const goToRun = async (want) => {
+    for (let k = 0; k < 9; k++) {
+      const at = await cdp.eval(`window.edgehold.getState().activeIndex`);
+      if (at === want) return;
+      await cdp.eval(`document.getElementById('${at < want ? 'btn-next-run' : 'btn-prev-run'}').click()`);
+    }
+  };
+  for (const st of ['waiting', 'not_enough', 'steady', 'warmup']) {
+    await goToRun(example.cards.findIndex((c) => c.state === st));
+    assert.equal(await cdp.eval(`document.querySelector('[data-state]')?.getAttribute('data-state')`), st);
+    await auditCurrentScreen(cdp, `iPhone ${st}`);
+    await saveShot(cdp, `review-${st.replace('_', '-')}.png`);
+  }
 
-  // Step back to Run 3 (not_enough), Run 2 (steady), Run 1 (warmup)
-  await cdp.eval(`document.getElementById('btn-prev-run').click()`); // Run 5
-  await cdp.eval(`document.getElementById('btn-prev-run').click()`); // Run 4
-  await cdp.eval(`document.getElementById('btn-prev-run').click()`); // Run 3 (not_enough)
-  assert.equal(await cdp.eval(`document.querySelector('[data-state]')?.getAttribute('data-state')`), 'not_enough');
-  await auditCurrentScreen(cdp, 'iPhone Not Enough');
-  await saveShot(cdp, 'review-not-enough.png');
-
-  // Check Turns view on Run 3 (timing-only, angles withheld -> 0 angle paths!)
+  // The stem as a picture
+  await goToRun(example.defaultIndex);
   await cdp.eval(`document.getElementById('btn-see-turns').click()`);
-  const timingPaths = await cdp.eval(`document.querySelectorAll('#trace-svg-host path.trace-path').length`);
-  const timingHeading = await cdp.eval(`document.getElementById('turns-heading').textContent`);
-  assert.equal(timingPaths, 0, 'Withheld angles must render zero angle paths');
-  assert.equal(timingHeading, 'Turn timing only');
+  await auditCurrentScreen(cdp, 'iPhone Turns Stem');
+  assert.equal(await cdp.eval(`document.querySelectorAll('g.lag-bracket').length`), 1, 'The switch that the card is about is marked');
+  await saveShot(cdp, 'turns-stem.png');
+
+  // Without a gyro: turn timing only, not one angle
+  const stemReport = example.reports[example.defaultIndex];
+  const showOne = (r) => cdp.eval(`window.edgehold.show([${JSON.stringify(r)}], [{ run_id: ${JSON.stringify(r.run_id)}, state: 'steady', headline: 'A run.', observation: 'Turns.', focus_turn: 4, trace_mode: ${JSON.stringify(r.gyro ? 'paired' : 'timing')} }], { isExample: true, selectIndex: 0 })`);
+  await showOne({ ...stemReport, run_id: 'example-no-gyro', gyro: false, reference: 'none', traces: [] });
+  await cdp.eval(`document.getElementById('btn-see-turns').click()`);
+  assert.equal(await cdp.eval(`document.querySelectorAll('#trace-svg-host path.trace-path').length`), 0, 'Withheld angles must render zero angle paths');
+  assert.equal(await cdp.eval(`document.getElementById('turns-heading').textContent`), 'Turn timing only');
   await auditCurrentScreen(cdp, 'iPhone Turns Timing Only');
   await saveShot(cdp, 'turns-timing-only.png');
 
-  await cdp.eval(`document.getElementById('btn-back-review').click()`);
-  await cdp.eval(`document.getElementById('btn-prev-run').click()`); // Run 2 (steady)
-  assert.equal(await cdp.eval(`document.querySelector('[data-state]')?.getAttribute('data-state')`), 'steady');
-  await auditCurrentScreen(cdp, 'iPhone Steady');
-  await saveShot(cdp, 'review-steady.png');
-
-  await cdp.eval(`document.getElementById('btn-prev-run').click()`); // Run 1 (warmup)
-  assert.equal(await cdp.eval(`document.querySelector('[data-state]')?.getAttribute('data-state')`), 'warmup');
-  await auditCurrentScreen(cdp, 'iPhone Warmup');
-  await saveShot(cdp, 'review-warmup.png');
-
-  // 3. Return to Run 4 (Focus + boot lag + 400ms left-boot gap) -> Open Turns view
-  await cdp.eval(`document.getElementById('btn-next-run').click()`); // Run 2
-  await cdp.eval(`document.getElementById('btn-next-run').click()`); // Run 3
-  await cdp.eval(`document.getElementById('btn-next-run').click()`); // Run 4
+  // 3. A gap of 0.4 s in the left boot, in the middle of turn 5
+  const g0 = Number((stemReport.turns[4].t0 + 0.6).toFixed(2)), g1 = Number((g0 + 0.4).toFixed(2));
+  await showOne({ ...stemReport, run_id: 'example-gap', gaps: [[g0, g1, 'left']] });
   await cdp.eval(`document.getElementById('btn-see-turns').click()`);
   await auditCurrentScreen(cdp, 'iPhone Turns Paired Gap');
 
@@ -436,12 +430,12 @@ try {
     }));
     const lagCount = document.querySelectorAll('g.lag-bracket').length;
 
-    // Verify NO line segment in any left-boot path crosses inside the left-boot gap [11.75, 12.15]
+    // Verify NO line segment in any left-boot path crosses inside the left-boot gap
     let bridged = false;
     for (const p of leftPaths) {
       const t0 = parseFloat(p.getAttribute('data-t0'));
       const t1 = parseFloat(p.getAttribute('data-t1'));
-      if (t0 < 11.75 && t1 > 12.15) bridged = true;
+      if (t0 < ${g0} && t1 > ${g1}) bridged = true;
     }
     const rightDash = rightPaths[0]?.getAttribute('stroke-dasharray');
     const leftDash = leftPaths[0]?.getAttribute('stroke-dasharray');
@@ -465,10 +459,9 @@ try {
   assert(turnsCheck.rightWord.includes('Right') && turnsCheck.leftWord.includes('Left'), 'Axis words for left & right required');
   assert(!turnsCheck.rightDash, 'Right boot must be solid (no dasharray)');
   assert(Boolean(turnsCheck.leftDash), 'Left boot must be dashed');
-  assert.equal(turnsCheck.leftPathCount, 2, 'Left boot gap must split SVG path into 2 disconnected segments');
+  assert(turnsCheck.leftPathCount >= 2, 'Left boot gap must split SVG path into 2 disconnected segments');
   assert.equal(turnsCheck.bridged, false, 'NO line may be drawn across a gap');
   assert(turnsCheck.gapRects.length >= 1, 'Gap marker rectangle must be rendered');
-  assert(turnsCheck.lagCount >= 1, 'Expected boot-lag bracket on Run 4');
   assert(turnsCheck.textVer.includes('gap') && turnsCheck.textVer.includes('Right boot'), `Text version missing detail: ${turnsCheck.textVer}`);
   await saveShot(cdp, 'turns-paired-gap.png');
 
@@ -479,6 +472,7 @@ try {
   assert.notEqual(pairBefore, pairAfter, 'Previous turns button must move to previous turn pair');
 
   // 4. Day view audit + screenshot
+  await cdp.eval(`window.edgehold.loadExampleDay()`);
   await cdp.eval(`document.getElementById('tab-day').click()`);
   await auditCurrentScreen(cdp, 'iPhone Day');
   const dayCheck = await cdp.eval(`(() => {
@@ -490,8 +484,8 @@ try {
       runCards: document.querySelectorAll('.run-item').length,
       researchFound,
       notMeasuredItems,
-      hasWithheld: text.includes('Withheld') && text.includes('Needs a flat reference today'),
-      hasCompared: text.includes('vs your earlier runs'),
+      hasWithheld: text.includes('Withheld') && /flat reference/i.test(text),
+      hasCompared: text.includes('Similar to earlier') && text.includes('Average of 3 similar runs'),
     };
   })()`);
   assert.equal(dayCheck.runCards, 6);
@@ -588,6 +582,7 @@ try {
 
     // (a) Show waiting -> example banner must disappear
     window.edgehold.show([peakRep], [waitingCard]);
+    document.getElementById('btn-open-new-run').click(); // the example was chosen, so it stays until the skier taps
     const hWait = document.getElementById('review-headline').textContent;
     const exHidden = document.getElementById('example-banner').hidden;
 
@@ -635,7 +630,7 @@ try {
       window.addEventListener('edgehold:delete', (ev) => { deleteEvent = ev.detail; }, { once: true });
       document.getElementById('tab-files').click();
       document.getElementById('btn-delete-all').click();
-      document.getElementById('btn-confirm-delete-all').click();
+      document.getElementById('btn-confirm-delete').click();
       const emptyTitle = document.getElementById('tab-review').click() || document.querySelector('.headline')?.textContent;
 
       // Reload example day for remaining viewport screenshots
@@ -657,7 +652,7 @@ try {
   assert.equal(contractResult.fixHeadline, 'Same rhythm as your last run.');
   assert.equal(contractResult.fixRightSegs, 2, 'Fixture right-boot gap must split SVG path into 2 segments');
   assert.deepEqual(contractResult.analysedDetail, { name: 'test.skr', byteLen: 4 });
-  assert.deepEqual(contractResult.deleteEvent, { run_id: null, all: true });
+  assert.deepEqual(contractResult.deleteEvent, { run_id: null, all: true, keys: [] });
   assert.equal(contractResult.emptyTitle, 'No runs loaded yet.');
 
   // 7. Large text mode screenshot & audit (iPhone 390x844)

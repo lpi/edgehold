@@ -111,7 +111,9 @@ async def do_bench(args, ask=ask_owner, folder=None):
     loop = asyncio.get_running_loop()
     try:
         await start_all(runs)
+        rate = 100.0
         for name, seconds, what in bench.STEPS:
+            what = what.replace("{surface}", "a FOLDED TOWEL" if rate < 75 else "a FOLDED NEWSPAPER, not the bare table")
             if name == "long":
                 seconds = args.long * 60
             if args.steps and name not in args.steps.split(",") or not seconds:
@@ -123,13 +125,14 @@ async def do_bench(args, ask=ask_owner, folder=None):
             for r in runs.values():
                 r.mark(phase=name, edge="start")
             print(f"{name}: {seconds:.0f} s ...", flush=True)
-            end = loop.time() + seconds
+            end, had = loop.time() + seconds, min(r.samples for r in runs.values())
             while loop.time() < end:
                 await asyncio.sleep(min(5, max(0.01, end - loop.time())))
                 if dead := [r for r in runs.values() if r.stopped.is_set()]:
                     raise SystemExit(f"[{dead[0].side}] {dead[0].error}")
             for r in runs.values():
                 r.mark(phase=name, edge="end")
+            rate = (min(r.samples for r in runs.values()) - had) / seconds
             for b in pretend.values():
                 b.play("still", loop.time())
             print("  received so far: " + ", ".join(f"{r.side} {r.samples}" for r in runs.values()), flush=True)

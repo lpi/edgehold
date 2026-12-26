@@ -11,3 +11,4 @@ Fixed beforehand: spectrum slope 2; |a| for the band rows; the axis square to th
 Core A as of 7e18d21, 81 nodes, 1664 steps/s, snow preset "recreational", 5 surfaces x 22 pieces of 12 s at 7 and at 9 mm.
 
 result: scored once on 25 December 2026. band_low 0.74 dB (limit 4) WEAK, band_mid 0.77 (3) WEAK, band_high 1.85 (3) WEAK, along_ski 2.24 (3) PASS. White noise scores 0.31, 1.60, 1.27 and 6.29. Runs 6-10 are development data from now on.
+later (26 December 2026, CRITERIA.md section 8): three guesses fitted on runs 4-5 were scored beside along_ski on runs 6-10: straight line in distance 0.25 dB, average of runs 4-5 0.17, one number 1.11. The value of 2.24 stays, the row reads WEAK.

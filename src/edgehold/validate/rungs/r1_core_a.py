@@ -9,9 +9,8 @@ from ...frames import G, X, Y, Z, qaxis, qexp, qmatrix, qmul, qrot
 from ...sim import core_a
 from ...sim.api import SNOWS, Ski, Snow, Terrain
 from ...sim.core_a.beam import free_frequencies, make_beam, solve_many, factor
-from ...sim.core_a.contact import MV, base_force, snow_params, update_profile
-from ...sim.core_a.strips import ends
-from ...sim.guided import guided, pose
+from ...sim.core_a.contact import MV, NO, ends, face_force, snow_params, update_profile
+from ...sim.guided import guided, pose, retreat
 from ..api import ROOT, Result
 
 IDS = ["r1.beam_static", "r1.beam_mode", "r1.strip_vectors", "r1.trench_vectors", "r1.no_suction", "r1.side_cap", "r1.passive", "r1.energy_balance", "r1.plough", "r1.flat_unload",
@@ -98,7 +97,8 @@ def trench_vectors():
 
 def passive():
     """Closed laps of one strip, three laps each: the two cycles of validation/check_law.py. Created: work the snow gives back over a whole lap. Beside it, not scored,
-    the same cycles only as deep as 700 N/m needs. Also four laps of a whole ski, friction included."""
+    the same cycles only as deep as 700 N/m needs. Also four laps of a whole ski, friction included, and a ski that leaves its trench inward and upward (guided.retreat).
+    Every lap starts in the air: until round 2 the pressing laps started at their deepest point, so the first lap took no work and the row could not fail on them."""
 
     def created(s, deg, points):
         p = dense([(deg, *x) for _ in range(3) for x in points] + [(deg, *points[0])], 3000)
@@ -108,16 +108,16 @@ def passive():
         W = ((up[1:] + up[:-1]) / 2 * np.diff(p[:, 1]) - (out[1:] + out[:-1]) / 2 * np.diff(p[:, 2])).reshape(3, -1).sum(1)
         return max(0.0, -W[1:].min()) / W[0]
 
-    slide = lambda d, deg: [(d, 0), (3 * d, -2 * d / math.tan(math.radians(deg))), (-d / 5, -2 * d / math.tan(math.radians(deg))), (-d / 5, 0)]
+    slide = lambda d, deg: [(-d / 5, 0), (d, 0), (3 * d, -2 * d / math.tan(math.radians(deg))), (-d / 5, -2 * d / math.tan(math.radians(deg)))]
     hard, scored, beside = Snow(H=90e9, S0=0.4e6), [], []
     for name, s in dict(SNOWS, hard=hard).items():
         for deg in (20, 45, 65):
             if name != "hard":
-                scored += [(created(s, deg, slide(5e-3, deg)), f"{name} {deg} deg slide"), (created(s, deg, [(8e-3, 0), (-1e-3, 0)]), f"{name} {deg} deg press")]
+                scored += [(created(s, deg, slide(5e-3, deg)), f"{name} {deg} deg slide"), (created(s, deg, [(-1e-3, 0), (8e-3, 0)]), f"{name} {deg} deg press")]
             d = core_a.strip(math.radians(deg), 700, 0.0, 0.068, s)[0]
             if math.isfinite(d):
                 beside.append((created(s, deg, slide(d, deg)), f"{name} {deg} deg slide, {d*1e3:.2f} mm"))
-    scored.append((created(hard, 0.057, [(4e-6, 0), (-1e-6, 0)]), "hard flat press"))
+    scored.append((created(hard, 0.057, [(-1e-6, 0), (4e-6, 0)]), "hard flat press"))
     worst, tag = max(scored)
     note = f"worst strip lap: {tag} {worst:.2%}. Beside it, laps only as deep as 700 N/m needs: {max(beside)[0]:.2%} ({max(beside)[1]}), elastic energy at the ends of the contact"
     # whole ski, four closed laps in place: press, swing sideways, lift
@@ -136,7 +136,16 @@ def passive():
         E.append((r.info["cut_J"] + r.info["pack_J"] + r.info["glide_J"]))
     E = np.array(E).reshape(4, -1).sum(1)
     share = max(0.0, -np.minimum(E, 0).sum()) / E[E > 0].sum()
-    return max(worst, share), f"{note}; whole ski, four laps: {E.round(2)} J lost, created {share:.2%}"
+    # inward and upward out of the trench: r-physics finding 2
+    ref = json.loads((ROOT / "validation/vectors/steps.json").read_text())["retreat"]
+    kinds, back, notes = dict(prism=dataclasses.replace(Ski(), **ref["prism"]), default=Ski()), 0.0, []
+    for name in ("recreational", "race"):
+        for kind, ski in kinds.items():
+            W = {rate: retreat(core_a.make, SNOWS[name], rate, ski, FLAT) for rate in (416, 832, 1664)}
+            back = max([back] + [-np.minimum(w, 0).sum() / w.sum() for w in W.values()])
+            notes.append(f"{name} {kind} " + " / ".join(f"{w.sum():.1f}" for w in W.values()) + (f" (endless steps {1.55 * ref['converged_J_per_m'][name]:.1f})" if kind == "prism" else ""))
+    return max(worst, share, back), (f"{note}; whole ski, four laps: {E.round(2)} J lost, created {share:.2%}; retreat, J taken by the snow at 416 / 832 / 1664 steps/s: {', '.join(notes)}, "
+                                     f"created at most {back:.2%}")
 
 
 def energy_balance():
@@ -195,19 +204,18 @@ def plough():
                 notes.append(f"{'' if memory else 'memory OFF, '}{name} {tag}: {r['work']:.2f} J/m in, {r['left'].sum():.2f} left ({err:+.1%})")
                 if memory:
                     out.append(abs(err))
-    notes.append("the straight glide on edge misses because of the law: SPEC 4.3 keeps one wall point per place, so the inward-swinging tail cuts snow for nothing (board #497, #499)")
     return max(out), "; ".join(notes)
 
 
 def _rigid(load, T, dt, z0, u0, W=0.068, L=1.55, edge=0.0, m=3.0, explicit=True):
     """The dumb model of S4: a rigid ski, contact force taken from the start of the step. Returns snow impulse and final depth of the track."""
     sn = snow_params(REC)
-    o, vy, vz, ty, tz = np.zeros(13), np.zeros((1, MV)), np.zeros((1, MV)), np.zeros(4 * MV), np.zeros(4 * MV)
+    o, vy, vz, ty, tz = np.zeros(NO), np.zeros((1, MV)), np.zeros((1, MV)), np.zeros(4 * MV), np.zeros(4 * MV)
     old, new, n, z, u, J = np.zeros(4), np.zeros(4), 0, z0, u0, 0.0
     for i in range(round(T / dt)):
-        base_force(n, vy, vz, 0, 0.0, 1, z, edge, W, sn[0], sn[1], sn[4], 0.0, o)
+        face_force(False, n, vy, vz, 0, 0.0, 1, z, math.sin(edge), W, math.cos(edge), sn[0], sn[1], sn[1], sn[4], 0.0, z, i > 0, old, o, np.zeros(6))
         F = o[0] * L * math.cos(edge)
-        ends(0.0, 1, z, edge, W, new)
+        ends(0.0, 1, z, math.sin(edge), W, math.cos(edge), new)
         n = update_profile(n, vy[0], vz[0], old, new, i > 0, ty, tz, 1e-9, 1)
         old[:] = new
         J += F * dt

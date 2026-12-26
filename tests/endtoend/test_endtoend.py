@@ -22,7 +22,7 @@ def test_chain_and_report(day, tmp_path):
     for r in rows:
         assert run_report((tmp_path / f"{r['run']}.report.json").read_text()).turns and review_card((tmp_path / f"{r['run']}.card.json").read_text()).headline
     assert E.figure(rows, tmp_path / "t.png")
-    md = E.markdown(rows, dict(grade="band", red=False, seed=7, commit="x", command="c"), True)
+    md = E.markdown(rows, dict(grade="band", red=False, commit="x", command="c"), True)
     assert "verification" in md and "drawn2" in md
     json.dumps(s)
 
@@ -40,6 +40,22 @@ def _broken(real):
         a.run["edge_travel_deg"] *= 1.33
         return a
     return f
+
+
+def test_ten_seeds_with_skidders_are_the_default_and_the_worst_shows():
+    """The report used to show one seed, the kindest of ten."""
+    from edgehold.sim.scenarios.draw_cases import skier
+    who = [E.skidder(k) for k in range(10)]
+    assert E.SEEDS == tuple(range(1, 11)) and len(set(who)) == 10 and min(who) >= 100 and all(skier(n, "normal")["kind"] == "skid" for n in who)
+    run = lambda seed, day, true, err: dict(seed=seed, day=day, run=f"{day}1", put_in="healthy", turns=10, found=10, false=0, switch_ms=20.0, fall=None, crash="", reports=1, card=None,
+                                            true=dict(edge_travel_deg=true), est=dict(edge_travel_deg=true + err))
+    rows = [run(7, "drawn", 43.0, 1.6), run(1, "drawn", 18.0, -10.8), run(1, "skidding", 20.0, 3.0)]
+    s = E.summary(rows)["edge_travel_deg"]
+    assert (s["worst"], s["within"], s["given"]) == (pytest.approx(10.8), 2, 3)
+    assert {k: v["given"] for k, v in E.by_travel(rows).items()} == {"0 to 25": 2, "25 to 35": 0, "35 to 90": 1}
+    md = E.markdown(rows, dict(grade="band", red=False, commit="x", command="c"), False)
+    assert "10.8" in md and "| skidding |" in md and "seeds 1, 7" in md and "One seed says little" not in md
+    assert "One seed says little" in E.markdown(rows[:1], dict(grade="band", red=False, commit="x", command="c"), False)
 
 
 def test_left_right_needs_both_zeros(day, tmp_path):

@@ -6,7 +6,7 @@ with the change of the turning rate. That also gives its sign, because a boot ti
   1. A turn is a swing of the heading by at least SWING. Heading comes from both boots together, so one boot may drop out.
   2. The switch between two turns is where the tilt passes the middle between its two extremes (analysis/types.py), per boot, then the mean of both boots.
   3. A swing whose tilt goes the wrong way, that the two boots do not share, or that stands alone, is not a turn: it is kept with low confidence.
-Nothing is filtered, integrated or concluded across a stretch where no boot was recording.
+Holes of up to one lost radio block are carried (align.carry). Nothing is filtered, integrated or concluded across a longer stretch where no boot was recording.
 
 Without a gyro the accelerometer still feels the load: a turn presses the skier into the snow, and the load drops at the switch. `_load_turns` counts and times turns
 by that. It needs turns with some speed (carved, or brisk skidded ones); slow skidded and wedge turns barely change the load and are missed. Left and right cannot be
@@ -14,7 +14,7 @@ told apart, so `dir` only alternates, and confidence never passes 0.7.
 """
 import numpy as np
 
-from .align import boots, pieces, to_host
+from .align import boots, carry, pieces, to_host
 from .filters import lowpass
 from .types import TurnSeg
 
@@ -33,7 +33,13 @@ LINK = 6.0  # s: a longer pause ends a group of linked turns
 SMALL = 0.6  # turns at either end of a run with less than this share of its usual tilt, or as far off its usual length, are run-in or run-out
 FLEX = np.radians(2.0)  # rms by which cuff bend lifts the long axis out of the snow plane
 LEAN, LEAN_SD = np.radians(-10.0), np.radians(5.0)  # long axis against the mean force: snow and air brake a skier with about 0.05 to 0.25 of the load
-PAUSE = 60.0  # s: a longer pause ends a descent
+PAUSE = 60.0  # s: a longer pause is a wait or a lift, see find_descents
+LIFT_M, LIFT_S = 15.0, 150.0  # a pause is a lift if it gains this much height, or, where no height is known, lasts this long
+CLIMB_M = 8.0  # m gained from 8 s before a turn to 8 s after it: a lift
+LONG_WAIT = 600.0  # s: after this a new report starts even without a lift
+WALK = 1.5  # m/s: slower than this nobody links turns on skis; a walk in ski boots is about 0.9
+GAIT, STEPS, ROCK = 16.0, 1.4, np.radians(35)  # s; half swings per second and rad/s (rms) of a boot that walks. A brisk walk makes 1.7. Real skiing on labelled phone data: see the write-up
+WIDER = 0.5  # the swing from peak to peak is matched between the boots with this share more on either side
 LAG_CLOCK = 0.04  # s: no lag between the boots is given if their clocks together are less sure than this. The smallest change of lag that means something is 0.06 s
 SURE = 0.5  # confidence below this is "low_confidence"
 
@@ -115,7 +121,7 @@ class _Boot:
         self.ok = np.isfinite(x[:, 0])
 
     def axes(self, use, axis=None):
-        """Learn up and forward from the samples in `use`, then roll rate (about forward) and yaw rate (about up), bias removed."""
+        """Learn up and forward from the samples in `use`, then roll rate (about forward) and yaw rate (about up), bias removed. axis: forward, sign included, if the attitude part knows it."""
         use = use & self.ok
         self.good = use.sum() > 3 * RATE
         if not self.good:
@@ -137,8 +143,6 @@ class _Boot:
             axis = guess
             for _ in range(2):
                 axis = _sweep_axis(w + self._pitch(w, axis, use, half), use, guess, self.up)
-        elif axis @ guess < 0:
-            axis = -axis
         self.fwd = np.asarray(axis, float)
         z = self.up - (self.up @ self.fwd) * self.fwd  # a skier at steady speed is braked, so "up" leans back by about the slope angle; the long axis is better known
         self.up = z / np.linalg.norm(z)
@@ -240,6 +244,31 @@ def _crossing(tilt, a, b, near=np.nan):
     return a + q + y[q] / (y[q] - y[q + 1])
 
 
+def _shift(x, y, a, b, start):
+    """By how many samples x runs behind y between a and b, when x = c + g y + (gyro offset) t otherwise: least squares over the whole swing and a little beyond. Two crossings of the middle
+    carry the full error of a gyro offset, half a degree per second of it is 10 ms; here it is one of the unknowns.
+    start: first guess, the difference of the crossings. Returns (samples, its 95 % error); NaN if part of it is missing or the two curves are not alike."""
+    a, b = a - WIDER * (b - a), b + WIDER * (b - a)
+    i = np.arange(max(int(a), 1), min(int(b) + 1, len(x) - 1))
+    if len(i) < 8 or not np.isfinite(x[i]).all():
+        return np.nan, np.inf
+    lag = start
+    for _ in range(4):
+        at = i - lag
+        if at[0] < 0 or at[-1] > len(y) - 1 or not np.isfinite(y[int(at[0]):int(np.ceil(at[-1])) + 1]).all():
+            return np.nan, np.inf
+        z = np.interp(at, np.arange(len(y)), np.nan_to_num(y))
+        A = np.stack([np.ones(len(i)), z, -np.gradient(z), (i - i.mean()) / len(i)], 1)
+        f = np.linalg.lstsq(A, x[i], rcond=None)[0]
+        if not 0.3 < f[1] < 3:
+            return np.nan, np.inf
+        lag += float(np.clip(f[2] / f[1], -5, 5))
+    left = x[i] - A @ f
+    apart = RATE / (2 * SMOOTH)  # samples between independent looks at a curve smoothed to SMOOTH
+    err = 2 * np.sqrt(left @ left / max(len(i) - 4 * apart, apart) * apart * np.linalg.pinv(A.T @ A)[2, 2]) / f[1]
+    return (lag, float(err)) if abs(lag - start) < 0.2 * RATE else (np.nan, np.inf)
+
+
 def _extreme(tilt, a, b, sign, whole=False):
     """Index of the largest sign * tilt from a to b. whole: None if any of it is missing, because the true extreme may lie in the gap."""
     x = tilt[int(a):int(b) + 1] * sign
@@ -305,12 +334,15 @@ def _merge(z, head, tilt):
     return z
 
 
-def _gyro_turns(bs, n, axis):
-    """All swings of the heading as dicts on the grid, unjudged."""
+def _gyro_turns(bs, n, axis, walking):
+    """All swings of the heading as dicts on the grid, unjudged. Up, forward and the gyro's offset are learned where nobody walks: two minutes on foot before a run turned the forward
+    direction round, and every turn of the run was refused."""
     active = np.zeros(n, bool)
     for b in bs:  # first pass: anything that moves
         active |= np.nan_to_num(np.linalg.norm(b.w, axis=1)) > np.radians(4)
     active = _mean_near(active.astype(float), int(2 * RATE)) > 0
+    if (active & ~walking).sum() > 10 * RATE:
+        active &= ~walking
     for b in bs:
         b.axes(active, axis.get(b.side))
     bs = [b for b in bs if b.good]
@@ -357,6 +389,7 @@ def _gyro_turns(bs, n, axis):
                 all_ = _crossing(tilt, p["p"], q["p"])
                 per = [_crossing(b.tilt, u, v, all_) if u is not None and v is not None and v > u else np.nan for b, u, v in zip(bs, p["ps"], q["ps"])]
                 c = _mean(per) if np.isfinite(per).all() else all_
+                q["shift"] = _shift(bs[0].tilt, bs[1].tilt, p["p"], q["p"], per[0] - per[1]) if len(bs) == 2 and np.isfinite(per).all() else (np.nan, np.inf)
                 if not np.isfinite(c):
                     c = _mean(per)
                 if abs(tilt[p["p"]] - tilt[q["p"]]) < 2 * TIP:  # a gentle wedge: no tilt to speak of, so the swing itself marks the switch
@@ -437,8 +470,8 @@ def _judge(chain, t0):
             why = "rough"
         lag = np.nan
         if q["sides"] == ["left", "right"] and np.isfinite(q["cuts"]).all():
-            lag = (q["cuts"][0] - q["cuts"][1]) / RATE
-            lag = lag if abs(lag) < 0.5 * q["dur"] and q["clock"] < LAG_CLOCK else np.nan
+            lag, err = (v / RATE for v in q.get("shift", (np.nan, np.inf)))
+            lag = lag if abs(lag) < 0.5 * q["dur"] and np.hypot(q["clock"], err) < LAG_CLOCK else np.nan
         out.append(TurnSeg(float(t0 + q["t0"] / RATE), float(t0 + q["t1"] / RATE), "left" if q["dir"] > 0 else "right", round(q["conf"], 3), float(lag), why, float(t0 + q["a"] / RATE)))
     return out
 
@@ -486,9 +519,74 @@ def _load_turns(bs, n, t0):
     return out
 
 
+def _speed_over(recording, a, b):
+    """Median speed by the phone over a..b in m/s, or None if it was not known there."""
+    g = recording.gnss
+    if len(g) == 0:
+        return None
+    v = g[(g[:, 0] >= a - 1) & (g[:, 0] <= b + 1) & np.isfinite(g[:, 4]) & (g[:, 4] >= 0), 4]
+    return float(np.median(v)) if len(v) >= 2 else None
+
+
+def _walking(recording, bs, t0, n):
+    """Samples of the grid at which somebody walks. The phone says so (WALK), or every boot rocks to and fro in one direction several times in GAIT s: a turn on skis is half a swing."""
+    hop, w = int(4 * RATE), int(GAIT * RATE)
+    out = np.zeros(n, bool)
+    for a in range(0, n, hop):
+        rock = []
+        for b in bs:
+            x = b.w[max(0, a + hop // 2 - w // 2):a + hop // 2 + w // 2] if b.gyro else np.empty((0, 3))
+            x = x[np.isfinite(x[:, 0])]
+            if len(x) < 0.5 * w:
+                continue
+            x = x - x.mean(0)
+            x = x @ np.linalg.eigh(x.T @ x)[1][:, -1]
+            rock.append(((len(zigzag(x, x.std())) - 1) / (len(x) / RATE), float(x.std())))
+        steps = bool(rock) and min(r for r, _ in rock) > STEPS and min(r for _, r in rock) > ROCK
+        v = _speed_over(recording, t0 + a / RATE - 4, t0 + (a + hop) / RATE + 4)
+        out[a:a + hop] = v < WALK or steps and v < 2 * WALK if v is not None else steps
+    return out
+
+
+def _mark_not_skiing(recording, walking, t0, turns):
+    """Somebody who walks round a corner swings the boot round too, and so does a chair that climbs. Such turns become low_confidence. Changes turns."""
+    for i, q in enumerate(turns):
+        if q.excluded == "low_confidence":
+            continue
+        near = turns[max(0, i - 1):i + 2]
+        v = _speed_over(recording, near[0].t0, near[-1].t1)
+        up = _climb(recording, q.t0 - 8, q.t1 + 8)
+        on_foot = walking[max(0, int((q.t0 - t0) * RATE)):int((q.t1 - t0) * RATE) + 1]
+        if (v < WALK if v is not None else False) or len(on_foot) and on_foot.mean() > 0.5 and (v is None or v < 2 * WALK) or up is not None and up > CLIMB_M:
+            q.excluded, q.confidence = "low_confidence", min(q.confidence, 0.4)
+
+
+def height_at(recording, t, half=4.0):
+    """Metres above sea level by the phone's GNSS around t (median), or None."""
+    g = recording.gnss
+    h = g[(np.abs(g[:, 0] - t) <= half) & np.isfinite(g[:, 3]), 3] if len(g) else ()
+    return float(np.median(h)) if len(h) >= 2 else None
+
+
+def _climb(recording, a, b):
+    """Metres gained from a to b, by barometer if there is one, else GNSS. None if unknown."""
+    p = recording.baro
+    if len(p):
+        h = [p[(np.abs(p[:, 0] - t) <= 4) & (p[:, 1] > 0), 1] for t in (a, b)]
+        if min(len(x) for x in h) >= 2:
+            return float(-29.27 * 268.0 * np.log(np.median(h[1]) / np.median(h[0])))
+    h = [height_at(recording, t) for t in (a, b)]
+    return None if None in h else h[1] - h[0]
+
+
+def same_descent(climb, pause):
+    """A wait or a lift? climb: metres gained in the pause or None, pause: s. Without a height only the length of the pause can tell."""
+    return pause < LIFT_S if climb is None else climb < LIFT_M
+
+
 def find_descents(recording, clocks, turns=None):
-    """-> list of (t0, t1), host s: stretches of skiing. Known by their turns: at least two sure ones, pauses of up to PAUSE included. A straight run without a turn is
-    not reported, and neither is a lift."""
+    """-> list of (t0, t1), host s: stretches of skiing. Known by their turns: at least two sure ones. A wait on the way down belongs to the descent; a lift, or a wait of more than LONG_WAIT,
+    ends it. A straight run without a turn is not reported, and neither is a lift or a walk."""
     out = []
     for x in find_turns(recording, clocks) if turns is None else turns:
         if x.excluded == "low_confidence":
@@ -497,20 +595,32 @@ def find_descents(recording, clocks, turns=None):
             out[-1][1:] = [x.t1, out[-1][2] + 1]
         else:
             out.append([x.t0, x.t1, 1])
-    return [(float(a), float(b)) for a, b, n in out if n >= 2]
+    runs = []
+    for a, b, n in out:
+        if n < 2:
+            continue
+        if runs and a - runs[-1][1] < LONG_WAIT and same_descent(_climb(recording, runs[-1][1], a), a - runs[-1][1]):
+            runs[-1][1] = b
+        else:
+            runs.append([a, b])
+    return [(float(a), float(b)) for a, b in runs]
 
 
 def find_turns(recording, clocks, attitude=None):
     """-> list of TurnSeg in time order, on the host clock. Turns with a reason in `excluded` are real or possible turns that must not feed a metric."""
+    recording = carry(recording)
     bs, t0, n = _load(recording, clocks)
     if not bs:
         return []
     axis = {}
     if attitude:
         axis = {k: v.axis for k, v in attitude.items() if v is not None and np.isfinite(v.axis).all()}
+    walking = _walking(recording, bs, t0, n)
     if all(b.gyro for b in bs):
         out = []
-        for chain in _gyro_turns(bs, n, axis):
+        for chain in _gyro_turns(bs, n, axis, walking):
             out += _judge(chain, t0)
-        return out
-    return _load_turns(bs, n, t0)
+    else:
+        out = _load_turns(bs, n, t0)
+    _mark_not_skiing(recording, walking, t0, out)
+    return out

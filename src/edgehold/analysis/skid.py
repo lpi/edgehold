@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .align import pieces, to_host
+
 G = 9.81
 CLASSES = ("carved", "mixed", "skidded", "wedge", "unknown")
 
@@ -87,13 +89,8 @@ def _unit(v):
 
 
 def host_time(stream, clocks):
-    """Sample times on the host clock, NaN where the restart has no clock fit."""
-    t = np.full(len(stream.t), np.nan)
-    for c in clocks:
-        if c.side == stream.side:
-            k = stream.epoch == c.epoch
-            t[k] = c.offset + c.rate * stream.t[k]
-    return t
+    """Sample times on the host clock, NaN where a clock could not be tied."""
+    return to_host(clocks, stream)[0]
 
 
 def _yaw_switches(tr, head, turns):
@@ -237,7 +234,10 @@ def fit_window(t, acc, gyro, seg, axis, turns, speed=None, focus=0):
     half = (t0 + t1) / 2
 
     def of(r, *spans):
-        w = [r["H"][(tr >= p) & (tr <= q)].mean(0) for p, q in spans]
+        masks = [(tr >= p) & (tr <= q) for p, q in spans]
+        if not all(mask.any() for mask in masks):
+            return np.nan, np.nan
+        w = [r["H"][mask].mean(0) for mask in masks]
         w = w[0] if len(w) == 1 else w[0] - w[1]
         return float(r["c"][first:] @ w), float(np.sqrt(w @ r["C"][first:, first:] @ w))
 
@@ -343,12 +343,14 @@ def skid(recording, clocks, attitude, turns, speed=None):
             continue
         if s.gyro is None or side not in att or not np.all(np.isfinite(att[side].axis)) or len(s.t) < 20:
             continue
-        t = host_time(s, clocks)
+        t, seg = to_host(clocks, s)[0], np.zeros(len(s.t), int)
+        for i, q in enumerate(pieces(clocks, s)):  # a clock step is a break just as a hole is
+            seg[q] = i + 1
         k = np.isfinite(t)
         if k.sum() >= 20:
             bias = np.nan_to_num(np.asarray(att[side].bias, float))
             err = att[side].quality.get("axis_err_deg", 2.0)
-            boots[side] = (t[k], s.acc[k], s.gyro[k] - bias, s.segment[k], _unit(np.asarray(att[side].axis, float)), err if np.isfinite(err) else 10.0)
+            boots[side] = (t[k], s.acc[k], s.gyro[k] - bias, seg[k], _unit(np.asarray(att[side].axis, float)), err if np.isfinite(err) else 10.0)
     if not boots:
         why = "Needs a sensor with a gyro" if all(s.gyro is None for s in recording.streams) else "The boot sensors were not ready"
         return [SkidTurn("unknown", 0.0, reason=why) for _ in turns]
@@ -384,7 +386,7 @@ def _one(boots, turns, i, speed):
     for side, w in fits.items():
         name = "outside" if side == out else "inside"
         inside = (w["t"] >= T.t0) & (w["t"] <= T.t1)
-        if inside.sum() < 5:
+        if inside.sum() < 5 or not np.isfinite([w["slip"], w["growth"]]).all():
             return SkidTurn("unknown", 0.0, reason="Part of this turn is missing")
         h = np.unwrap(np.angle(_level(w["x"][inside], w["up"], w["x"].mean(0))))
         sig.update({f"slip_{name}_deg": float(deg(w["slip"])), f"slip_{name}_sd_deg": float(deg(w["sd"])), f"slip_growth_{name}_deg": float(deg(w["growth"])),

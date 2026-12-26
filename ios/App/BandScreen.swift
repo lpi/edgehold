@@ -9,6 +9,15 @@ struct BandScreen: View {
     @State private var side = "left"
     @State private var key = ""
 
+    private static let keySteps = """
+        The band made its key when you paired it in Mi Fitness. You need a Mac once to read it.
+        1. On this phone: Files, Browse, On My iPhone, Mi Fitness, MHWCahe, the folder with a long number. Hold VirtualDevice_registerList, Compress.
+        2. AirDrop the new .zip to the Mac.
+        3. On the Mac, in the Edgehold folder: python3 ios/band_key.py, a space, then drag the .zip into the window and press Enter.
+        4. Copy the 32 characters and paste them above. Delete the .zip on both.
+        The key stays in this phone's Keychain. Pairing the band again makes a new one.
+        """
+
     var body: some View {
         Form {
             Section {
@@ -37,7 +46,7 @@ struct BandScreen: View {
                     model.wanted.bands = true
                 }
                 .disabled(chosen == nil || BandStore.parseKey(key) == nil)
-            } header: { Text("Add a band") } footer: { Text("ios/README.md says how to get the key. It stays in this phone's Keychain.") }
+            } header: { Text("Add a band") } footer: { Text(Self.keySteps) }
 
             Section {
                 Button(model.recording ? "Stop" : "Start the test") {
@@ -48,7 +57,7 @@ struct BandScreen: View {
                 ForEach(model.reports.keys.sorted(), id: \.self) { k in
                     VStack(alignment: .leading) { Text(k).bold(); Text(model.reports[k] ?? "").font(.footnote.monospaced()).textSelection(.enabled) }
                 }
-            } header: { Text("Test") } footer: { Text("Ten minutes. Let the band lie still for one minute, turn it slowly about each axis, then knock it hard on the table a few times.") }
+            } header: { Text("Test") } footer: { Text("Ten minutes. Let the band lie still for one minute, turn it slowly about each axis, then knock it on the table a few times with a cloth round it. The recording begins about ten seconds after the line says Receiving.") }
 
             Section("Files") {
                 let files = model.exportFiles()

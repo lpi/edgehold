@@ -18,7 +18,7 @@ for r in load("phone"): r.name, r.recording, r.labels, r.meta
 | `leg` | 3 runs, 462 turns timed from video | b1-turns, b1-sensor-model (loss pattern) |
 | `boots` | 2 runs, a sensor on each boot, 24.8 Hz | tried here with b1-turns' code |
 | `beuken` | runs 4 and 5, ten sensors along a ski | b1-vibration, rung r5a |
-| `hrasko` | 1 session, 9 runs, a sensor on each ski | b1-attitude, rung r5c |
+| `hrasko` | 1 session, 9 runs, a sensor on each ski (a second session of 9 runs since its lock was used) | b1-attitude, rung r5c |
 | `phone` | 49 recordings, 883 turns, by style and skier | merged by b1-turns; its rung was not committed when this was written |
 
 `data/SOURCES.md` has sources, licences, checksums, traps, and the record of what we searched and could not open.
@@ -36,7 +36,7 @@ Each of these would have given a wrong answer without an error message.
 | boots | the app swapped two axes of one accelerometer; its left and right are reversed | gyro axes of both boots; yaw about vertical |
 | beuken | range is ±32 g and ±250 °/s, not the paper's 16 g and 2000 °/s; sensors are numbered from the binding outwards | the data stop there; lever-arm fit |
 | hrasko | sample times are made up, but the rate is right: 100.00 ± 0.01 Hz | yaw rate against GPS heading, nine runs |
-| hrasko | the left ski is 0.13 s behind the right one | yaw rate of both skis, SD 0.025 s |
+| hrasko | the clocks of the two skis are not tied: left 0.05 s late in one session, 0.05 s early in the other. (Corrected on 26 December 2026. The 0.13 s that stood here came from a yaw axis bent by a bad accelerometer) | yaw and roll rate of both skis, SD 0.02 s |
 
 ## A first look at real boots
 
@@ -53,7 +53,7 @@ b1-turns' code (branch at 8372881) ran on the `boots` recordings without changes
 - The camera offsets of `leg` were fitted on all turns. They line data up; they cannot test a constant delay. In run 3 the legs were told apart by their signal only.
 - Losses under 0.08 s in `leg` and `boots` would be missed. A loss is placed after the last sample that proves the old timing, which can be wrong by the length of a radio stall.
 - `skipose` and `ski_sense` are listed but not converted. The first needs its joint order worked out, the second a package we do not have.
-- `hrasko` and `phone` locked parts have been hashed, never opened here. Their files could still hold surprises for the parser.
+- The locked parts of `hrasko` and `phone` were not opened by this stream. `hrasko` did hold a surprise: two of its eleven intervals are no runs (docs/streams/b2-real-data.md).
 - The licence check compares whole files, lines of numbers and the source named in a recording. It would miss data that was rounded or rearranged first. It looks at tracked files, not at old commits.
 - Harvard Dataverse is only partly searched. IEEE DataPort needs a login.
 

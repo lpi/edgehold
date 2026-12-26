@@ -3,7 +3,13 @@
  "value": 0.015918148351240946,
  "data": "derived/gs A1, derived/gs A2, derived/gs A3, derived/gs B1, derived/gs B2, derived/gs C1",
  "fitted": [
-  "friction of the point-mass baseline 0.1556, on skiers A to C"
+  "friction of the point-mass baseline 0.1556, on skiers A to C",
+  "A1: suit clock -191 ms, suit yaw -9.6 deg, foot yaw/pitch/roll left 5/1/-4, right -4/-1/4 deg, on its whole track",
+  "A2: suit clock -5 ms, suit yaw -12.5 deg, foot yaw/pitch/roll left 5/3/-4, right -3/2/4 deg, on its whole track",
+  "A3: suit clock 49 ms, suit yaw -12.0 deg, foot yaw/pitch/roll left -31/16/-4, right 11/-4/-2 deg, on its whole track",
+  "B1: suit clock 16 ms, suit yaw -3.2 deg, foot yaw/pitch/roll left -1/6/-4, right -3/3/5 deg, on its whole track",
+  "B2: suit clock 37 ms, suit yaw -1.1 deg, foot yaw/pitch/roll left -1/6/-6, right -3/3/5 deg, on its whole track",
+  "C1: suit clock 71 ms, suit yaw -7.9 deg, foot yaw/pitch/roll left 11/-24/-9, right -42/3/5 deg, on its whole track"
  ],
  "baselines": {
   "glide friction only": 0.1015064051064719,
@@ -19,7 +25,7 @@
  "limit": 0.03,
  "op": "<=",
  "kind": "seen",
- "commit": "f1c7226fe9dd",
+ "commit": "5e53eecc8fa2",
  "command": "python -m edgehold validate r4b.loss_total",
- "seconds": 1805.4
+ "seconds": 2196.8
 }

@@ -1,0 +1,113 @@
+Median leftover of 20 drops, 5 / 50 / 95 % of 40 sittings. At most 0.15: smoothed. At least 0.25: not smoothed. SIMULATED
+100 a second, folded newspaper (landing 5 to 12 ms), range 16 g
+    picks every 4th of a 400 Hz chip               | 0.32 / 0.42 / 0.61 | NOT smoothed first 40
+    picks every 8th of an 800 Hz chip              | 0.30 / 0.47 / 0.70 | NOT smoothed first 40
+    chip at the sending rate, filter left wide     | 0.25 / 0.41 / 0.59 | cannot tell 2, NOT smoothed first 38
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.04 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.02 / 0.03 / 0.04 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.05 / 0.07 / 0.11 | smoothed first 40
+    chip's filter at half the sending rate         | 0.10 / 0.15 / 0.23 | smoothed first 19, cannot tell 20, NOT smoothed first 1
+100 a second, folded newspaper (landing 5 to 12 ms), range 8 g
+    picks every 4th of a 400 Hz chip               | 0.30 / 0.45 / 0.82 | NOT smoothed first 34, cannot tell 2, landing too hard, use something softer 4
+    picks every 8th of an 800 Hz chip              | 0.29 / 0.48 / 0.69 | NOT smoothed first 35, landing too hard, use something softer 4, cannot tell 1
+    chip at the sending rate, filter left wide     | 0.23 / 0.43 / 0.78 | landing too hard, use something softer 5, NOT smoothed first 31, cannot tell 4
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.04 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.03 / 0.03 / 0.05 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.05 / 0.08 / 0.11 | smoothed first 40
+    chip's filter at half the sending rate         | 0.11 / 0.15 / 0.19 | cannot tell 20, smoothed first 20
+50 a second, folded towel (12 to 25 ms), range 16 g
+    picks every 4th of a 400 Hz chip               | 0.33 / 0.47 / 0.73 | NOT smoothed first 39, cannot tell 1
+    picks every 8th of an 800 Hz chip              | 0.30 / 0.46 / 0.68 | NOT smoothed first 38, cannot tell 2
+    chip at the sending rate, filter left wide     | 0.32 / 0.48 / 0.68 | NOT smoothed first 40
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.04 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.02 / 0.03 / 0.04 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.06 / 0.09 / 0.12 | smoothed first 40
+    chip's filter at half the sending rate         | 0.12 / 0.19 / 0.28 | cannot tell 24, smoothed first 10, NOT smoothed first 6
+50 a second, folded towel (12 to 25 ms), range 8 g
+    picks every 4th of a 400 Hz chip               | 0.30 / 0.47 / 0.67 | NOT smoothed first 40
+    picks every 8th of an 800 Hz chip              | 0.28 / 0.49 / 0.70 | NOT smoothed first 38, cannot tell 2
+    chip at the sending rate, filter left wide     | 0.25 / 0.46 / 0.64 | NOT smoothed first 38, cannot tell 2
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.04 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.03 / 0.03 / 0.05 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.06 / 0.09 / 0.14 | smoothed first 40
+    chip's filter at half the sending rate         | 0.11 / 0.18 / 0.29 | smoothed first 11, cannot tell 21, NOT smoothed first 8
+check: 100 a second, half the layers (3 to 7 ms), range 16 g
+    picks every 4th of a 400 Hz chip               | 0.64 / 0.93 / 1.11 | NOT smoothed first 40
+    picks every 8th of an 800 Hz chip              | 0.70 / 0.95 / 1.34 | NOT smoothed first 40
+    chip at the sending rate, filter left wide     | 0.62 / 0.84 / 1.09 | NOT smoothed first 40
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.04 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.03 / 0.04 / 0.06 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.07 / 0.12 / 0.17 | smoothed first 32, cannot tell 8
+    chip's filter at half the sending rate         | 0.19 / 0.32 / 0.41 | cannot tell 9, NOT smoothed first 31
+check: 100 a second, half the layers (3 to 7 ms), range 8 g
+    picks every 4th of a 400 Hz chip               | 0.52 / 1.06 / 1.45 | landing too hard, use something softer 19, NOT smoothed first 21
+    picks every 8th of an 800 Hz chip              | 0.73 / 1.09 / 1.45 | NOT smoothed first 18, landing too hard, use something softer 22
+    chip at the sending rate, filter left wide     | 0.53 / 0.96 / 1.39 | NOT smoothed first 22, landing too hard, use something softer 18
+    mean of the chip's samples                     | 0.09 / 0.16 / 0.27 | cannot tell 19, smoothed first 15, landing too hard, use something softer 5, NOT smoothed first 1
+    sharp low pass, then every 4th                 | 0.11 / 0.21 / 0.39 | cannot tell 18, NOT smoothed first 5, smoothed first 6, landing too hard, use something softer 11
+    chip's filter at a quarter of the sending rate | 0.17 / 0.29 / 0.40 | cannot tell 13, NOT smoothed first 11, landing too hard, use something softer 15, smoothed first 1
+    chip's filter at half the sending rate         | 0.21 / 0.30 / 0.57 | NOT smoothed first 30, landing too hard, use something softer 4, cannot tell 6
+check: 50 a second, half the layers (6 to 14 ms), range 16 g
+    picks every 4th of a 400 Hz chip               | 0.90 / 1.06 / 1.40 | NOT smoothed first 40
+    picks every 8th of an 800 Hz chip              | 0.88 / 1.10 / 1.38 | NOT smoothed first 40
+    chip at the sending rate, filter left wide     | 0.83 / 1.07 / 1.33 | NOT smoothed first 40
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.05 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.03 / 0.04 / 0.05 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.15 / 0.19 / 0.26 | smoothed first 3, cannot tell 32, NOT smoothed first 5
+    chip's filter at half the sending rate         | 0.31 / 0.47 / 0.59 | NOT smoothed first 39, cannot tell 1
+check: 50 a second, half the layers (6 to 14 ms), range 8 g
+    picks every 4th of a 400 Hz chip               | 0.82 / 1.12 / 1.45 | NOT smoothed first 39, landing too hard, use something softer 1
+    picks every 8th of an 800 Hz chip              | 0.84 / 1.09 / 1.31 | NOT smoothed first 40
+    chip at the sending rate, filter left wide     | 0.77 / 1.05 / 1.44 | NOT smoothed first 40
+    mean of the chip's samples                     | 0.02 / 0.03 / 0.04 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.03 / 0.04 / 0.06 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.12 / 0.20 / 0.24 | cannot tell 35, smoothed first 4, NOT smoothed first 1
+    chip's filter at half the sending rate         | 0.31 / 0.45 / 0.56 | NOT smoothed first 39, cannot tell 1
+WRONG: 100 a second on a towel, range 16 g
+    picks every 4th of a 400 Hz chip               | 0.08 / 0.11 / 0.16 | smoothed first 36, cannot tell 4
+    picks every 8th of an 800 Hz chip              | 0.09 / 0.15 / 0.19 | smoothed first 24, cannot tell 16
+    chip at the sending rate, filter left wide     | 0.07 / 0.11 / 0.16 | cannot tell 5, smoothed first 35
+    mean of the chip's samples                     | 0.02 / 0.02 / 0.03 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.01 / 0.02 / 0.03 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.02 / 0.04 / 0.05 | smoothed first 40
+    chip's filter at half the sending rate         | 0.03 / 0.04 / 0.06 | smoothed first 40
+WRONG: 100 a second on a towel, range 8 g
+    picks every 4th of a 400 Hz chip               | 0.06 / 0.11 / 0.17 | smoothed first 35, cannot tell 5
+    picks every 8th of an 800 Hz chip              | 0.08 / 0.15 / 0.20 | smoothed first 20, cannot tell 20
+    chip at the sending rate, filter left wide     | 0.06 / 0.11 / 0.19 | smoothed first 33, cannot tell 7
+    mean of the chip's samples                     | 0.02 / 0.02 / 0.03 | smoothed first 40
+    sharp low pass, then every 4th                 | 0.01 / 0.02 / 0.03 | smoothed first 40
+    chip's filter at a quarter of the sending rate | 0.03 / 0.04 / 0.05 | smoothed first 40
+    chip's filter at half the sending rate         | 0.03 / 0.04 / 0.06 | smoothed first 40
+WRONG: 100 a second on bare wood (1 to 3 ms), range 16 g
+    picks every 4th of a 400 Hz chip               | 0.86 / 1.16 / 1.64 | NOT smoothed first 37, landing too hard, use something softer 3
+    picks every 8th of an 800 Hz chip              | 0.92 / 1.42 / 1.62 | NOT smoothed first 25, landing too hard, use something softer 15
+    chip at the sending rate, filter left wide     | 0.71 / 1.05 / 1.40 | NOT smoothed first 40
+    mean of the chip's samples                     | 0.19 / 0.30 / 0.54 | cannot tell 10, landing too hard, use something softer 20, NOT smoothed first 9, smoothed first 1
+    sharp low pass, then every 4th                 | 0.24 / 0.49 / 0.73 | landing too hard, use something softer 26, NOT smoothed first 10, cannot tell 4
+    chip's filter at a quarter of the sending rate | 0.36 / 0.54 / 0.81 | landing too hard, use something softer 30, NOT smoothed first 10
+    chip's filter at half the sending rate         | 0.26 / 0.41 / 0.65 | NOT smoothed first 32, landing too hard, use something softer 6, cannot tell 2
+WRONG: 100 a second on bare wood (1 to 3 ms), range 8 g
+    picks every 4th of a 400 Hz chip               | 0.94 / 1.21 / 1.58 | NOT smoothed first 23, landing too hard, use something softer 17
+    picks every 8th of an 800 Hz chip              | 1.06 / 1.42 / 1.68 | landing too hard, use something softer 36, NOT smoothed first 4
+    chip at the sending rate, filter left wide     | 0.77 / 1.17 / 1.43 | landing too hard, use something softer 17, NOT smoothed first 23
+    mean of the chip's samples                     | 0.87 / 1.14 / 1.38 | landing too hard, use something softer 40
+    sharp low pass, then every 4th                 | 1.23 / 1.41 / 1.56 | landing too hard, use something softer 40
+    chip's filter at a quarter of the sending rate | 1.33 / 1.58 / 1.69 | landing too hard, use something softer 40
+    chip's filter at half the sending rate         | 0.86 / 1.09 / 1.38 | landing too hard, use something softer 40
+WRONG: 50 a second on bare wood, range 16 g
+    picks every 4th of a 400 Hz chip               | 1.28 / 1.50 / 1.65 | NOT smoothed first 33, landing too hard, use something softer 7
+    picks every 8th of an 800 Hz chip              | 1.31 / 1.58 / 1.77 | NOT smoothed first 20, landing too hard, use something softer 20
+    chip at the sending rate, filter left wide     | 1.15 / 1.52 / 1.79 | landing too hard, use something softer 7, NOT smoothed first 33
+    mean of the chip's samples                     | 0.33 / 0.53 / 0.74 | landing too hard, use something softer 22, NOT smoothed first 16, cannot tell 2
+    sharp low pass, then every 4th                 | 0.37 / 0.63 / 1.05 | landing too hard, use something softer 32, NOT smoothed first 8
+    chip's filter at a quarter of the sending rate | 0.60 / 0.98 / 1.45 | landing too hard, use something softer 36, NOT smoothed first 4
+    chip's filter at half the sending rate         | 0.40 / 0.73 / 1.00 | NOT smoothed first 39, cannot tell 1
+WRONG: 50 a second on bare wood, range 8 g
+    picks every 4th of a 400 Hz chip               | 1.25 / 1.51 / 1.71 | landing too hard, use something softer 16, NOT smoothed first 24
+    picks every 8th of an 800 Hz chip              | 1.32 / 1.61 / 1.77 | landing too hard, use something softer 29, NOT smoothed first 11
+    chip at the sending rate, filter left wide     | 1.15 / 1.55 / 1.75 | NOT smoothed first 26, landing too hard, use something softer 14
+    mean of the chip's samples                     | 1.36 / 1.63 / 1.73 | landing too hard, use something softer 40
+    sharp low pass, then every 4th                 | 1.41 / 1.52 / 1.63 | landing too hard, use something softer 40
+    chip's filter at a quarter of the sending rate | 1.66 / 1.75 / 1.81 | landing too hard, use something softer 40
+    chip's filter at half the sending rate         | 1.42 / 1.60 / 1.69 | landing too hard, use something softer 40

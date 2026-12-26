@@ -1,6 +1,6 @@
 # Validation criteria
 
-Frozen on 25 December 2026 after the plan review, before any simulator, estimator or coach of this project has produced a result. From the build stage on no limit moves. A miss is reported as a miss. The machine copy is `criteria.json`; `python -m edgehold validate` scores against it. What the review changed, and which limits were set after seeing a number, is in section 7.
+Frozen on 25 December 2026 after the plan review, before any simulator, estimator or coach of this project has produced a result. From the build stage on no limit moves. A miss is reported as a miss. The machine copy is `criteria.json`; `python -m edgehold validate` scores against it. What the review changed, and which limits were set after seeing a number, is in section 7. How some rows are scored was changed after round 1: section 8, with the old numbers.
 
 ## 1. Rules
 
@@ -223,3 +223,62 @@ Made before any result of ours existed, but some reviewers had computed numbers 
 - `r4b`: errors against the real skiers instead of one-sided raw limits; fewer than 60 % of turns is a miss, not "no data"; no snow fitting; `cut_share` is only a diagnostic, because any model that passes the total has it.
 - `r4c.carve_radius`: 0.60 to 1.15 instead of ±15 %, because a loaded ski on soft snow can bend more than sidecut × cos(edge). The 0.60 is assumed. The false carve that this row must catch lies at 2.4.
 - Race snow: S0 is 0.40 MPa, the highest value measured directly. The converted 0.52 is a sweep case.
+
+## 8. Changes of scoring after round 1
+
+Written on 26 December 2026 by b2-scoring, after two reviews had shown that some scores said more than they knew. **No limit moved.** Every change below was written here and committed before the
+new number was computed, except where a line says that a reviewer had already printed it (marked †). Every change makes a row harder to pass, except the two marked ‡, which can help us.
+The old number stays in the result file under `history` and beside the new one in the table of `validation/status_table.py`.
+
+**All four locked sets have been opened** (`gs`, `beuken`, `phone`, `hrasko`). Their first scores stay as they were recorded, once, as held out. Anything computed on them from now on is *seen* data:
+`python -m edgehold validate --seen SET` does that, writes `ID.seen.json`, and refuses a set that has not had its one scoring. `--locked` is not used on them again.
+
+| Date | Row | What changes | Old number |
+|---|---|---|---|
+| 26 Dec 2026 | end-to-end report (no row) | Ten seeds, 1 to 10, instead of seed 7. Median, 90 %, worst and share within the smallest meaningful change, by source and by true edge travel (below 25°, 25 to 35°, above 35°). A fourth source, *skidding*: the same six drawn runs by ten other drawn skiers of the kind "skid" (the first ten such skiers from number 100 up), because our first user skids when it gets steeper † | seed 7: edge travel 11 of 11, boot lag 10 of 10. Ten seeds, same code: 102 of 113 and 69 of 88 |
+| 26 Dec 2026 | `r6.null`, `r6.speed_only`, `r6.strap`, `r6.brake_on_purpose`, `r6.safety_wedge` | Each motion source is scored alone and the worse one counts (rule 7). The dumb models are treated the same way † | pooled: 0.945, 0.030, 0.065, 0.020, 0.005. On edited real motion alone: 0.890, 0.060, 0.130, 0.040, 0.010 |
+| 26 Dec 2026 | `r6.true_asymmetry` | Unchanged: runs are counted over both sources, which is already stricter than the worse one | 3 of 200 |
+| 26 Dec 2026 | `r6.fault_recall` | The wedge runs now lie on a slope of 6 to 11°, as section 2 asks ("a known, gentle slope"). They lay on the race hill, 17° in the median, where the coach must stay silent above 13°, so 0 % was certain. ‡ The old hill is still run and printed beside it. The other faults do not change. The source is called development data, not unseen: metrics and attitude were tuned on it | 0.00 (wedge) |
+| 26 Dec 2026 | `r6.parallel_null` | Only runs that could have triggered a cue count. "Could" is tested, not argued: the same report with the finding forced to "present" must make the coach speak. Every giant slalom day gets a flat reference, and has five runs instead of three. Hrasko is left out: no flat reference, and its left clock is 0.13 s late, so its boot lag means nothing. `leg run1` leaves the label: it is one run, a warm-up. Stem and wedge are two shares and the worse one counts. The coach may not mention a wedge on this hill (17°), so a wedge that the analysis *finds* counts as false even if the coach then keeps quiet: that is stricter, and otherwise the wedge rule would again be tested 0 times | 1 of 81; wedge tested 0 times, 39 runs could not trigger anything |
+| 26 Dec 2026 | `r5a.along_ski` | Three simple rivals, fitted on runs 4 and 5: all other sensors louder by one number; a straight line in distance from the boot; the average of runs 4 and 5. If one of them is inside 3 dB the row reads WEAK (rule 1), the held-out score too. Which sensors count does not change † | 2.24 dB, PASS. The reviewer's line: 0.3 dB |
+| 26 Dec 2026 | `r5b.phone_skill` | (a) Times are compared with 10⁻⁹ s of slack: 14 turns lay exactly on 0.5 s, and rounding of 10⁻¹⁵ s threw them out. ‡ So 0.729 stays the one held-out score, and the corrected number is *seen* †. (b) A 12-line rival is scored beside us: yaw rate about mean gravity, low-pass 0.4 Hz (best on the open half), a turn at every change of sign. If it reaches 0.5 on the half that is scored, the row reads WEAK under rule 1, although we are better: the limit was easy. Quote both numbers | 0.729, PASS. Reviewer, open half: rival 0.55, we 0.74; locked half with slack 0.749 |
+| 26 Dec 2026 | `r5b.turn_skill` | Both halves of the run are scored, each with the camera offset fitted on the other one, and the worst leg and half counts † | 0.808, PASS. The other half: 0.72 |
+| 26 Dec 2026 | rows inside a group | A row that a simple model passes too says so. The verdict of the group does not change: rule 1 judges it as a whole † | 8 such rows were not marked |
+| 26 Dec 2026 | count of verdicts | By kind, held out first; never one number for all | "54 PASS": 4 held out, 15 seen, 1 path, 34 verification |
+| 26 Dec 2026, 12:25 UTC | `r6.null` | The coach can now also say "a sensor may have slipped" or "check left and right". Nothing happens to the sensors in these runs, so such a card is a false alarm and does not count as "no clear difference". Written before the repaired code was scored | the old coach had no such card |
+| 26 Dec 2026, 12:25 UTC | all of rung 6, no verdict | False sensor alarms are counted and printed per case beside the cues, because an alarm pauses advice and so hides false cues and lowers recall | none |
+| 26 Dec 2026 | three new rows, group `r6.fresh` | See below. Their limits are those of the rows they repeat | none |
+
+### A fresh source of faults: skiers D and E
+
+The edited motion used so far comes from skiers A, B and C, and the metrics, the attitude estimate and the coach were tuned on it. Skiers D and E have been used for the simulated skier and nothing else.
+No estimator and no coach has seen them. They are not held out in the strict sense: their mean energy loss is known here, and two people and six runs stay two people and six runs. Section 3 calls them "unseen by the simulator"; for this test read "unseen by estimator and coach".
+
+**Rule.** Scored once, late, with the final commits of b2-attitude, b2-metrics and b2-coach joined. Until that has happened nobody who works on estimators or coach gets these motions or any number computed from
+them. The set is called `faults`; it has a lock log like the others, and `python -m edgehold validate --locked faults` opens it once. If the three final commits are not there 5 hours after the start of round 2, the latest ones on the board are scored and named.
+
+**What is edited.** Each run of D and E is taken apart as in `sim/scenarios/edited.py`, one thing is changed, and it is put together again. Strength is "strong", as in `r6.fault_recall`.
+
+| Fault | Edit | From |
+|---|---|---|
+| stem | the leg that becomes the inside leg changes edge 0.40 s late in every turn | D1, E1, E2, E3 |
+| flat inside ski | inside edge 55 % of what it was | D1, E1, E2, E3 |
+| wedge | skis 45° apart, tips together, at 3 to 6 m/s; the whole motion is turned to a slope of 6 to 11°, because all these runs lie on a race hill of about 17° and the coach must be silent above 13°; flat reference given | D1, E1, E2, E3 |
+| uneven rhythm | turn times spread by 25 %, after three healthy runs | all six |
+
+In D2 and D3 the right leg of the suit is unusable. Those two give a recording with one boot, the left, and only rhythm is asked of them: the other three faults compare two boots. In E2 the last two "turns" (0.55 and 1.05 s after turns of about 2 s) are part of the stop: they join the last turn, in which nothing is edited. Lengths and times are varied per seed exactly as for A to C (`variant`), with seeds from 1000 up, which nobody has used.
+
+**How many.** 100 days per fault, 25 for each of the sensor grades g2 to g5, Red perturbation on, three runs a day (rhythm: three healthy and one uneven). And 100 days for each case that must stay quiet: healthy, only the speed
+changed, strap rolled −10 to +20°, braking on purpose, wedge for safety on steep ground. That is 900 days. Another 25 days per fault with the grade "band" (our guess of the Smart Band 10) are printed beside it and do not count.
+With 100 days a share of 80 % is known to about ±8 %, and the days are not independent, so the true margin is wider.
+
+**What is scored.** The coach's card after the last run. *Right cue*: the cue that belongs to the fault. *Wrong cue*: any other technique cue. *Silent*: none. All three are printed per fault and per grade.
+
+| Id | What | Pass | Kind |
+|---|---|---|---|
+| `r6.fresh_recall` | skiers D and E, edited: right cue after the last run, worst of the four faults | ≥ 0.8 of cases | verification, locked (`faults`), group |
+| `r6.fresh_false` | same skiers without a fault (healthy, speed changed, strap rolled): share of days with a technique cue, worst of the three | ≤ 0.05 of cases | verification, locked (`faults`), group |
+| `r6.fresh_blame` | same skiers braking on purpose, or in a safety wedge: share of days that are criticised, worse of the two | ≤ 0.02 of cases | verification, locked (`faults`), group |
+
+The kind is *verification*, not *held out*: the skiers are real and new to the coach, but the faults and the sensor are made by us. A day without a report counts as silent, not as missing.
+Must miss: always advise, never advise. Blind to: whether real faults look like our edits; anybody who is not a racing instructor.

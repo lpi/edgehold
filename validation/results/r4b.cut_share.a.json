@@ -3,7 +3,13 @@
  "value": 0.609440492702168,
  "data": "derived/gs A1, derived/gs A2, derived/gs A3, derived/gs B1, derived/gs B2, derived/gs C1",
  "fitted": [
-  "friction of the point-mass baseline 0.1556, on skiers A to C"
+  "friction of the point-mass baseline 0.1556, on skiers A to C",
+  "A1: suit clock -191 ms, suit yaw -9.6 deg, foot yaw/pitch/roll left 5/1/-4, right -4/-1/4 deg, on its whole track",
+  "A2: suit clock -5 ms, suit yaw -12.5 deg, foot yaw/pitch/roll left 5/3/-4, right -3/2/4 deg, on its whole track",
+  "A3: suit clock 49 ms, suit yaw -12.0 deg, foot yaw/pitch/roll left -31/16/-4, right 11/-4/-2 deg, on its whole track",
+  "B1: suit clock 16 ms, suit yaw -3.2 deg, foot yaw/pitch/roll left -1/6/-4, right -3/3/5 deg, on its whole track",
+  "B2: suit clock 37 ms, suit yaw -1.1 deg, foot yaw/pitch/roll left -1/6/-6, right -3/3/5 deg, on its whole track",
+  "C1: suit clock 71 ms, suit yaw -7.9 deg, foot yaw/pitch/roll left 11/-24/-9, right -42/3/5 deg, on its whole track"
  ],
  "baselines": {},
  "spread": "real runs, all turns: total 0.176 to 0.184, early 0.202 to 0.234, late 0.036 to 0.074, contrast 0.129 to 0.190",
@@ -16,7 +22,7 @@
  "limit": 0.5,
  "op": ">=",
  "kind": "diagnostic",
- "commit": "f1c7226fe9dd",
+ "commit": "5e53eecc8fa2",
  "command": "python -m edgehold validate r4b.cut_share",
- "seconds": 4.9
+ "seconds": 7.6
 }

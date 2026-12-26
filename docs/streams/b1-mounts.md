@@ -1,5 +1,7 @@
 # b1-mounts: mount, buying list, build guide
 
+**Partly out of date since 26 December 2026:** the project uses the Smart Band 10 only. What changed, and what was wrong here, is in [b2-guides.md](b2-guides.md).
+
 25 December 2026. Results first, then what is open. Nothing here has been printed, worn, soldered or bought.
 
 ## What exists
@@ -12,7 +14,8 @@
 ## Design in four sentences
 
 The power strap runs through a tunnel in the base, so the strap itself presses the base on the cuff, and the mount cannot fall off while the strap is closed.
-At the back of the boot, a mount that turns about its own fixing axis produces false edge angle one for one, so a lip hooks over the shell's top edge. On the drawing it has no play when pushed down and about a degree when left 0.5 mm high.
+At the back of the boot, a mount that turns about its own fixing axis produces false edge angle one for one, so a lip hooks over the shell's top edge. On the drawing it turns by 0.1° when pushed down and by 1.7° when left 0.5 mm high (this said "about a degree" before).
+With the strap less than 4.5 mm below the edge the lip hangs too high: 8° at 0 mm, unless the strap can go lower.
 Curved inside radius: smaller than the boot's is safe, larger rocks. The sensor sits on the heads of the bolts that hold its insert, so they cannot back out.
 
 ## What changed from the first idea
@@ -37,6 +40,6 @@ Strength, cold, printing tolerance, falls, comfort, and whether real boots have 
 
 1. No tool can fetch data from a recorder yet. Asked b1-firmware for a small laptop receiver (#348); no answer when this was written. Without it or the phone app, route 2 cannot be used on snow.
 2. Upload step of the firmware is not described or tried.
-3. No converter to `.skr` for Movesense CSV, AX6 or band files. Only worth writing once a real file exists.
+3. No converter to `.skr` for Movesense CSV or AX6. For the band there are two now, `bandtool` and the iPhone app, both untested on a real band.
 4. Smallest sensor that is good enough: b1-grades. `docs/buying.md` must be updated with its table.
 5. Prices for bolts, tape, rubber and cord were not checked: the shops I tried refuse scripts. DigiKey's price for the box is from a search result.

@@ -11,7 +11,7 @@ Red on, sensor does not filter, half of the ski's vibration at the cuff:
 - **Turn count** holds on all eight sensors with a gyro, on none without.
 - **Turn time** holds on seven of those eight. At g5 (25 Hz, 5 % lost) only 78 % of the turns get one; with a filter in the sensor it holds there too.
 - **Nothing else holds reliably on any sensor**, not even the ideal one. "Where edge builds" (research, never shown) sits on its limit and flips from grade to grade. Speed holds only at g0, which also has a perfect phone.
-- So the choice between 50 and 100 Hz changes no verdict. A gyro, and how data get lost, do.
+- So the choice between 50 and 100 Hz changes no verdict in the simulation. On real ski vibration it does for rhythm, if the sensor does not filter. A gyro, and how data get lost, matter more.
 
 | Whose fault? 90 % error | limit | perfect sensor, rigid boot | ideal chip, worst boot and slope | band with worst chip faults, rigid boot | band, all of Red |
 |---|---|---|---|---|---|
@@ -29,15 +29,18 @@ the flat reference. For edge travel, gyro gain comes next. "Matters" means the c
 
 ## Real recordings
 
-| Made worse | Skis, 9 runs: edge travel, boot lag (90 % of changes) | Legs, F1 at 250 ms: gyro / no gyro / no gyro |
+**Corrected on 26 December 2026 (b2-real-data).** None of these recordings holds anything above 50 Hz, so the lines "not filtered" show only what folding 25 to 50 Hz does. A real ski at 714 Hz is in
+[is-50-hz-enough.md](../../validation/grades/is-50-hz-enough.md). The boot lag of the two skis is taken out: their clocks are not tied.
+
+| Made worse | Skis, 9 runs: edge travel (90 % of changes) | Legs, F1 at 250 ms: gyro / no gyro / no gyro |
 |---|---|---|
 | as recorded, about 100 Hz | 0 | 0.95 / 0.92 / 0.98 |
-| 50 Hz, filtered first | 0.01°, 0.5 ms | 0.95 / 0.92 / 0.98 |
-| 50 Hz, not filtered | 1.0°, 62 ms | 0.96 / 0.89 / 0.98 |
-| 25 Hz, filtered first | 0.03°, 0.6 ms | 0.95 / 0.92 / 0.98 |
-| 25 Hz, not filtered | 2.6°, 105 ms | 0.91 / 0.72 / 0.85 |
+| 50 Hz, filtered first | 0.01° | 0.95 / 0.92 / 0.98 |
+| 50 Hz, not filtered | 1.0° | 0.96 / 0.89 / 0.98 |
+| 25 Hz, filtered first | 0.03° | 0.95 / 0.92 / 0.98 |
+| 25 Hz, not filtered | 2.6° | 0.91 / 0.72 / 0.85 |
 | 3 % lost | 2.1°, given in 3 of 8 runs | 0.95 / 0.84 / 0.89 |
-| 10 % lost | 2.3° in 4 of 9 runs, no lag | 0.91 / 0.68 / 0.72 |
+| 10 % lost | 2.3° in 4 of 9 runs | 0.91 / 0.68 / 0.72 |
 
 The leg run that has a gyro scores 0.78 when the gyro is taken away. These are seen data, one skier each. For the skis there is no truth, only the full-rate answer. My filter is offline, sharp and without delay, so better than a
 chip's. Range was cut after sampling, so a chip that saturates is only in the simulated part.

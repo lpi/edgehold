@@ -1,24 +1,33 @@
 {
  "id": "r5c.null_pairs",
- "value": 0.9722222222222222,
- "data": "hrasko bez-izolacie",
+ "value": 0.6111111111111112,
+ "data": "hrasko bez-izolacie; hrasko s-izolaciou, without interval 6 (the author's own detector found no turn), 11 (it lies outside the GPS track; both sensors lie still; the author's own detector found no turn)",
  "fitted": [],
  "baselines": {
   "always 45 deg": 1.0,
   "1 s complementary filter": 0.5555555555555556,
-  "slope": 0.5277777777777778
+  "slope": 0.4444444444444444
  },
- "spread": "left: 45.0 42.6 43.1 41.2 41.4 42.0 41.1 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.8 32.7 33.5 33.3 35.6",
+ "spread": "bez-izolacie: left: 45.0 42.6 43.2 41.2 41.4 42.0 41.2 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.7 32.7 33.5 33.3 35.6 | s-izolaciou: left: 37.2 35.1 41.1 41.6 43.0 45.1 42.5 41.8 41.9; right: 31.6 28.3 33.0 32.9 32.9 35.1 33.2 32.9 35.2",
  "blind_to": "accuracy; pairs are not independent",
- "note": "36 pairs per ski from 9 runs. Travel deg, left: 45.0 42.6 43.1 41.2 41.4 42.0 41.1 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.8 32.7 33.5 33.3 35.6",
+ "note": "worse of two seen sessions, limit unchanged: bez-izolacie 0.972 (36 pairs per ski from 9 runs. Travel deg, left: 45.0 42.6 43.2 41.2 41.4 42.0 41.2 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.7 32.7 33.5 33.3 35.6) | s-izolaciou 0.611 (36 pairs per ski from 9 runs. Travel deg, left: 37.2 35.1 41.1 41.6 43.0 45.1 42.5 41.8 41.9; right: 31.6 28.3 33.0 32.9 32.9 35.1 33.2 32.9 35.2)",
  "core": "",
  "split": "dev",
  "crashed": false,
- "verdict": "PASS",
+ "verdict": "MISS",
+ "passed_too": [],
  "limit": 0.95,
  "op": ">=",
  "kind": "seen",
- "commit": "c514bec8aa59",
+ "commit": "855785f0d7bb",
  "command": "python -m edgehold validate r5c.null_pairs",
- "seconds": 53.8
+ "seconds": 201.3,
+ "history": [
+  {
+   "value": 0.9722222222222222,
+   "verdict": "PASS",
+   "commit": "c514bec8aa59",
+   "spread": "left: 45.0 42.6 43.1 41.2 41.4 42.0 41.1 40.2 43.2; right: 33.3 34.6 35.5 33.5 32.8 32.7 33.5 33.3 35.6"
+  }
+ ]
 }

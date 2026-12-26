@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <vector>
 
@@ -67,6 +69,7 @@ struct TrialOutput {
 };
 
 struct StripEval {
+    double ds_dx = 1.0;  // SPEC 4.4, loaded edge length per metre along the ski
     double e = 0.0;
     double a = 0.0;
     double s = 1.0;
@@ -125,6 +128,18 @@ struct SkiCoreB {
         double xi, Lq, xp, b, b_dx, h0, h0_dx;
         double N_h[4];
     };
+    struct PrevStripCache {
+        bool valid = false;
+        Vec3 r_R0{0.0, 0.0, 0.0}, r_L0{0.0, 0.0, 0.0}, n_b0{0.0, 0.0, 1.0};
+        double n_rR0 = 0.0, n_rL0 = 0.0, nb_n0 = 1.0, s0 = 1.0, a0 = 0.0;
+    };
+    struct PrevStageState {
+        bool valid = false;
+        SolePose pose;
+        Vec3 x_K{1.0, 0.0, 0.0}, y_K{0.0, 1.0, 0.0}, z_K{0.0, 0.0, 1.0};
+        const std::vector<double>* q = nullptr;
+        const PrevStripCache* strip_cache = nullptr;
+    };
     int n_sp = 8; // sub-strips per element (~4.8 mm spacing independent of beam nodes)
     std::vector<PrecompStrip> pre_strips; // size (N-1) * n_sp
 
@@ -169,12 +184,155 @@ struct SkiCoreB {
         max_side_ratio = 0.0;
     }
 
+    void precompute_prev_strips(const PrevStageState& prev, const SolePose& pose, const Vec3& x_K,
+                                std::vector<PrevStripCache>& cache) const {
+        size_t n_tot = pre_strips.size();
+        cache.resize(n_tot);
+        if (!prev.valid || !prev.q) {
+            for (auto& c : cache) c.valid = false;
+            return;
+        }
+        for (size_t idx = 0; idx < n_tot; ++idx) {
+            PrevStripCache& pc = cache[idx];
+            Vec3 r_axis_cur = pose.p + pre_strips[idx].xp * x_K;
+            double xp0 = dot(r_axis_cur - prev.pose.p, prev.x_K);
+            if (xp0 < beam.ski.tail - 1e-9 || xp0 > beam.ski.tip + 1e-9) {
+                pc.valid = false;
+                continue;
+            }
+            xp0 = std::clamp(xp0, beam.ski.tail, beam.ski.tip);
+            int e0 = std::clamp(static_cast<int>(std::floor((xp0 - beam.x[0]) / beam.he)), 0, beam.N - 2);
+            double xi0 = std::clamp((xp0 - beam.x[e0]) / beam.he, 0.0, 1.0);
+            double w0, dw0, tau0, dtau0;
+            beam.eval_elem(*prev.q, e0, xi0, w0, dw0, tau0, dtau0);
+            double b0 = beam.ski.half_width(xp0);
+            double h0_0 = beam.ski.rest_height(xp0);
+            Vec3 r_c0 = prev.pose.p + xp0 * prev.x_K + (w0 + h0_0) * prev.z_K;
+            double ct0 = std::cos(tau0), st0 = std::sin(tau0);
+            Vec3 c0_0 = ct0 * prev.y_K + st0 * prev.z_K;
+            pc.r_R0 = r_c0 - b0 * c0_0;
+            pc.r_L0 = r_c0 + b0 * c0_0;
+            pc.n_rR0 = dot(terrain.n, pc.r_R0);
+            pc.n_rL0 = dot(terrain.n, pc.r_L0);
+            double nc0_0 = dot(terrain.n, c0_0);
+            pc.s0 = (nc0_0 >= 0.0) ? 1.0 : -1.0;
+            pc.a0 = std::asin(std::clamp(std::abs(nc0_0), 0.0, 1.0));
+            Vec3 rc_dx0 = prev.x_K + (dw0 + beam.ski.rest_height_dx(xp0)) * prev.z_K;
+            pc.n_b0 = normalized(cross(rc_dx0, c0_0));
+            pc.nb_n0 = std::max(0.0, dot(terrain.n, pc.n_b0));
+            pc.valid = true;
+        }
+    }
+
+    // Build exact Eulerian swept-path base and wall profiles for a strip between `prev` and current geometry
+    void build_swept_strip(const PrevStageState* prev, const Vec3& r_axis_cur, const Vec3& r_e_cur,
+                           const Vec3& u_base, double h_surf_cur, double e, double a, double s,
+                           double n_dot_nb, double tan_eff, double W,
+                           SweptStripData& out, const PrevStripCache* pc = nullptr) const {
+        out.has_base = false;
+        out.has_wall = false;
+        Vec3 r_R0, r_L0, n_b0;
+        double z_R0, z_L0, nb_n0, s0, a0;
+
+        if (pc) {
+            if (!pc->valid) return;
+            r_R0 = pc->r_R0; r_L0 = pc->r_L0; n_b0 = pc->n_b0;
+            z_R0 = h_surf_cur - pc->n_rR0;
+            z_L0 = h_surf_cur - pc->n_rL0;
+            nb_n0 = pc->nb_n0; s0 = pc->s0; a0 = pc->a0;
+        } else {
+            if (!prev || !prev->valid || !prev->q) return;
+            double xp0 = dot(r_axis_cur - prev->pose.p, prev->x_K);
+            if (xp0 < beam.ski.tail - 1e-9 || xp0 > beam.ski.tip + 1e-9) return;
+            xp0 = std::clamp(xp0, beam.ski.tail, beam.ski.tip);
+
+            int e0 = std::clamp(static_cast<int>(std::floor((xp0 - beam.x[0]) / beam.he)), 0, beam.N - 2);
+            double xi0 = std::clamp((xp0 - beam.x[e0]) / beam.he, 0.0, 1.0);
+            double w0, dw0, tau0, dtau0;
+            beam.eval_elem(*prev->q, e0, xi0, w0, dw0, tau0, dtau0);
+
+            double b0 = beam.ski.half_width(xp0);
+            double h0_0 = beam.ski.rest_height(xp0);
+            Vec3 r_c0 = prev->pose.p + xp0 * prev->x_K + (w0 + h0_0) * prev->z_K;
+            double ct0 = std::cos(tau0), st0 = std::sin(tau0);
+            Vec3 c0_0 = ct0 * prev->y_K + st0 * prev->z_K;
+
+            r_R0 = r_c0 - b0 * c0_0;
+            r_L0 = r_c0 + b0 * c0_0;
+            z_R0 = h_surf_cur - dot(terrain.n, r_R0);
+            z_L0 = h_surf_cur - dot(terrain.n, r_L0);
+            double nc0_0 = dot(terrain.n, c0_0);
+            s0 = (nc0_0 >= 0.0) ? 1.0 : -1.0;
+            a0 = std::asin(std::clamp(std::abs(nc0_0), 0.0, 1.0));
+            Vec3 rc_dx0 = prev->x_K + (dw0 + beam.ski.rest_height_dx(xp0)) * prev->z_K;
+            n_b0 = normalized(cross(rc_dx0, c0_0));
+            nb_n0 = std::max(0.0, dot(terrain.n, n_b0));
+        }
+
+        if (z_R0 <= 0.0 && z_L0 <= 0.0 && e <= 0.0) return;
+
+        double yR0 = dot(r_R0 - r_e_cur, u_base);
+        double yL0 = dot(r_L0 - r_e_cur, u_base);
+        double ca = std::cos(a), sa = std::sin(a);
+
+        double yR1, zR1, yL1, zL1;
+        if (s > 0.0) {
+            yR1 = 0.0; zR1 = e;
+            yL1 = W * ca; zL1 = e - W * sa;
+        } else {
+            yL1 = 0.0; zL1 = e;
+            yR1 = W * ca; zR1 = e - W * sa;
+        }
+
+        bool rot = (std::abs(s * a - s0 * a0) > 1e-3);
+
+        double move = std::abs(yR1 - yR0) + std::abs(zR1 - z_R0) + std::abs(yL1 - yL0) + std::abs(zL1 - z_L0);
+        if (move < 1e-10) return;
+
+        // 1. Base swept path in current base coordinate r = y_rel / cos(a)
+        if (ca > kFlatTol) {
+            double inv_ca = 1.0 / ca;
+            out.base_r.clear();
+            stamp_swept_base_2d(out.base_r, yR0 * inv_ca, z_R0, yL0 * inv_ca, z_L0,
+                                yR1 * inv_ca, zR1, yL1 * inv_ca, zL1, rot, false);
+            out.has_base = (out.base_r.n_segs > 0);
+        }
+
+        // 2. Wall swept path in local outward coordinate y_rel (current edge at 0)
+        if (snow.sidewall > 0.0) {
+            out.wall_z.clear();
+            double nb_u0 = dot(n_b0, u_base);
+
+            double e_w0 = (s > 0.0) ? z_R0 : z_L0;
+            double y_w0 = (s > 0.0) ? yR0 : yL0;
+            double zt0 = e_w0 - snow.sidewall * nb_n0;
+            double yt0 = y_w0 + snow.sidewall * nb_u0;
+
+            double zt1 = e - snow.sidewall * n_dot_nb;
+            double yt1 = -snow.sidewall * n_dot_nb * tan_eff;
+
+            if (s0 == s) {
+                stamp_swept_wall_2d(out.wall_z, e_w0, y_w0, zt0, yt0, e, 0.0, zt1, yt1, rot, false);
+            } else {
+                double t_f = (a0 + a > 1e-12) ? (a0 / (a0 + a)) : 0.5;
+                double e_wm = e_w0 + t_f * (e - e_w0);
+                double y_wm = y_w0 + t_f * (0.0 - y_w0);
+                double ztm = e_wm - snow.sidewall * std::max(0.0, (1.0 - t_f) * nb_n0 + t_f * n_dot_nb);
+                double ytm = y_wm + snow.sidewall * ((1.0 - t_f) * nb_u0 - t_f * n_dot_nb * tan_eff);
+                stamp_swept_wall_2d(out.wall_z, e_wm, y_wm, ztm, ytm, e, 0.0, zt1, yt1, true, false);
+            }
+            out.has_wall = !out.wall_z.empty();
+        }
+    }
+
     // Evaluate snow contact at a precomputed strip along the ski
     StripEval eval_point_pre(const PrecompStrip& ps, double w, double dw, double tau, double dtau,
                              double w_dot, double tau_dot,
                              const SolePose& pose, const Vec3& x_K, const Vec3& y_K, const Vec3& z_K,
                              const WorldTrench& tr, bool was_in_air,
-                             const NodeQuad* cached_quad = nullptr) const {
+                             const NodeQuad* cached_quad = nullptr,
+                             const PrevStageState* prev_stage = nullptr,
+                             const PrevStripCache* prev_pc = nullptr) const {
         StripEval out;
         double x = ps.xp;
         double b = ps.b;
@@ -216,6 +374,7 @@ struct SkiCoreB {
         Vec3 rc_dx = x_K + (dw + h0_dx) * z_K;
         Vec3 c0_dx = dtau * dc0_dtau;
         Vec3 t_raw = rc_dx - (s * kappa) * (b_dx * c0 + b * c0_dx);
+        out.ds_dx = norm(t_raw);
         Vec3 t = normalized(t_raw);
 
         Vec3 c = normalized(c0 - dot(c0, t) * t);
@@ -238,6 +397,10 @@ struct SkiCoreB {
         double ux = dot(u_base, terrain.x_s);
         double uy = dot(u_base, terrain.y_s);
 
+        // Exact 3-D sidewall depth gradient n.n_b and outward wall slope tan_eff (SPEC 4.2 & 4.3 Law 2.3)
+        double n_dot_nb = std::max(0.0, dot(terrain.n, n_b));
+        double tan_eff = (n_dot_nb >= kFlatTol) ? (-dot(n_b, u_base) / n_dot_nb) : 0.0;
+
         // Strip velocity at loaded edge (bending and twisting included)
         Vec3 d_e = d_c - (s * b) * c0;
         Vec3 u_e = pose.v + cross(pose.w, d_e) + w_dot * z_K - (s * b * tau_dot) * dc0_dtau;
@@ -252,19 +415,30 @@ struct SkiCoreB {
 
         double S = snow.strength(a, v_c);
 
-        // Combined base + wall query indexed by smooth undeformed ski axis r_axis (invariant to w, h0, tau, h!)
-        double lx = dot(r_axis, terrain.x_s);
-        double ly = dot(r_axis, terrain.y_s);
-        double Fb = 0.0, Mb = 0.0, wetted = 0.0, Fw = 0.0, r_w_cop = 0.0;
-        tr.query_contact(lx, ly, ex_s, ey_s, ux, uy, e, a, W, S, s, was_in_air, v_t, snow,
-                         Fb, Mb, wetted, Fw, r_w_cop, cached_quad);
+        // Swept path within the current substep (SPEC 4.3 Law 2.3: remembered BEFORE evaluating forces!)
+        SweptStripData swept;
+        const SweptStripData* sw_ptr = nullptr;
+        if (tr.memory && ((prev_pc && prev_pc->valid) || (prev_stage && prev_stage->valid))) {
+            build_swept_strip(prev_stage, r_axis, r_e, u_base, h_surf, e, a, s, n_dot_nb, tan_eff, W, swept, prev_pc);
+            if (swept.has_base || swept.has_wall) sw_ptr = &swept;
+        }
+
+        // Lookup WorldTrench at the wetted base midpoint r_mid (guaranteed stamped on all 4 surrounding nodes!)
+        double sa = std::sin(a), ca = std::cos(a);
+        double w_wet_est = (a < kFlatTol || sa < 1e-12) ? W : std::min(W, e / sa);
+        double lx = ex_s + 0.5 * w_wet_est * ca * ux;
+        double ly = ey_s + 0.5 * w_wet_est * ca * uy;
+
+        double Fb = 0.0, Mb = 0.0, wetted = 0.0, Fw = 0.0, Mw = 0.0;
+        tr.query_contact(lx, ly, ex_s, ey_s, ux, uy, e, a, n_dot_nb, tan_eff, W, S, was_in_air, v_t, snow,
+                         Fb, Mb, wetted, Fw, Mw, cached_quad, sw_ptr);
         double r_b_cop = (Fb > 1e-15) ? (Mb / Fb) : 0.0;
         out.Fb = Fb;
         out.wetted = wetted;
         out.Fw = Fw;
         out.Fw_other = 0.0;
 
-        // Traction & glide friction
+        // Traction & glide friction (SPEC 4.2 Law 2.3)
         double T = traction_force(Fb, a, v_t, v_c, snow);
         double Fg = snow.mu * Fb * std::tanh(v_g / kV0);
         out.T = T;
@@ -280,24 +454,23 @@ struct SkiCoreB {
         out.f_glide = f_g;
         out.f_total = out.f_cross + out.f_glide;
 
-        // Points of application relative to sole origin (ruling #357 (3))
+        // Points of application relative to sole origin (exact M1 - M2 moment for inner & outer sidewalls!)
         Vec3 d_b = d_e + (s * r_b_cop) * c;
-        Vec3 d_w = d_e + r_w_cop * n_b;
+        out.m_sole = cross(d_b, f_b + f_T + f_g) + cross(d_e, f_w) + Mw * cross(n_b, n_w);
 
-        out.m_sole = cross(d_b, f_b + f_T + f_g) + cross(d_w, f_w);
-
-        // Generalized beam forces (exact virtual work on w and tau)
+        // Generalized beam forces (exact virtual work on w and tau, exact M1 - M2 on sidewall!)
         out.Q_w = dot(out.f_total, z_K);
         double alpha_b = s * (r_b_cop - b);
         double alpha_w = -s * b;
         out.Q_tau = dot(f_b + f_T + f_g, alpha_b * dc0_dtau) +
-                    dot(f_w, alpha_w * dc0_dtau - r_w_cop * c0);
+                    dot(f_w, alpha_w * dc0_dtau) - Mw * dot(n_w, c0);
 
         // Power dissipated by snow at exact application points (for energy_balance & cut_J/pack_J/glide_J)
         Vec3 u_b = pose.v + cross(pose.w, d_b) + w_dot * z_K + (alpha_b * tau_dot) * dc0_dtau;
-        Vec3 u_w = pose.v + cross(pose.w, d_w) + w_dot * z_K + (alpha_w * tau_dot) * dc0_dtau - (r_w_cop * tau_dot) * c0;
+        Vec3 u_we = pose.v + cross(pose.w, d_e) + w_dot * z_K + (alpha_w * tau_dot) * dc0_dtau;
+        double P_wall = -(dot(f_w, u_we) + Mw * dot(n_w, cross(pose.w, n_b) - tau_dot * c0));
 
-        double P_cross = -(dot(f_b + f_T, u_b) + dot(f_w, u_w));
+        double P_cross = -dot(f_b + f_T, u_b) + P_wall;
         double P_glide = -dot(f_g, u_b);
         out.P_glide = P_glide;
         if (v_c > 0.0) {
@@ -311,7 +484,6 @@ struct SkiCoreB {
         // Side-cap diagnostic in plane across local edge (SPEC 4.2)
         double d_ang = snow.delta_rad(a);
         if (Fb > 1e-6 && (a + d_ang) < 85.0 * kPi / 180.0) {
-            double ca = std::cos(a), sa = std::sin(a);
             double N_plane = Fb * ca + Fw * sa - T * sa;
             double S_plane = Fb * sa - Fw * ca + T * ca;
             double lim = N_plane * std::tan(a + d_ang);
@@ -323,19 +495,44 @@ struct SkiCoreB {
         return out;
     }
 
-    void prefetch_quads(const SolePose& pose, const Vec3& x_K, const WorldTrench& tr,
-                        std::vector<NodeQuad>& quads) const {
+    void prefetch_quads(const std::vector<double>& q, const SolePose& pose,
+                        const Vec3& x_K, const Vec3& y_K, const Vec3& z_K,
+                        const WorldTrench& tr, std::vector<NodeQuad>& quads) const {
         int n_elem = beam.N - 1;
         quads.resize(static_cast<size_t>(n_elem) * n_sp);
         if (!tr.memory) {
-            for (auto& q : quads) q.valid = false;
+            for (auto& qd : quads) qd.valid = false;
             return;
         }
         for (int e = 0; e < n_elem; ++e) {
             for (int k = 0; k < n_sp; ++k) {
                 size_t idx = static_cast<size_t>(e) * n_sp + k;
-                Vec3 r_axis = pose.p + pre_strips[idx].xp * x_K;
-                quads[idx] = tr.fetch_quad(dot(r_axis, terrain.x_s), dot(r_axis, terrain.y_s));
+                const PrecompStrip& ps = pre_strips[idx];
+                double w, dw, tau, dtau;
+                beam.eval_elem(q, e, ps.xi, w, dw, tau, dtau);
+                Vec3 r_c = pose.p + ps.xp * x_K + (w + ps.h0) * z_K;
+                Vec3 c0 = std::cos(tau) * y_K + std::sin(tau) * z_K;
+                double nc0 = dot(terrain.n, c0);
+                double s = (nc0 >= 0.0) ? 1.0 : -1.0;
+                Vec3 r_e = r_c - (s * ps.b) * c0;
+                double ex_s = dot(r_e, terrain.x_s);
+                double ey_s = dot(r_e, terrain.y_s);
+                double depth = terrain.surface_height(ex_s, ey_s) - dot(terrain.n, r_e);
+                if (depth <= 0.0) {
+                    quads[idx].valid = false;
+                    continue;
+                }
+                double a0 = std::asin(std::clamp(std::abs(nc0), 0.0, 1.0));
+                double sa0 = std::sin(a0), ca0 = std::cos(a0);
+                double W = 2.0 * ps.b;
+                double w_wet = (a0 < kFlatTol || sa0 < 1e-12) ? W : std::min(W, depth / sa0);
+                Vec3 nw = s * c0;
+                Vec3 c_par = nw - dot(nw, terrain.n) * terrain.n;
+                double c_par_n = norm(c_par);
+                Vec3 ub = (c_par_n > 1e-10) ? (c_par / c_par_n) : (s * terrain.y_s);
+                double lx = ex_s + 0.5 * w_wet * ca0 * dot(ub, terrain.x_s);
+                double ly = ey_s + 0.5 * w_wet * ca0 * dot(ub, terrain.y_s);
+                quads[idx] = tr.fetch_quad(lx, ly);
             }
         }
     }
@@ -348,7 +545,8 @@ struct SkiCoreB {
                            double& P_cut, double& P_pack, double& P_glide,
                            double& tail_vout_num, double& tail_vout_den,
                            double& local_min_n, double& local_max_sr,
-                           const NodeQuad* elem_quads = nullptr) const {
+                           const NodeQuad* elem_quads = nullptr,
+                           const PrevStageState* prev_stage = nullptr) const {
         for (int k = 0; k < 6; ++k) elem_f[k] = 0.0;
 
         // Quick air check: if both endpoints are well above snow surface (and flat terrain), skip!
@@ -363,11 +561,13 @@ struct SkiCoreB {
 
         double tail_cut = beam.ski.tail + beam.ski.length() / 3.0;
         const PrecompStrip* pbase = &pre_strips[static_cast<size_t>(e) * n_sp];
+        const PrevStripCache* pc_base = (prev_stage && prev_stage->strip_cache)
+                                            ? &prev_stage->strip_cache[static_cast<size_t>(e) * n_sp]
+                                            : nullptr;
 
         for (int k = 0; k < n_sp; ++k) {
             const PrecompStrip& ps = pbase[k];
             double xi = ps.xi;
-            double Lq = ps.Lq;
             double w, dw, tau, dtau;
             double w_dot, dw_dot, tau_dot, dtau_dot;
             beam.eval_elem(q, e, xi, w, dw, tau, dtau);
@@ -375,8 +575,10 @@ struct SkiCoreB {
 
             StripEval se = eval_point_pre(ps, w, dw, tau, dtau, w_dot, tau_dot,
                                           pose, x_K, y_K, z_K, tr, was_in_air,
-                                          elem_quads ? &elem_quads[k] : nullptr);
+                                          elem_quads ? &elem_quads[k] : nullptr,
+                                          prev_stage, pc_base ? &pc_base[k] : nullptr);
             if (se.e <= 0.0) continue;
+            const double Lq = ps.Lq * se.ds_dx;
 
             elem_f[0] += Lq * se.Q_w * ps.N_h[0];
             elem_f[1] += Lq * se.Q_w * ps.N_h[1];
@@ -403,14 +605,17 @@ struct SkiCoreB {
         }
     }
 
-    // Stamp the ski's current pose & deformation onto exact world nodes covered by each element
-    // (evaluated AT each node's projected ski position xi in [0, 1] — never stamping ahead of the ski or boot!)
+    // Stamp the ski's current pose & swept path onto all world nodes covering the wetted snow footprint [r_e, r_top].
+    // Projects each node (px, py) to its exact longitudinal station xi in [0, 1] along element e so a deeper strip
+    // NEVER pre-stamps ahead of itself! Caches the last quantized xi to avoid redundant geometry/swept recomputation.
     void stamp_ski(const std::vector<double>& q, const SolePose& pose,
-                   std::vector<uint8_t>& in_air_flags, WorldTrench& tr) const {
+                   std::vector<uint8_t>& in_air_flags, WorldTrench& tr,
+                   const PrevStageState* prev_stage = nullptr) const {
         if (!tr.memory) return;
         Vec3 x_K, y_K, z_K;
         qaxes(pose.q, x_K, y_K, z_K);
         double hc = tr.cell_size;
+        double pad = 1.01 * hc;
 
         double vx = dot(pose.v, x_K);
         int e_start = (vx >= 0.0) ? (beam.N - 2) : 0;
@@ -421,74 +626,137 @@ struct SkiCoreB {
             bool was_air = (in_air_flags[e] != 0);
             bool any_contact = false;
 
-            // Undeformed ski axis r_axis = pose.p + xp * x_K (exact match to eval_point lookup!)
+            // Compute element endpoint contact footprint [r_e, r_top] in snow plane
+            double min_x = 1e30, max_x = -1e30, min_y = 1e30, max_y = -1e30;
+            bool end_contact = false;
+            for (int end = 0; end < 2; ++end) {
+                int idx = e + end;
+                double xp = beam.x[idx];
+                double b = beam.half_w[idx];
+                double W = 2.0 * b;
+                double wv = q[3 * idx], tauv = q[3 * idx + 2];
+                Vec3 r_c = pose.p + xp * x_K + (wv + beam.h0[idx]) * z_K;
+                Vec3 c0 = std::cos(tauv) * y_K + std::sin(tauv) * z_K;
+                double nc0 = dot(terrain.n, c0);
+                double s = (nc0 >= 0.0) ? 1.0 : -1.0;
+                Vec3 r_e = r_c - (s * b) * c0;
+                double ex = dot(r_e, terrain.x_s), ey = dot(r_e, terrain.y_s);
+                double dep = terrain.surface_height(ex, ey) - dot(terrain.n, r_e);
+                if (dep > -2e-3) end_contact = true;
+                double a0 = std::asin(std::clamp(std::abs(nc0), 0.0, 1.0));
+                double sa0 = std::sin(a0);
+                double w_wet = (dep <= 0.0) ? 0.0 : ((a0 < kFlatTol || sa0 < 1e-12) ? W : std::min(W, dep / sa0));
+                Vec3 r_top = r_e + (s * w_wet) * c0;
+                double tx = dot(r_top, terrain.x_s), ty = dot(r_top, terrain.y_s);
+                min_x = std::min({min_x, ex, tx});
+                max_x = std::max({max_x, ex, tx});
+                min_y = std::min({min_y, ey, ty});
+                max_y = std::max({max_y, ey, ty});
+            }
+            if (!end_contact) {
+                in_air_flags[e] = 1;
+                continue;
+            }
+
             Vec3 r0 = pose.p + beam.x[e] * x_K;
             Vec3 r1 = pose.p + beam.x[e + 1] * x_K;
-            double x0 = dot(r0, terrain.x_s), y0 = dot(r0, terrain.y_s);
-            double x1 = dot(r1, terrain.x_s), y1 = dot(r1, terrain.y_s);
-            double dx = x1 - x0, dy = y1 - y0;
-            double len2 = dx * dx + dy * dy;
-            double pad = 1.01 * hc;
+            double ax0 = dot(r0, terrain.x_s), ay0 = dot(r0, terrain.y_s);
+            double ax1 = dot(r1, terrain.x_s), ay1 = dot(r1, terrain.y_s);
+            double adx = ax1 - ax0, ady = ay1 - ay0;
+            double len2 = adx * adx + ady * ady;
+            double inv_len2 = (len2 > 1e-20) ? (1.0 / len2) : 0.0;
 
-            int32_t ix0 = static_cast<int32_t>(std::floor((std::min(x0, x1) - pad) / hc));
-            int32_t ix1 = static_cast<int32_t>(std::ceil((std::max(x0, x1) + pad) / hc));
-            int32_t iy0 = static_cast<int32_t>(std::floor((std::min(y0, y1) - pad) / hc));
-            int32_t iy1 = static_cast<int32_t>(std::ceil((std::max(y0, y1) + pad) / hc));
+            int32_t ix0 = static_cast<int32_t>(std::floor((min_x - pad) / hc));
+            int32_t ix1 = static_cast<int32_t>(std::ceil((max_x + pad) / hc));
+            int32_t iy0 = static_cast<int32_t>(std::floor((min_y - pad) / hc));
+            int32_t iy1 = static_cast<int32_t>(std::ceil((max_y + pad) / hc));
+
+            // Small per-element cache for quantized longitudinal station xi (avoids recomputing geometry/swept across lateral iy!)
+            double last_xi = -1.0;
+            double c_ex = 0, c_ey = 0, c_tx = 0, c_ty = 0, c_ux = 0, c_uy = 0;
+            double c_depth = 0, c_a = 0, c_nb = 0, c_tan = 0, c_W = 0;
+            SweptStripData c_swept;
+            const SweptStripData* c_sw_ptr = nullptr;
 
             for (int32_t ix = ix0; ix <= ix1; ++ix) {
                 double px = ix * hc;
                 for (int32_t iy = iy0; iy <= iy1; ++iy) {
                     double py = iy * hc;
-                    double t = (len2 > 1e-20) ? (((px - x0) * dx + (py - y0) * dy) / len2) : 0.5;
+                    double t = (inv_len2 > 0.0) ? (((px - ax0) * adx + (py - ay0) * ady) * inv_len2) : 0.5;
                     if (t < -1e-9 || t > 1.0 + 1e-9) continue;
                     double xi = std::clamp(t, 0.0, 1.0);
-                    double cx_t = x0 + xi * dx, cy_t = y0 + xi * dy;
-                    // Include closed 1-cell neighborhood (<= 1.01*hc) so a ski on a grid line stamps both sides (no V-kink!)
-                    if (std::abs(px - cx_t) > pad || std::abs(py - cy_t) > pad) continue;
-                    double xp = beam.x[e] + xi * beam.he;
-                    double b = beam.ski.half_width(xp);
 
-                    double w, dw, tau, dtau;
-                    beam.eval_elem(q, e, xi, w, dw, tau, dtau);
-                    double W = 2.0 * b;
-                    double b_dx = beam.ski.half_width_dx(xp);
-                    double h0 = beam.ski.rest_height(xp);
-                    double h0_dx = beam.ski.rest_height_dx(xp);
+                    if (last_xi < 0.0 || std::abs(xi - last_xi) > 1e-4) {
+                        last_xi = xi;
+                        double xp = beam.x[e] + xi * beam.he;
+                        double b = beam.ski.half_width(xp);
+                        c_W = 2.0 * b;
+                        double w, dw, tau, dtau;
+                        beam.eval_elem(q, e, xi, w, dw, tau, dtau);
+                        double b_dx = beam.ski.half_width_dx(xp);
+                        double h0 = beam.ski.rest_height(xp);
+                        double h0_dx = beam.ski.rest_height_dx(xp);
 
-                    Vec3 r_c = pose.p + xp * x_K + (w + h0) * z_K;
-                    double ct = std::cos(tau), st = std::sin(tau);
-                    Vec3 c0 = ct * y_K + st * z_K;
-                    Vec3 dc0 = -st * y_K + ct * z_K;
-                    double nc0 = dot(terrain.n, c0);
-                    double s = (nc0 >= 0.0) ? 1.0 : -1.0;
-                    Vec3 r_e = r_c - (s * b) * c0;
-                    double ex_s = dot(r_e, terrain.x_s);
-                    double ey_s = dot(r_e, terrain.y_s);
-                    double depth = terrain.surface_height(ex_s, ey_s) - dot(terrain.n, r_e);
-                    if (depth <= 0.0) continue;
+                        Vec3 r_axis = pose.p + xp * x_K;
+                        Vec3 r_c = r_axis + (w + h0) * z_K;
+                        double ct = std::cos(tau), st = std::sin(tau);
+                        Vec3 c0 = ct * y_K + st * z_K;
+                        Vec3 dc0 = -st * y_K + ct * z_K;
+                        double nc0 = dot(terrain.n, c0);
+                        double s = (nc0 >= 0.0) ? 1.0 : -1.0;
+                        Vec3 r_e = r_c - (s * b) * c0;
+                        c_ex = dot(r_e, terrain.x_s);
+                        c_ey = dot(r_e, terrain.y_s);
+                        double h_surf = terrain.surface_height(c_ex, c_ey);
+                        c_depth = h_surf - dot(terrain.n, r_e);
+                        if (c_depth <= 0.0) continue;
+
+                        double a0 = std::asin(std::clamp(std::abs(nc0), 0.0, 1.0));
+                        double sa0 = std::sin(a0);
+                        double w0 = (a0 < kFlatTol || sa0 < 1e-12) ? c_W : std::min(c_W, c_depth / sa0);
+                        double kappa = std::min(1.0, 4.0 * (1.0 - w0 / c_W));
+
+                        Vec3 rc_dx = x_K + (dw + h0_dx) * z_K;
+                        Vec3 tv = normalized(rc_dx - (s * kappa) * (b_dx * c0 + b * dtau * dc0));
+                        Vec3 c = normalized(c0 - dot(c0, tv) * tv);
+                        double nc = dot(terrain.n, c);
+                        s = (nc >= 0.0) ? 1.0 : -1.0;
+                        c_a = std::asin(std::clamp(std::abs(nc), 0.0, 1.0));
+                        double ca = std::cos(c_a), sa = std::sin(c_a);
+                        double w_wet = (c_a < kFlatTol || sa < 1e-12) ? c_W : std::min(c_W, c_depth / sa);
+
+                        Vec3 n_b = cross(tv, c);
+                        Vec3 n_w = s * c;
+                        Vec3 c_par = n_w - dot(n_w, terrain.n) * terrain.n;
+                        double c_par_n = norm(c_par);
+                        Vec3 nt = cross(terrain.n, tv);
+                        Vec3 m = (norm(nt) > 1e-12) ? ((-s / norm(nt)) * nt) : (-s * terrain.y_s);
+                        Vec3 u_base = (c_par_n > 1e-10) ? (c_par / c_par_n) : (-m);
+                        c_ux = dot(u_base, terrain.x_s);
+                        c_uy = dot(u_base, terrain.y_s);
+                        c_tx = c_ex + w_wet * ca * c_ux;
+                        c_ty = c_ey + w_wet * ca * c_uy;
+                        c_nb = std::max(0.0, dot(terrain.n, n_b));
+                        c_tan = (c_nb >= kFlatTol) ? (-dot(n_b, u_base) / c_nb) : 0.0;
+
+                        c_sw_ptr = nullptr;
+                        if (prev_stage && prev_stage->valid) {
+                            build_swept_strip(prev_stage, r_axis, r_e, u_base, h_surf, c_depth, c_a, s, c_nb, c_tan, c_W, c_swept);
+                            if (c_swept.has_base || c_swept.has_wall) c_sw_ptr = &c_swept;
+                        }
+                    }
+                    if (c_depth <= 0.0) continue;
+
+                    double seg_dx = c_tx - c_ex, seg_dy = c_ty - c_ey;
+                    double seg_l2 = seg_dx * seg_dx + seg_dy * seg_dy;
+                    double u_proj = (seg_l2 > 1e-20) ? std::clamp(((px - c_ex) * seg_dx + (py - c_ey) * seg_dy) / seg_l2, 0.0, 1.0) : 0.0;
+                    double cx_s = c_ex + u_proj * seg_dx;
+                    double cy_s = c_ey + u_proj * seg_dy;
+                    if (std::abs(px - cx_s) > pad || std::abs(py - cy_s) > pad) continue;
+
                     any_contact = true;
-
-                    double a0 = std::asin(std::clamp(std::abs(nc0), 0.0, 1.0));
-                    double sa0 = std::sin(a0);
-                    double w0 = (a0 < kFlatTol || sa0 < 1e-12) ? W : std::min(W, depth / sa0);
-                    double kappa = std::min(1.0, 4.0 * (1.0 - w0 / W));
-
-                    Vec3 rc_dx = x_K + (dw + h0_dx) * z_K;
-                    Vec3 tv = normalized(rc_dx - (s * kappa) * (b_dx * c0 + b * dtau * dc0));
-                    Vec3 c = normalized(c0 - dot(c0, tv) * tv);
-                    double nc = dot(terrain.n, c);
-                    s = (nc >= 0.0) ? 1.0 : -1.0;
-                    double a = std::asin(std::clamp(std::abs(nc), 0.0, 1.0));
-                    Vec3 n_w = s * c;
-                    Vec3 c_par = n_w - dot(n_w, terrain.n) * terrain.n;
-                    double c_par_n = norm(c_par);
-                    Vec3 nt = cross(terrain.n, tv);
-                    Vec3 m = (norm(nt) > 1e-12) ? ((-s / norm(nt)) * nt) : (-s * terrain.y_s);
-                    Vec3 u_base = (c_par_n > 1e-10) ? (c_par / c_par_n) : (-m);
-                    double ux = dot(u_base, terrain.x_s);
-                    double uy = dot(u_base, terrain.y_s);
-
-                    tr.stamp_node(ix, iy, ex_s, ey_s, ux, uy, depth, a, W, s, was_air);
+                    tr.stamp_node(ix, iy, c_ex, c_ey, c_ux, c_uy, c_depth, c_a, c_nb, c_tan,
+                                  c_W, snow.sidewall, was_air, c_sw_ptr);
                 }
             }
             in_air_flags[e] = any_contact ? 0 : 1;
@@ -616,7 +884,8 @@ struct SkiCoreB {
                              double& P_cut, double& P_pack, double& P_glide,
                              double& tail_num, double& tail_den,
                              double& local_min_n, double& local_max_sr,
-                             const NodeQuad* cached_quads = nullptr) const {
+                             const NodeQuad* cached_quads = nullptr,
+                             const PrevStageState* prev_stage = nullptr) const {
         int nd = beam.ndof;
         double inv_gh = 1.0 / gh;
         dq_out.resize(nd);
@@ -647,7 +916,8 @@ struct SkiCoreB {
             eval_element_snow(e, q, dq_out, pose, x_K, y_K, z_K, tr, in_air[e] != 0,
                               ef, snow_F, snow_M, P_cut, P_pack, P_glide,
                               tail_num, tail_den, local_min_n, local_max_sr,
-                              cached_quads ? &cached_quads[static_cast<size_t>(e) * n_sp] : nullptr);
+                              cached_quads ? &cached_quads[static_cast<size_t>(e) * n_sp] : nullptr,
+                              prev_stage);
             int base = 3 * e;
             for (int k = 0; k < 6; ++k) f_snow[base + k] += ef[k];
         }
@@ -668,7 +938,8 @@ struct SkiCoreB {
                                  double gh, const SolePose& pose,
                                  const WorldTrench& tr, const std::vector<uint8_t>& in_air,
                                  BandedMatrix& A, const NodeQuad* cached_quads = nullptr,
-                                 std::vector<double>* dFM_dq_out = nullptr) const {
+                                 std::vector<double>* dFM_dq_out = nullptr,
+                                 const PrevStageState* prev_stage = nullptr) const {
         int nd = beam.ndof;
         double inv_gh = 1.0 / gh;
         double inv_gh2 = inv_gh * inv_gh;
@@ -742,13 +1013,27 @@ struct SkiCoreB {
             const NodeQuad* eq = cached_quads ? &cached_quads[static_cast<size_t>(e) * n_sp] : nullptr;
             Vec3 sF0{0.0, 0.0, 0.0}, sM0{0.0, 0.0, 0.0};
             eval_element_snow(e, q_tmp, dq_tmp, pose, x_K, y_K, z_K, tr, in_air[e] != 0,
-                              ef0, sF0, sM0, dc, dp, dg, tn, td, lmn, lms, eq);
+                              ef0, sF0, sM0, dc, dp, dg, tn, td, lmn, lms, eq, prev_stage);
 
             int base = 3 * e;
-            // Use 1e-9 m perturbation on w and mirror-symmetric perturbation on tau aligned with depth change
-            double vz_local = dot(pose.v, z_K);
-            double ew0 = (dq_tmp[base + 0] + vz_local <= 0.0) ? -1e-9 : 1e-9;
-            double ew1 = (dq_tmp[base + 3] + vz_local <= 0.0) ? -1e-9 : 1e-9;
+            // Full edge normal velocity including (pose.w x d_e) and twist rate (fixes rolling-state sign bug!)
+            auto edge_vn = [&](int idx) {
+                double xp = beam.x[idx];
+                double b = beam.half_w[idx];
+                double wv = q_tmp[3 * idx], tauv = q_tmp[3 * idx + 2];
+                double wd = dq_tmp[3 * idx], td_v = dq_tmp[3 * idx + 2];
+                double ct = std::cos(tauv), st = std::sin(tauv);
+                Vec3 c0 = ct * y_K + st * z_K;
+                Vec3 dc0 = -st * y_K + ct * z_K;
+                double s_loc = (dot(terrain.n, c0) >= 0.0) ? 1.0 : -1.0;
+                Vec3 d_e = xp * x_K + (wv + beam.h0[idx]) * z_K - (s_loc * b) * c0;
+                Vec3 u_e = pose.v + cross(pose.w, d_e) + wd * z_K - (s_loc * b * td_v) * dc0;
+                return dot(u_e, terrain.n);
+            };
+            double vn0 = edge_vn(e);
+            double vn1 = edge_vn(e + 1);
+            double ew0 = (vn0 <= 0.0) ? -1e-9 : 1e-9;
+            double ew1 = (vn1 <= 0.0) ? -1e-9 : 1e-9;
             double tau_mid = 0.5 * (q_tmp[base + 2] + q_tmp[base + 5]);
             Vec3 c0_mid = std::cos(tau_mid) * y_K + std::sin(tau_mid) * z_K;
             double s_mid = (dot(terrain.n, c0_mid) >= 0.0) ? 1.0 : -1.0;
@@ -765,7 +1050,7 @@ struct SkiCoreB {
 
                 Vec3 sF1{0.0, 0.0, 0.0}, sM1{0.0, 0.0, 0.0};
                 eval_element_snow(e, q_tmp, dq_tmp, pose, x_K, y_K, z_K, tr, in_air[e] != 0,
-                                  ef1, sF1, sM1, dc, dp, dg, tn, td, lmn, lms, eq);
+                                  ef1, sF1, sM1, dc, dp, dg, tn, td, lmn, lms, eq, prev_stage);
 
                 q_tmp[gd] = old_q;
                 dq_tmp[gd] = old_dq;
@@ -793,17 +1078,28 @@ struct SkiCoreB {
                             const std::vector<double>& v_tilde, double gh,
                             const SolePose& pose, const WorldTrench& tr,
                             const std::vector<uint8_t>& in_air, bool keep_factor = false,
-                            bool need_dFM = false) const {
+                            bool need_dFM = false,
+                            const PrevStageState* prev_stage = nullptr) const {
         StageResult sr;
         sr.q = q_init;
         double lam[3] = {0.0, 0.0, 0.0};
 
-        // Pre-fetch 4 bilinear trench node pointers ONCE per Gauss point (r_axis is invariant to q!)
+        // Pre-fetch 4 bilinear trench node pointers AND previous-stage strip cache ONCE per stage!
         Vec3 x_K, y_K, z_K;
         qaxes(pose.q, x_K, y_K, z_K);
         std::vector<NodeQuad> quads;
-        prefetch_quads(pose, x_K, tr, quads);
+        prefetch_quads(sr.q, pose, x_K, y_K, z_K, tr, quads);
         const NodeQuad* qptr = quads.data();
+
+        std::vector<PrevStripCache> prev_cache;
+        PrevStageState prev_local;
+        const PrevStageState* prev_use = prev_stage;
+        if (tr.memory && prev_stage && prev_stage->valid) {
+            precompute_prev_strips(*prev_stage, pose, x_K, prev_cache);
+            prev_local = *prev_stage;
+            prev_local.strip_cache = prev_cache.data();
+            prev_use = &prev_local;
+        }
 
         std::vector<double> rq, dq_step, q_try, q_at_fac, dFM_cur;
         double rlam[3], dlam[3], lam_try[3];
@@ -821,15 +1117,19 @@ struct SkiCoreB {
         eval_stage_residual(sr.q, q_tilde, v_tilde, gh, lam, pose, tr, in_air,
                             rq, rlam, sr.dq, sr.ddq, sr.snow_F, sr.snow_M,
                             sr.P_cut, sr.P_pack, sr.P_glide, sr.tail_vout_num, sr.tail_vout_den,
-                            sr.min_n, sr.max_sr, qptr);
+                            sr.min_n, sr.max_sr, qptr, prev_use);
         double cur_norm = res_norm(rq, rlam);
 
+        static const bool prof = (std::getenv("CORE_B_PROF") != nullptr);
+        int n_it = 0, n_jac = 0, n_res = 1, n_ls = 0;
         double lm_damp = 0.0;
         for (int it = 0; it < 40; ++it) {
-            if (cur_norm < 1e-9) break;
+            if (cur_norm < 1e-8) break;
+            ++n_it;
             if (!fac_fresh) {
+                ++n_jac;
                 assemble_stage_jacobian(sr.q, q_tilde, gh, pose, tr, in_air, A, qptr,
-                                        need_dFM ? &dFM_cur : nullptr);
+                                        need_dFM ? &dFM_cur : nullptr, prev_use);
                 if (lm_damp > 0.0) {
                     for (int i = 0; i < beam.ndof; ++i) {
                         A.at(i, i) += lm_damp * std::max(1.0, std::abs(A.at(i, i)));
@@ -868,9 +1168,10 @@ struct SkiCoreB {
                 Vec3 sF, sM;
                 double pc, pp, pg, tn, td, mn, ms;
                 eval_stage_residual(q_try, q_tilde, v_tilde, gh, lam_try, pose, tr, in_air,
-                                    rq_t, rlam_t, dq_t, ddq_t, sF, sM, pc, pp, pg, tn, td, mn, ms, qptr);
+                                    rq_t, rlam_t, dq_t, ddq_t, sF, sM, pc, pp, pg, tn, td, mn, ms, qptr, prev_use);
+                ++n_res; ++n_ls;
                 double nrm = res_norm(rq_t, rlam_t);
-                if (nrm < best_norm || (ls == 0 && nrm < 1e-9)) {
+                if (nrm < best_norm || (ls == 0 && nrm < 1e-8)) {
                     best_norm = nrm;
                     best_q = q_try;
                     for (int c = 0; c < 3; ++c) best_lam[c] = lam_try[c];
@@ -893,7 +1194,6 @@ struct SkiCoreB {
                 alpha *= 0.5;
             }
             if (!accepted) {
-                // Step didn't reduce residual: add LM damping and re-assemble instead of aborting unconverged!
                 lm_damp = (lm_damp == 0.0) ? 1e-4 : std::min(1e4, lm_damp * 10.0);
                 fac_fresh = false;
                 if (lm_damp >= 1e4) break;
@@ -903,12 +1203,15 @@ struct SkiCoreB {
             for (size_t i = 0; i < sr.q.size(); ++i) step_sz = std::max(step_sz, std::abs(best_q[i] - sr.q[i]));
             sr.q = std::move(best_q);
             for (int c = 0; c < 3; ++c) lam[c] = best_lam[c];
-            bool fast_drop = (lm_damp == 0.0 && best_norm < 0.35 * cur_norm);
+            bool fast_drop = (lm_damp == 0.0 && best_norm < 0.15 * cur_norm);
             cur_norm = best_norm;
             if (alpha >= 0.5) lm_damp *= 0.1;
             if (lm_damp < 1e-7) lm_damp = 0.0;
             if (!fast_drop) fac_fresh = false;
-            if (cur_norm < 1e-9 || (step_sz < 1e-13 && cur_norm < 1e-5)) break;
+            if (cur_norm < 1e-8 || (step_sz < 1e-13 && cur_norm < 1e-5)) break;
+        }
+        if (prof) {
+            std::fprintf(stderr, "  [stage] it=%2d jac=%2d res=%3d ls=%3d norm=%.2e\n", n_it, n_jac, n_res, n_ls, cur_norm);
         }
         for (int c = 0; c < 3; ++c) sr.lam[c] = lam[c];
         sr.rq = std::move(rq);
@@ -921,7 +1224,7 @@ struct SkiCoreB {
             }
             if (q_shift > 1e-8 || (need_dFM && dFM_cur.empty())) {
                 assemble_stage_jacobian(sr.q, q_tilde, gh, pose, tr, in_air, A, qptr,
-                                        need_dFM ? &dFM_cur : nullptr);
+                                        need_dFM ? &dFM_cur : nullptr, prev_use);
                 fac.factor(beam, A);
             }
             sr.fac = std::move(fac);
@@ -1034,14 +1337,12 @@ struct SkiCoreB {
         double lam1[3] = {};
         FactoredBordered fac1;
         std::vector<uint8_t> air_pre1;
-        std::unordered_map<int64_t, TrenchNode> overlay_pre1;
 
         std::vector<double> q_tilde2, v_tilde2;
         std::vector<double> q2, dq2, rq2;
         double lam2[3] = {};
         FactoredBordered fac2;
         std::vector<uint8_t> air_pre2;
-        std::unordered_map<int64_t, TrenchNode> overlay_pre2;
     };
 
     // Core step runner (used for nominal trial).
@@ -1063,16 +1364,17 @@ struct SkiCoreB {
         StepRunResult res;
         tr.clear_overlay();
 
-        // Keep per-substep travel <= 8 mm (bilinear z_max interpolation cancels O(h_c) grid phase error).
+        // Keep per-substep travel <= 12.5 mm (exact analytical swept path inside every substep!)
         double travel = norm(p1.p - p0.p);
         int n_sub = 1;
-        if (tr.memory && travel > 0.008) {
-            n_sub = std::min(16, static_cast<int>(std::ceil(travel / 0.008)));
+        if (tr.memory && travel > 0.0125) {
+            n_sub = std::min(16, static_cast<int>(std::ceil(travel / 0.0125)));
         }
 
         std::vector<double> q_cur = q_start;
         std::vector<double> dq_cur = dq_start;
         std::vector<uint8_t> air_cur = comm_in_air;
+        SolePose pose_cur = p0;
 
         double total_cut_J = 0.0, total_pack_J = 0.0, total_glide_J = 0.0, total_damp_J = 0.0;
         double step_min_n = 0.0, step_max_sr = 0.0;
@@ -1081,6 +1383,10 @@ struct SkiCoreB {
         double h_sub = dt / n_sub;
         double gh = kGamma * h_sub;
         if (keep_factors) res.substeps.reserve(n_sub);
+
+        double t_solve = 0.0, t_stamp = 0.0;
+        static const bool prof_step = (std::getenv("CORE_B_PROF") != nullptr);
+        using clk = std::chrono::steady_clock;
 
         for (int sub = 0; sub < n_sub; ++sub) {
             double s_1 = (sub + kGamma) / n_sub;
@@ -1095,27 +1401,38 @@ struct SkiCoreB {
                 rec.q_in = q_cur;
                 rec.dq_in = dq_cur;
                 rec.air_pre1 = air_cur;
-                rec.overlay_pre1 = tr.overlay;
             }
 
             // Interpolate poses at Stage 1 and Stage 2
             SolePose pose1, pose2;
-            hermite_pose(p0.p, p0.q, p0.v, p0.w, p1.p, p1.q, p1.v, p1.w, dt, s_1,
-                         pose1.p, pose1.q, pose1.v, pose1.w, pose1.a, pose1.dw);
+            interp_pose(p0.p, p0.q, p0.v, p0.w, p0.a, p0.dw, p1.p, p1.q, p1.v, p1.w, dt, s_1,
+                        pose1.p, pose1.q, pose1.v, pose1.w, pose1.a, pose1.dw);
             if (sub == n_sub - 1) {
                 pose2 = p1; // Exact proposed end-of-step pose, vel, AND acc!
             } else {
-                hermite_pose(p0.p, p0.q, p0.v, p0.w, p1.p, p1.q, p1.v, p1.w, dt, s_b,
-                             pose2.p, pose2.q, pose2.v, pose2.w, pose2.a, pose2.dw);
+                interp_pose(p0.p, p0.q, p0.v, p0.w, p0.a, p0.dw, p1.p, p1.q, p1.v, p1.w, dt, s_b,
+                            pose2.p, pose2.q, pose2.v, pose2.w, pose2.a, pose2.dw);
             }
+
+            // Previous state for Stage 1 swept path (skip on very first extrapolated t=0 substep)
+            PrevStageState prev1;
+            prev1.valid = (has_state || sub > 0);
+            prev1.pose = pose_cur;
+            qaxes(prev1.pose.q, prev1.x_K, prev1.y_K, prev1.z_K);
+            prev1.q = &q_cur;
 
             // Stage 1: q_tilde = q_cur, v_tilde = dq_cur
-            StageResult s1 = solve_stage(q_cur, q_cur, dq_cur, gh, pose1, tr, air_cur, keep_factors, false);
-
-            // Stamp true solved state at s_1
+            auto ts0 = clk::now();
+            StageResult s1 = solve_stage(q_cur, q_cur, dq_cur, gh, pose1, tr, air_cur,
+                                         keep_factors, false, &prev1);
+            auto ts1 = clk::now();
+            // Stamp true solved state + swept path at s_1
             if (tr.memory) {
-                stamp_ski(s1.q, pose1, air_cur, tr);
+                stamp_ski(s1.q, pose1, air_cur, tr, &prev1);
             }
+            auto ts2 = clk::now();
+            t_solve += std::chrono::duration<double, std::milli>(ts1 - ts0).count();
+            t_stamp += std::chrono::duration<double, std::milli>(ts2 - ts1).count();
 
             // Stage 2: Alexander SDIRK2
             std::vector<double> q_tilde2(beam.ndof), v_tilde2(beam.ndof);
@@ -1135,12 +1452,19 @@ struct SkiCoreB {
                 rec.q_tilde2 = q_tilde2;
                 rec.v_tilde2 = v_tilde2;
                 rec.air_pre2 = air_cur;
-                rec.overlay_pre2 = tr.overlay;
             }
 
+            PrevStageState prev2;
+            prev2.valid = true;
+            prev2.pose = pose1;
+            qaxes(prev2.pose.q, prev2.x_K, prev2.y_K, prev2.z_K);
+            prev2.q = &s1.q;
+
             bool is_last_sub = (sub == n_sub - 1);
+            auto ts3 = clk::now();
             StageResult s2 = solve_stage(s1.q, q_tilde2, v_tilde2, gh, pose2, tr, air_cur,
-                                         keep_factors, keep_factors && is_last_sub);
+                                         keep_factors, keep_factors && is_last_sub, &prev2);
+            auto ts4 = clk::now();
 
             if (keep_factors) {
                 rec.q2 = s2.q;
@@ -1151,10 +1475,13 @@ struct SkiCoreB {
                 res.substeps.push_back(std::move(rec));
             }
 
-            // Stamp true solved state at s_b
+            // Stamp true solved state + swept path at s_b
             if (tr.memory && (record_overlay || !is_last_sub)) {
-                stamp_ski(s2.q, pose2, air_cur, tr);
+                stamp_ski(s2.q, pose2, air_cur, tr, &prev2);
             }
+            auto ts5 = clk::now();
+            t_solve += std::chrono::duration<double, std::milli>(ts4 - ts3).count();
+            t_stamp += std::chrono::duration<double, std::milli>(ts5 - ts4).count();
 
             double w1 = (1.0 - kGamma) * h_sub;
             double w2 = kGamma * h_sub;
@@ -1168,9 +1495,14 @@ struct SkiCoreB {
 
             q_cur = s2.q;
             dq_cur = s2.dq;
+            pose_cur = pose2;
             if (sub == n_sub - 1) {
                 s2_last = std::move(s2);
             }
+        }
+        if (prof_step) {
+            std::fprintf(stderr, " [step] n_sub=%d solve=%.1fms stamp=%.1fms ov=%zu comm=%zu\n",
+                         n_sub, t_solve, t_stamp, tr.overlay.size(), tr.committed.size());
         }
 
         double stored_J = 0.0;
@@ -1282,50 +1614,38 @@ struct SkiCoreB {
             J[5 * 6 + col] = dM.z * scale;
         };
 
-        // Fast multi-substep Implicit Function Theorem sensitivity using zero-copy overlay pointers
-        // and pre-fetched NodeQuad arrays (reused across all 18 derivative columns!).
+        // Fast multi-substep Implicit Function Theorem sensitivity
         int nd = beam.ndof;
         int n_sub = static_cast<int>(nom.substeps.size());
         std::vector<double> rq_p, dq_tmp, ddq_tmp, q_til_p(nd), v_til_p(nd);
         double rl_p[3], zero_rl[3] = {0.0, 0.0, 0.0}, dlam[3];
 
-        // Pre-fetch NodeQuad pointers ONCE per substep stage (safe because overlay_pre1/pre2 are frozen now)
-        std::vector<std::vector<NodeQuad>> quads1(n_sub), quads2(n_sub);
-        for (int sub = 0; sub < n_sub; ++sub) {
-            const auto& rec = nom.substeps[sub];
-            SolePose pose1, pose2;
-            hermite_pose(p0.p, p0.q, p0.v, p0.w, p1.p, p1.q, p1.v, p1.w, dt, rec.s_1,
-                         pose1.p, pose1.q, pose1.v, pose1.w, pose1.a, pose1.dw);
-            if (sub == n_sub - 1) pose2 = p1;
-            else hermite_pose(p0.p, p0.q, p0.v, p0.w, p1.p, p1.q, p1.v, p1.w, dt, rec.s_b,
-                              pose2.p, pose2.q, pose2.v, pose2.w, pose2.a, pose2.dw);
-            Vec3 x1, y1, z1, x2, y2, z2;
-            qaxes(pose1.q, x1, y1, z1);
-            qaxes(pose2.q, x2, y2, z2);
-            trench.read_overlay = &rec.overlay_pre1;
-            prefetch_quads(pose1, x1, trench, quads1[sub]);
-            trench.read_overlay = &rec.overlay_pre2;
-            prefetch_quads(pose2, x2, trench, quads2[sub]);
-        }
-
-        // Precompute Stage 1 nominal f_body + f_snow at sub == 0 when has_state (skips 3 matvecs for all 12 cols!)
+        // Pre-fetch NodeQuad pointers for sub == 0 Stage 1 (committed trench only, overlay empty!)
+        std::vector<NodeQuad> quads1_0;
         std::vector<double> s0_f0;
+        PrevStageState prev0_nom;
         if (has_state && n_sub > 0) {
             const auto& rec0 = nom.substeps[0];
             SolePose pose1;
-            hermite_pose(p0.p, p0.q, p0.v, p0.w, p1.p, p1.q, p1.v, p1.w, dt, rec0.s_1,
-                         pose1.p, pose1.q, pose1.v, pose1.w, pose1.a, pose1.dw);
+            interp_pose(p0.p, p0.q, p0.v, p0.w, p0.a, p0.dw, p1.p, p1.q, p1.v, p1.w, dt, rec0.s_1,
+                        pose1.p, pose1.q, pose1.v, pose1.w, pose1.a, pose1.dw);
             Vec3 x1, y1, z1;
             qaxes(pose1.q, x1, y1, z1);
+            trench.read_overlay = nullptr;
+            prefetch_quads(rec0.q1, pose1, x1, y1, z1, trench, quads1_0);
+            prev0_nom.valid = true;
+            prev0_nom.pose = p0;
+            qaxes(p0.q, prev0_nom.x_K, prev0_nom.y_K, prev0_nom.z_K);
+            prev0_nom.q = &q_start;
+
             assemble_body_load(rec0.q1, pose1, x1, y1, z1, s0_f0);
-            trench.read_overlay = &rec0.overlay_pre1;
             Vec3 sF{0.0, 0.0, 0.0}, sM{0.0, 0.0, 0.0};
             double pc = 0, pj = 0, pg = 0, tn = 0, td = 0, mn = 0, ms = 0;
-            const NodeQuad* qp0 = quads1[0].data();
+            const NodeQuad* qp0 = quads1_0.data();
             for (int e = 0; e < beam.N - 1; ++e) {
                 double ef[6];
                 eval_element_snow(e, rec0.q1, rec0.dq1, pose1, x1, y1, z1, trench, rec0.air_pre1[e] != 0,
-                                  ef, sF, sM, pc, pj, pg, tn, td, mn, ms, &qp0[static_cast<size_t>(e) * n_sp]);
+                                  ef, sF, sM, pc, pj, pg, tn, td, mn, ms, &qp0[static_cast<size_t>(e) * n_sp], &prev0_nom);
                 int base = 3 * e;
                 for (int k = 0; k < 6; ++k) s0_f0[base + k] += ef[k];
             }
@@ -1348,7 +1668,7 @@ struct SkiCoreB {
 
         std::vector<double> sens_q(nd), sens_v(nd), sens_q_til2(nd), sens_v_til2(nd);
         std::vector<double> dr(nd), sens_q1(nd), sens_v1(nd), sens_q2(nd), sens_v2(nd);
-        std::vector<double> qp_sole(nd), dqp_sole(nd), ddqp_sole(nd), f_p_tmp(nd), q_stamp(nd);
+        std::vector<double> qp_sole(nd), dqp_sole(nd), ddqp_sole(nd), f_p_tmp(nd), q_stamp(nd), q_prev_p(nd);
         std::vector<uint8_t> air_tmp;
 
         auto compute_col_ift = [&](const SolePose& pp, double eps,
@@ -1367,35 +1687,40 @@ struct SkiCoreB {
             double inv_eps = 1.0 / eps;
             Vec3 last_sF_pose{0.0, 0.0, 0.0}, last_sM_pose{0.0, 0.0, 0.0};
 
-            // Use a clean scratch overlay so intermediate stamps reflect the perturbed trajectory!
             trench.clear_overlay();
             trench.read_overlay = nullptr;
             air_tmp = comm_in_air;
+            SolePose pose_prev_p = p0_p;
+            q_prev_p = q_start;
 
             for (int sub = 0; sub < n_sub; ++sub) {
                 const auto& rec = nom.substeps[sub];
                 double inv_gh = 1.0 / rec.gh;
 
                 SolePose pose1_p;
-                hermite_pose(p0_p.p, p0_p.q, p0_p.v, p0_p.w, pp.p, pp.q, pp.v, pp.w, dt, rec.s_1,
-                             pose1_p.p, pose1_p.q, pose1_p.v, pose1_p.w, pose1_p.a, pose1_p.dw);
+                interp_pose(p0_p.p, p0_p.q, p0_p.v, p0_p.w, p0_p.a, p0_p.dw, pp.p, pp.q, pp.v, pp.w, dt, rec.s_1,
+                            pose1_p.p, pose1_p.q, pose1_p.v, pose1_p.w, pose1_p.a, pose1_p.dw);
+
+                PrevStageState prev1_p;
+                prev1_p.valid = true;
+                prev1_p.pose = pose_prev_p;
+                qaxes(pose_prev_p.q, prev1_p.x_K, prev1_p.y_K, prev1_p.z_K);
+                prev1_p.q = &q_prev_p;
 
                 if (sub == 0 && has_state) {
-                    // sub == 0 reads committed trench (overlay empty), sens_q == 0, sens_v == 0
                     Vec3 x1, y1, z1;
                     qaxes(pose1_p.q, x1, y1, z1);
                     assemble_body_load(rec.q1, pose1_p, x1, y1, z1, f_p_tmp);
                     Vec3 sF{0.0, 0.0, 0.0}, sM{0.0, 0.0, 0.0};
                     double pc = 0, pj = 0, pg = 0, tn = 0, td = 0, mn = 0, ms = 0;
-                    const NodeQuad* qp1 = quads1[0].data();
+                    const NodeQuad* qp1 = quads1_0.data();
                     for (int e = 0; e < beam.N - 1; ++e) {
                         double ef[6];
                         eval_element_snow(e, rec.q1, rec.dq1, pose1_p, x1, y1, z1, trench, rec.air_pre1[e] != 0,
-                                          ef, sF, sM, pc, pj, pg, tn, td, mn, ms, &qp1[static_cast<size_t>(e) * n_sp]);
+                                          ef, sF, sM, pc, pj, pg, tn, td, mn, ms, &qp1[static_cast<size_t>(e) * n_sp], &prev1_p);
                         int base = 3 * e;
                         for (int k = 0; k < 6; ++k) f_p_tmp[base + k] += ef[k];
                     }
-                    // r = Mddq + Cdq + Kq + G^T lam - (f_body + f_snow) => -dr/deps = +(f_p - f_0)/eps
                     for (int i = 0; i < nd; ++i) dr[i] = (f_p_tmp[i] - s0_f0[i]) * inv_eps;
                 } else {
                     for (int i = 0; i < nd; ++i) {
@@ -1403,18 +1728,16 @@ struct SkiCoreB {
                         v_til_p[i] = rec.dq_in[i] + eps * sens_v[i];
                     }
                     Vec3 sF, sM; double pc, pj, pg, tn, td, mn, ms;
-                    const NodeQuad* q1ptr = (sub == 0 || !trench.memory) ? quads1[sub].data() : nullptr;
                     eval_stage_residual(rec.q1, q_til_p, v_til_p, rec.gh, rec.lam1, pose1_p, trench, air_tmp,
-                                        rq_p, rl_p, dq_tmp, ddq_tmp, sF, sM, pc, pj, pg, tn, td, mn, ms, q1ptr);
+                                        rq_p, rl_p, dq_tmp, ddq_tmp, sF, sM, pc, pj, pg, tn, td, mn, ms, nullptr, &prev1_p);
                     for (int i = 0; i < nd; ++i) dr[i] = -(rq_p[i] - rec.rq1[i]) * inv_eps;
                 }
                 rec.fac1.solve(beam, dr, zero_rl, sens_q1, dlam);
                 for (int i = 0; i < nd; ++i) sens_v1[i] = (sens_q1[i] - sens_q[i]) * inv_gh;
 
-                // Stamp perturbed Stage 1 state into scratch overlay so Stage 2 sees exact d(trench)/d(p1)
+                for (int i = 0; i < nd; ++i) q_stamp[i] = rec.q1[i] + eps * sens_q1[i];
                 if (trench.memory) {
-                    for (int i = 0; i < nd; ++i) q_stamp[i] = rec.q1[i] + eps * sens_q1[i];
-                    stamp_ski(q_stamp, pose1_p, air_tmp, trench);
+                    stamp_ski(q_stamp, pose1_p, air_tmp, trench, &prev1_p);
                 }
 
                 double c1 = (1.0 - kGamma) * rec.h_sub;
@@ -1426,17 +1749,22 @@ struct SkiCoreB {
 
                 SolePose pose2_p;
                 if (sub == n_sub - 1) pose2_p = pp;
-                else hermite_pose(p0_p.p, p0_p.q, p0_p.v, p0_p.w, pp.p, pp.q, pp.v, pp.w, dt, rec.s_b,
-                                  pose2_p.p, pose2_p.q, pose2_p.v, pose2_p.w, pose2_p.a, pose2_p.dw);
+                else interp_pose(p0_p.p, p0_p.q, p0_p.v, p0_p.w, p0_p.a, p0_p.dw, pp.p, pp.q, pp.v, pp.w, dt, rec.s_b,
+                                 pose2_p.p, pose2_p.q, pose2_p.v, pose2_p.w, pose2_p.a, pose2_p.dw);
+
+                PrevStageState prev2_p;
+                prev2_p.valid = true;
+                prev2_p.pose = pose1_p;
+                qaxes(pose1_p.q, prev2_p.x_K, prev2_p.y_K, prev2_p.z_K);
+                prev2_p.q = &q_stamp;
 
                 for (int i = 0; i < nd; ++i) {
                     q_til_p[i] = rec.q_tilde2[i] + eps * sens_q_til2[i];
                     v_til_p[i] = rec.v_tilde2[i] + eps * sens_v_til2[i];
                 }
                 Vec3 sF, sM; double pc, pj, pg, tn, td, mn, ms;
-                const NodeQuad* q2ptr = trench.memory ? nullptr : quads2[sub].data();
                 eval_stage_residual(rec.q2, q_til_p, v_til_p, rec.gh, rec.lam2, pose2_p, trench, air_tmp,
-                                    rq_p, rl_p, dq_tmp, ddq_tmp, sF, sM, pc, pj, pg, tn, td, mn, ms, q2ptr);
+                                    rq_p, rl_p, dq_tmp, ddq_tmp, sF, sM, pc, pj, pg, tn, td, mn, ms, nullptr, &prev2_p);
                 if (sub == n_sub - 1) {
                     last_sF_pose = sF;
                     last_sM_pose = sM;
@@ -1445,9 +1773,12 @@ struct SkiCoreB {
                 rec.fac2.solve(beam, dr, zero_rl, sens_q2, dlam);
                 for (int i = 0; i < nd; ++i) sens_v2[i] = (sens_q2[i] - sens_q_til2[i]) * inv_gh;
 
-                if (trench.memory && sub < n_sub - 1) {
-                    for (int i = 0; i < nd; ++i) q_stamp[i] = rec.q2[i] + eps * sens_q2[i];
-                    stamp_ski(q_stamp, pose2_p, air_tmp, trench);
+                if (sub < n_sub - 1) {
+                    for (int i = 0; i < nd; ++i) q_prev_p[i] = rec.q2[i] + eps * sens_q2[i];
+                    if (trench.memory) {
+                        stamp_ski(q_prev_p, pose2_p, air_tmp, trench, &prev2_p);
+                    }
+                    pose_prev_p = pose2_p;
                 }
 
                 sens_q.swap(sens_q2);
@@ -1462,7 +1793,6 @@ struct SkiCoreB {
                 dqp_sole[i] = (qp_sole[i] - (last.q_tilde2[i] + eps * sens_q_til2[i])) * inv_gh;
                 ddqp_sole[i] = (dqp_sole[i] - (last.v_tilde2[i] + eps * sens_v_til2[i])) * inv_gh;
             }
-            // Exact snow force = sF_pose_p (q2 fixed, pose2_p & q_til_p perturbed) + eps * dFM_dq * sens_q (zero extra strip evals!)
             Vec3 sF_tot = last_sF_pose;
             Vec3 sM_tot = last_sM_pose;
             add_dFM_dq(sens_q, eps, sF_tot, sM_tot);
@@ -1574,7 +1904,7 @@ struct SkiCoreB {
         comm_dq = pend_dq;
         comm_ddq = pend_ddq;
         comm_in_air = pend_in_air;
-        trench.commit_overlay();
+        trench.commit_overlay(dot(comm_pose.p, terrain.x_s), dot(comm_pose.p, terrain.y_s), true, 4.5);
         has_pending = false;
     }
 };

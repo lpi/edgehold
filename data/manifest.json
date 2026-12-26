@@ -395,6 +395,28 @@
    },
    "can": "nothing here yet",
    "cannot": "be called measurements: these are numerical results on ice"
+  },
+  "slalom": {
+   "licence": "none",
+   "local_only": true,
+   "url": "https://osf.io/6s4g8/",
+   "source_names": [
+    "osf 6s4g8",
+    "6s4g8"
+   ],
+   "files": {
+    "osf-6s4g8/dl/LPS_IMU_Processed_From_Gate_8_140621_clean.mat": "14d3f5a7cd961b581cf23f72fdb58908c1bad72bc72d134e2d887430dd32b3f1",
+    "osf-6s4g8/dl/LPS_IMU_Processed_From_Gate_8_210621_clean.mat": "ea5e881ef68f4ea20dfaa96b2a0536a78a3a04669522e976acb8db3cd34508c4"
+   },
+   "sealed": {
+    "osf-6s4g8/locked/LPS_IMU_Processed_From_Gate_8_060621_clean.mat": "e075abfc4987a23d7d09ebcd77616643de8e2dec5008859c925a43282db8b50f",
+    "osf-6s4g8/locked/LPS_IMU_Processed_From_Gate_8_130621_clean.mat": "6d3a8b506925c6c7c3975514bc59e8971379542cb1782244c4eca76bca97af3f",
+    "osf-6s4g8/locked/LPS_IMU_Processed_From_Gate_8_150621_clean.mat": "475e5c5194518523ceaf82667b09f879f099a34e9fe266314951737f09a35b1a",
+    "osf-6s4g8/locked/LPS_IMU_Processed_From_Gate_8_220621_clean.mat": "361026314a9ad301a1d2c235fa1b9312816f59261c1347807242f440eab1f530"
+   },
+   "optional": true,
+   "can": "energy loss of slalom racers on their track, above all in straight glides; turn times against a body-worn motion sensor",
+   "cannot": "pose, edge angle, boots, body mass, intermediates. Where on the body the sensors sat is not stated"
   }
  },
  "not_data": [

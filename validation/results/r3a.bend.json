@@ -1,20 +1,24 @@
 {
  "id": "r3a.bend",
- "value": null,
- "data": "none",
- "fitted": [],
- "baselines": {},
- "spread": "",
- "blind_to": "",
- "note": "no bend test of a real ski",
+ "value": 0.0213579136690647,
+ "data": "thorwartl2021_bench.csv 72e517902eb1",
+ "fitted": [
+  "one factor on EI(x) from one load; the worst choice of that load counts"
+ ],
+ "baselines": {
+  "deflection in proportion to the load, no ski in it": 0.0213579136690647
+ },
+ "spread": "read off a figure, 0.3 mm of 26 to 58",
+ "blind_to": "the shape of EI(x): any linear beam passes",
+ "note": "Atomic Redster G7 with binding, 100 to 230 N. Seen data: our EI was fitted to three numbers of this test. Without the factor our ski, at this ski's length, sags 53 mm at 230 N, measured 58. Measured EI in the middle 567 N m^2, ours 820. criteria.json calls this row no_data; the paper's figures were read on 26 December 2026",
  "core": "",
  "split": "none",
  "crashed": false,
- "verdict": "NO DATA",
+ "verdict": "WEAK",
  "limit": 0.1,
  "op": "<=",
  "kind": "no_data",
- "commit": "f1c7226fe9dd",
+ "commit": "0d412237c945",
  "command": "python -m edgehold validate r3a.bend",
- "seconds": 473.8
+ "seconds": 0.0
 }

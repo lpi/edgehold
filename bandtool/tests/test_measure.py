@@ -12,7 +12,7 @@ from fakeband.band import FakeBand, Sensor, Trouble
 from fakeband.clock import run
 from fakeband.radio import FakeRadio
 
-SHORT = dict(still=30, turns=25, knock=15, buzz=10, long=20)
+SHORT = dict(still=30, turns=25, knock=15, drops=80, buzz=10, long=20)
 
 
 def session(tmp_path, steps=("still", "turns", "knock", "buzz", "long"), hours=0.0, **bands):
@@ -62,6 +62,18 @@ def test_a_smoothing_band(tmp_path):
     x = r["left"]
     assert x["low_pass"]["verdict"] == "low-passed before sending" and not x["buzz"]["seen"] and x["buzz"]["line_m_s2"] < 0.1
     assert x["knock"]["range_g"] is None and "at least" in x["knock"]["range_verdict"]
+
+
+@pytest.mark.parametrize("rate, landing", [(100, 0.008), (50, 0.018)])
+@pytest.mark.parametrize("smooths", [True, False])
+def test_drops_show_whether_the_band_smooths(tmp_path, rate, landing, smooths):
+    """With 4 ms of jitter and 1 % of the messages lost: jitter cannot matter, and a drop with a hole does not count."""
+    b = band(4, rate=rate, landing=landing, filtered=smooths, stamp_jitter_ms=4, trouble=Trouble(lose_frame=0.01))
+    r, text, _ = session(tmp_path, ("still", "drops"), left=b)
+    d = r["left"]["drops"]
+    assert 20 <= d["good"] <= d["seen"] <= 25 and d["verdict"] == ("smoothed first" if smooths else "NOT smoothed first"), d
+    assert (d["leftover"] <= 0.15 if smooths else d["leftover"] >= 0.25) and ("HALF the layers" in text) == smooths
+    assert r["left"]["low_pass"]["verdict"].startswith("low-passed" if smooths else "NOT low-passed")
 
 
 def test_a_doubled_50_hz_stream_is_noticed(tmp_path):
@@ -120,11 +132,11 @@ def test_skr_holds_the_same_samples(tmp_path):
     assert rec.bad_bytes == 0 and [s.side for s in rec.streams] == ["left", "right"]
     for s in rec.streams:
         t, tm = takes[s.side], decode.times(takes[s.side])
-        assert len(s.acc) == len(t.acc) and np.abs(s.acc - t.acc).max() < 1e-4 and np.abs(s.gyro - t.gyr).max() < 1e-5  # the band's own steps are kept
-        assert np.array_equal(s.index, tm.index) and len(set(s.epoch)) == tm.piece[-1] + 1
+        assert len(s.acc) == len(t.acc) and np.abs(s.acc - t.acc).max() < 0.501 * decode.ACC_SCALE and np.abs(s.gyro - t.gyr).max() < 0.501 * decode.GYRO_SCALE
+        assert np.array_equal(s.index, tm.index) and len(set(s.epoch)) == tm.piece[-1] + 1 == 1  # a lost connection is a hole on the same clock
         assert np.abs((s.t_raw - s.t_raw[0]) - tm.t).max() < 2e-6
         assert len(s.host_pairs) and (np.diff(s.index)[np.diff(s.epoch) == 0] >= 1).all()
-    assert rec.streams[1].head["acc"]["range_g"] == pytest.approx(32, abs=0.01) and any("knock" in e["text"] for e in rec.events)
+    assert decode.times(takes["left"]).silences and rec.streams[1].head["acc"]["range_g"] == 32 and any("knock" in e["text"] for e in rec.events)
 
 
 def test_the_command_itself_and_no_key_anywhere(tmp_path, capsys, monkeypatch):

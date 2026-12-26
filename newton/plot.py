@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from score import MEAS, fitted, law, load, rate
+from score import MEAS, cell, fitted, law, load, rate
 
 INK, SOFT, GRID = "#191919", "#666666", "#e4e4e4"
 COL = dict(M1="#257de0", M2="#f47230", M1R="#00b894")
@@ -93,6 +93,29 @@ def shapes():
     fig.savefig("newton/results/shapes.png", dpi=130)
 
 
+def cells():
+    """Predicted force against cell size, cohesive snow, small block."""
+    c = cell()
+    x, rows = [1.0, 0.5, 1 / 3], [c.get(f"M1, small block, {n}") for n in ("1 mm", "0.5 mm", "1/3 mm")]
+    if not all(rows):
+        return
+    fig, axs = plt.subplots(1, 2, figsize=(10, 3.9), constrained_layout=True)
+    for ax, a in zip(axs, (45, 15)):
+        bare(ax)
+        m, y = MEAS[a, 3][0], [r["factor"][a] * 67 for r in rows]
+        ax.axhspan(m * 0.8, m * 1.2, color=INK, alpha=0.10, lw=0)
+        ax.axhline(m, color=INK, lw=2, label="measured, with a band of 20 %")
+        ax.axhline(law(a, 3), color="#6a4ce2", lw=2, label="one-line law")
+        ax.plot(x, y, "-o", color=COL["M1"], lw=2, ms=9, mec="white", mew=2, label="Newton, cohesive snow")
+        for u, v in zip(x, y):
+            ax.annotate(f"{v:.0f}", (u, v), xytext=(0, -17), textcoords="offset points", ha="center", fontsize=9)
+        ax.set(xlim=(1.1, 0), ylim=(0, m * 1.35), xlabel="cell size, mm (finer to the right)", ylabel="force against travel, kPa")
+        ax.set_xticks([1, 0.5, 1 / 3, 0], ["1", "0.5", "1/3", "0"])
+        ax.set_title(f"{a}° edge, strength refitted at 90° for each cell", loc="left", fontsize=11)
+    fig.legend(*axs[0].get_legend_handles_labels(), loc="outside lower center", ncols=3, frameon=False)
+    fig.savefig("newton/results/cells.png", dpi=120)
+
+
 def trench():
     have = [m for m in ("M1", "M2") if load(f"T_{m}_shift0") and load(f"T_{m}_shift2") and load(f"T_{m}_fresh6")]
     if not have:
@@ -113,4 +136,4 @@ def trench():
 
 
 if __name__ == "__main__":
-    force(), points(), shapes(), trench()
+    force(), points(), shapes(), trench(), cells()

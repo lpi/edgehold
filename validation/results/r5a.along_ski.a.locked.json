@@ -6,19 +6,35 @@
   "roughness amplitude 7.79 mm on runs 4-5, underfoot sensor"
  ],
  "baselines": {
-  "white noise, same underfoot power": 6.286197957333811
+  "white noise, same underfoot power": 6.286197957333811,
+  "one number from runs 4-5": 1.107190140124028,
+  "straight line in distance, from runs 4-5": 0.252793509158054,
+  "average of runs 4-5": 0.1743208884981553
  },
  "spread": "23 sensor-run pairs; model seeds SD up to 0.16 dB",
  "blind_to": "timing, anything above 30 Hz, the boot cuff. band_low mostly tests that these runs were skied like runs 4 and 5, whose turns lead the simulated ski",
- "note": "vertical axis; mean error by sensor: -0.69 m +3.7 (clipped, not counted), -0.57 m +3.3, -0.45 m +2.8, -0.32 m +2.7, +0.39 m +1.4, +0.51 m +1.5, +0.63 m +1.2 (clipped, not counted), +0.76 m +1.2 (clipped, not counted), +0.88 m +1.3 (clipped, not counted). Worst counted 3.6 dB. Same with |a|: 0.3 dB. Accel clipping only (all sensors): 1.8 dB",
+ "note": "vertical axis; mean error by sensor: -0.69 m +3.7 (clipped, not counted), -0.57 m +3.3, -0.45 m +2.8, -0.32 m +2.7, +0.39 m +1.4, +0.51 m +1.5, +0.63 m +1.2 (clipped, not counted), +0.76 m +1.2 (clipped, not counted), +0.88 m +1.3 (clipped, not counted). Worst counted 3.6 dB. Same with |a|: 0.3 dB. Accel clipping only (all sensors): 1.8 dB. Rivals fitted on runs 4-5 added on 26 December 2026 (CRITERIA.md section 8). Same skier, slope and afternoon as runs 4-5",
  "core": "a",
  "split": "locked",
  "crashed": false,
- "verdict": "PASS",
+ "verdict": "WEAK",
  "limit": 3.0,
  "op": "<=",
  "kind": "held_out",
  "commit": "ce53cb385e22",
  "command": "python -m edgehold validate --locked beuken # r5a.along_ski",
- "seconds": 21.6
+ "seconds": 21.6,
+ "passed_too": [
+  "one number from runs 4-5",
+  "straight line in distance, from runs 4-5",
+  "average of runs 4-5"
+ ],
+ "history": [
+  {
+   "value": 2.241427552722161,
+   "verdict": "PASS",
+   "commit": "ce53cb385e22",
+   "spread": "23 sensor-run pairs; model seeds SD up to 0.16 dB"
+  }
+ ]
 }

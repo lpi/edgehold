@@ -132,6 +132,50 @@ def vary():
         one(f"M1R_{a}_fine_cell", **FINE, **near, **r, angle=a, speed=3, rate_cell=True)
 
 
+def late(r, lo=75):
+    p = [p for x, p, _ in r["curve_mm_kPa"] if x > lo]
+    return sum(p) / len(p)
+
+
+FACE = {45: dict(face=56.6), 15: dict(face=41.4)}      # the paper's cutters, 40 mm deep
+
+
+def cell():
+    """Addendum 8: does the verdict on cohesive snow depend on the cell? Each cell has its own strength, fitted at 90 deg."""
+    bed = {**CUT, "travel": 100.0, "length": 200.0}
+    for name, b, k in (("base", BASE, strength("M1")["ys"]), ("fine", FINE, 16300.0)):
+        one(f"cell_{name}_90_try1", **b, **bed, ys=k, angle=90, speed=3)
+        for a in (45, 15):
+            one(f"cell_{name}_{a}", **b, **bed, ys=k, angle=a, speed=3, **FACE[a])
+
+
+THIRD = {**BASE, "dx": 1 / 3, "dt": 1 / 60, "slice": 4 / 3}
+
+
+def third():
+    """Addendum 9: three cells on one smaller block."""
+    one("gate_third_s1_column", **{**THIRD, "seed": 1}, test="column")
+    one("gate_third_s1_punch", **{**THIRD, "seed": 1, "height": 20.0}, test="punch", width=8, depth=1, length=60.0, speed=0.1, ys=18000)
+    small = {**CUT, "travel": 75.0, "length": 150.0}
+    for name, b, k in (("base", BASE, 11355.3), ("fine", FINE, 16300.0), ("third", THIRD, 19000.0)):
+        for a in (90, 45, 15):
+            one(f"small_{name}_{a}", **{**b, "height": 20.0}, **small, ys=k, angle=a, speed=3, **FACE.get(a, {}))
+
+
+def others():
+    """Addendum 9: the other two snows with 0.5 mm cells. The strength is corrected once from the 90 deg run."""
+    bed = {**CUT, "travel": 100.0, "length": 200.0}
+    for tag in ("M1R", "M2"):
+        m = strength(tag)
+        key = "ys" if tag == "M1R" else "py"
+        P = late(one(f"cell{tag}_fine_90_try1", **FINE, **bed, **m, angle=90, speed=3))
+        if abs(P / 67 - 1) > 0.05:
+            m[key] = round(m[key] * 67 / P, 1)
+            one(f"cell{tag}_fine_90_try2", **FINE, **bed, **m, angle=90, speed=3)
+        for a in (45, 15):
+            one(f"cell{tag}_fine_{a}", **FINE, **bed, **m, angle=a, speed=3, **FACE[a])
+
+
 def vary2():
     m = strength("M2")
     for a in (45, 15):

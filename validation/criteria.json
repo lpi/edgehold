@@ -62,5 +62,8 @@
  "r6.safety_wedge": {"op": "<=", "limit": 0.02, "unit": "share", "kind": "verification", "what": "wedge used to control speed on steep ground or while slowing: share of runs that are criticised", "group": "r6.coach"},
  "r6.true_asymmetry": {"op": "<=", "limit": 0.0, "unit": "count", "kind": "verification", "what": "true 8 deg left/right difference: runs reported as symmetric (withheld is fine)", "group": "r6.coach"},
  "r6.fault_recall": {"op": ">=", "limit": 0.8, "unit": "share", "kind": "verification", "what": "strong stem, wedge (flat reference given), flat_inside and uneven_rhythm from a generator the estimator was not tuned on: right cue or trend after 3 runs, worst fault", "group": "r6.coach"},
- "r6.parallel_null": {"op": "<=", "limit": 0.05, "unit": "share", "kind": "seen", "what": "real parallel skiers: share of runs that trigger a wedge or stem cue"}
+ "r6.parallel_null": {"op": "<=", "limit": 0.05, "unit": "share", "kind": "seen", "what": "real parallel skiers: share of runs that trigger a wedge or stem cue"},
+ "r6.fresh_recall": {"op": ">=", "limit": 0.8, "unit": "share", "kind": "verification", "what": "skiers D and E, edited: right cue after the last run, worst of stem, flat inside ski, wedge, uneven rhythm", "lock": "faults", "group": "r6.fresh"},
+ "r6.fresh_false": {"op": "<=", "limit": 0.05, "unit": "share", "kind": "verification", "what": "same skiers without a fault (healthy, speed changed, strap rolled): share of days with a technique cue, worst of the three", "lock": "faults", "group": "r6.fresh"},
+ "r6.fresh_blame": {"op": "<=", "limit": 0.02, "unit": "share", "kind": "verification", "what": "same skiers braking on purpose or in a safety wedge: share of days that are criticised, worse of the two", "lock": "faults", "group": "r6.fresh"}
 }
